@@ -3,6 +3,9 @@
 Aufgebaut wie der Personalausweis (Kartenformat ID-1, Guilloche, Chip, Wappen, Vorder- und Rückseite zum Umdrehen, QR-Code zur Echtheitsprüfung,
 maschinenlesbare Zone mit Prüfziffern). Adelsstände erhalten die **Goldene Karte**, alle anderen die **Standardkarte** – die Kartenart folgt den
 aktuellen Discord-Rollen (Adelstitel).
+- **Kartendesign** (Spalte stil, seit 28.11.2026): Reichsblau, Marmor, Onyx, Spiegel – Gold nur für Adelsstände (Liste STILE). Gewählt wird es auf
+  /schatzamt/bankkarte/waehlen (kartenwahl.py, Karussell im Trade-Republic-Stil). Leerer stil = alter Stand → Gold bei Adel, sonst Reichsblau.
+  Wer Mitglied ist und noch keine Karte hat, wird nach der Einführung dorthin geschickt und kann das Schatzamt erst danach nutzen (kartenwahl.pruefen).
 - Beantragen: jedes Mitglied im Portal; dabei legt es seinen **Bank-PIN** (4–6 Ziffern) fest. Die Karte gilt 5 Jahre, je Person eine aktive Karte.
   Verlust → Karte sperren; danach kann eine Ersatzkarte (neue Nummer, neuer PIN) beantragt werden.
 - PIN: wird nur als PBKDF2-Hash gespeichert. Nach 5 Fehlversuchen ist die Karte 15 Minuten gesperrt. Das Schatzamt kann den PIN zurücksetzen
@@ -17,6 +20,7 @@ Tabellen: bk_karten, bk_entsperrt.
 import base64
 import hashlib
 import io
+import os
 import re
 import secrets
 import time
@@ -61,7 +65,39 @@ CREATE TABLE IF NOT EXISTS bk_entsperrt (sitzung TEXT PRIMARY KEY, konto_id TEXT
 
 def einrichten(con):
     con.executescript(SCHEMA)
+    if "stil" not in [r[1] for r in con.execute("PRAGMA table_info(bk_karten)")]:
+        con.execute("ALTER TABLE bk_karten ADD COLUMN stil TEXT NOT NULL DEFAULT ''")
     con.commit()
+
+
+# ---------------------------------------------------------------- Kartendesigns
+# (Schlüssel, Name, Unterzeile, Beschreibung, nur Adel)
+STILE = [
+    ("reichsblau", "Reichsblau", "Die klassische Karte", "Guilloche auf tiefem Reichsblau, das Wappen in Gold. Die Karte des Schatzamts seit jeher.", False),
+    ("marmor", "Marmor", "Weißer Marmor", "Poliertes weißes Gestein mit grauer Äderung, wie die Hallen des Schatzamts.", False),
+    ("onyx", "Onyx", "Schwarzer Marmor", "Tiefschwarzer Stein mit heller Maserung. Dunkel, ruhig, elegant.", False),
+    ("spiegel", "Spiegel", "Gebürstetes Silber", "Kühles Metall mit wanderndem Lichtreflex. Glänzt bei jeder Bewegung.", False),
+    ("gold", "Gold", "Nur für Adelsstände", "Die Goldene Karte bleibt den Inhabern eines Adelstitels vorbehalten.", True),
+]
+STIL = {s[0]: s for s in STILE}
+# CSS-Klasse, Guilloche-Farbe, Wappen-Datei, Chip (gold|silber)
+_STIL_BILD = {"reichsblau": ("bk-standard", "#8fa4d8", "wappen_gold.png", "gold"), "gold": ("bk-gold", "#7a5a14", "wappen.png", "gold"),
+              "marmor": ("bk-marmor", "#9a9ca3", "wappen.png", "silber"), "onyx": ("bk-onyx", "#7d8088", "wappen_gold.png", "gold"),
+              "spiegel": ("bk-spiegel", "#8b9099", "wappen.png", "silber")}
+
+
+def stil_von(karte):
+    """Wirksames Design einer Karte (Gold nur, solange die Kartenart Gold ist)."""
+    s = (karte["stil"] if "stil" in karte.keys() else "") if hasattr(karte, "keys") else ""
+    if not s or s not in STIL:
+        s = "gold" if karte["art"] == "gold" else "reichsblau"
+    if s == "gold" and karte["art"] != "gold":
+        s = "reichsblau"
+    return s
+
+
+def stil_erlaubt(stil, rollen):
+    return stil in STIL and (not STIL[stil][4] or ist_adel(rollen))
 
 
 # ---------------------------------------------------------------- Karten und PIN
@@ -125,7 +161,7 @@ def _pin_setzen(con, karte_id, pin):
     con.execute("UPDATE bk_karten SET pin_hash=?, pin_salt=?, fehlversuche=0, gesperrt_bis=0 WHERE id=?", (_hash(pin, salt), salt, karte_id))
 
 
-def beantragen(con, k, pin, pin2):
+def beantragen(con, k, pin, pin2, stil=""):
     """Stellt dem Mitglied eine Bankkarte aus (Kartenart nach Adelstitel). Gibt (Karte, Fehler) zurück."""
     if not k["mitglied"]:
         return None, "Eine Bankkarte können nur Mitglieder unseres Discord-Servers beantragen."
@@ -135,13 +171,17 @@ def beantragen(con, k, pin, pin2):
     f = pin_fehler(pin, pin2)
     if f:
         return None, f
+    if stil and not stil_erlaubt(stil, k["rollen"]):
+        return None, "Dieses Kartendesign steht dir nicht zur Verfügung."
     geld.privatkonto(con, k["id"], k=k)   # Privatkonto sicherstellen
     if vorh:
         con.execute("UPDATE bk_karten SET status='ersetzt' WHERE konto_id=? AND status IN ('aktiv','gesperrt')", (k["id"],))
     jetzt = datetime.now()
     bis = int((jetzt + timedelta(days=365 * GUELTIG_JAHRE)).timestamp())
-    cur = con.execute("INSERT INTO bk_karten (konto_id, nummer, token, art, ausgestellt, gueltig_bis) VALUES (?,?,?,?,?,?)",
-                      (k["id"], _neue_nummer(con), secrets.token_urlsafe(18), kartenart(k["rollen"]), int(jetzt.timestamp()), bis))
+    if not stil and vorh:
+        stil = vorh["stil"]   # Ersatzkarte behält das Design
+    cur = con.execute("INSERT INTO bk_karten (konto_id, nummer, token, art, ausgestellt, gueltig_bis, stil) VALUES (?,?,?,?,?,?,?)",
+                      (k["id"], _neue_nummer(con), secrets.token_urlsafe(18), kartenart(k["rollen"]), int(jetzt.timestamp()), bis, stil or ""))
     _pin_setzen(con, cur.lastrowid, pin)
     geld.protokoll(con, k, "Bankkarte ausgestellt", f'{k["name"]}: {kartenart(k["rollen"])}')
     return con.execute("SELECT * FROM bk_karten WHERE id=?", (cur.lastrowid,)).fetchone(), None
@@ -237,6 +277,8 @@ async def pin_sperre(request, handler):
         con = request.app["db"]
         import einfuehrung
         einfuehrung.pruefen(request, con, k)   # erster Besuch im Schatzamt: zuerst „Lass uns dein Erlebnis anpassen“
+        import kartenwahl
+        kartenwahl.pruefen(request, con, k)    # danach: ohne Bankkarte zuerst „Wähle deine Karte“
         if k and braucht_pin(con, request, k) and not entsperrt(con, request, k):
             if request.method == "GET":
                 raise web.HTTPFound(f"{PFAD}entsperren?weiter={quote(request.path_qs)}")
@@ -256,6 +298,18 @@ CSS = """<style>
 .bk-seite.hinten{transform:rotateY(180deg)}
 .bk-standard{background:linear-gradient(135deg,#141d38,#2a3a69 55%,#18223f);color:#e9edf7}
 .bk-gold{background:linear-gradient(135deg,#f7e6a8,#dcbc6a 38%,#b98a2e 72%,#ecd38c);color:#2b2108}
+.bk-marmor{background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.05) 45%,rgba(255,255,255,.35)),url('/schatzamt/statisch/marmor.jpg') 30% 40%/240% auto,#f1f1ef;color:#1d1e22}
+.bk-onyx{background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(0,0,0,.25) 50%,rgba(255,255,255,.06)),url('/schatzamt/statisch/marmor_dunkel.jpg') 60% 30%/240% auto,#0d0d0f;color:#eceae4}
+.bk-spiegel{background:linear-gradient(120deg,#9ea3ab 0%,#e9ecf0 22%,#b9bec6 40%,#f6f7f9 55%,#a7acb4 75%,#d8dbe0 100%);color:#1f2228}
+.bk-spiegel::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,rgba(0,0,0,.04) 1px 2px);mix-blend-mode:overlay;pointer-events:none}
+.bk-marmor .muster,.bk-onyx .muster{opacity:.22}.bk-spiegel .muster{opacity:.3}
+.bk-marmor .rosette,.bk-onyx .rosette,.bk-spiegel .rosette{opacity:.18}
+.bk-marmor .bk-wappen,.bk-spiegel .bk-wappen{filter:grayscale(1) brightness(.25)}
+.bk-marmor .bk-nummer,.bk-spiegel .bk-nummer{text-shadow:0 .25cqw .2cqw rgba(255,255,255,.7)}
+.bk-onyx .bk-nummer{text-shadow:0 .25cqw .3cqw rgba(0,0,0,.7)}
+.bk-spiegel .bk-glanz,.bk-onyx .bk-glanz{opacity:1;mix-blend-mode:overlay}
+.bk-marmor .bk-streifen,.bk-spiegel .bk-streifen{background:#17181b}
+.bk-onyx .bk-streifen{background:#000}
 .bk-seite .muster{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
 .bk-seite .rosette{position:absolute;width:44cqw;right:-12cqw;top:16cqw;opacity:.4}
 .bk-kopf{position:absolute;left:6cqw;top:5cqw;line-height:1.15}
@@ -298,12 +352,13 @@ CSS = """<style>
 </style>"""
 
 
-def _chip_svg(gold):
-    c1, c2 = ("#e8d089", "#b78b2e") if not gold else ("#f6e7ae", "#a8791f")
+def _chip_svg(gold, silber=False):
+    c1, c2 = ("#eef0f3", "#9aa0a8") if silber else ("#e8d089", "#b78b2e") if not gold else ("#f6e7ae", "#a8791f")
+    gold = 2 if silber else gold
     return (f'<svg class="bk-chip" viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="chg{int(gold)}" x1="0" y1="0" x2="1" y2="1">'
             f'<stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient></defs>'
-            f'<rect x="1" y="1" width="38" height="28" rx="5" fill="url(#chg{int(gold)})" stroke="#6a4f12" stroke-width=".8"/>'
-            '<g fill="none" stroke="#6a4f12" stroke-width=".8"><path d="M1 10h12M27 10h12M1 20h12M27 20h12M13 1v28M27 1v28"/><rect x="13" y="8" width="14" height="14" rx="3"/></g></svg>')
+            f'<rect x="1" y="1" width="38" height="28" rx="5" fill="url(#chg{int(gold)})" stroke="{"#5d636b" if silber else "#6a4f12"}" stroke-width=".8"/>'
+            f'<g fill="none" stroke="{"#5d636b" if silber else "#6a4f12"}" stroke-width=".8"><path d="M1 10h12M27 10h12M1 20h12M27 20h12M13 1v28M27 1v28"/><rect x="13" y="8" width="14" height="14" rx="3"/></g></svg>')
 
 
 def _nfc_svg():
@@ -322,18 +377,10 @@ def _mrz(karte, name):
 def karte_html(karte, name, kontonr, gesperrt=False):
     """Bankkarte (Vorder- und Rückseite, Klick dreht um) als HTML. karte: bk_karten-Zeile mit aktueller Art."""
     gold = karte["art"] == "gold"
-    klasse = "bk-gold" if gold else "bk-standard"
-    linie = "#7a5a14" if gold else "#8fa4d8"
+    stil = stil_von(karte)
+    klasse, linie, _w, _c = _STIL_BILD[stil]
     z1, z2 = _mrz(karte, name)
-    ab = datetime.fromtimestamp(karte["gueltig_bis"]).strftime("%m/%y")
-    wappen = passdruck.bild("wappen_gold.png" if not gold else "wappen.png")
-    muster = passdruck.guilloche(85.6, 54, linie, 26, 1.4, 3.2, 0.1)
-    rosette = passdruck.rosette(20, linie)
-    vorn = (f'<div class="bk-seite vorn {klasse}">{muster}{rosette}<div class="bk-kopf"><b>IMPERIUM GERMANICUM</b><span>Kaiserliches Schatz- und Währungsamt · Bankkarte</span></div>'
-            f'<img class="bk-wappen" src="{wappen}" alt="">{_chip_svg(gold)}{_nfc_svg()}'
-            f'<div class="bk-nummer">{esc(nummer_anzeige(karte["nummer"]))}</div><div class="bk-name">{esc(name)}</div>'
-            f'<div class="bk-gueltig"><i>Gültig bis / Valid thru</i><b>{ab}</b></div>'
-            f'<div class="bk-art"><b>{"Gold" if gold else "Standard"}</b><i>{"Goldene Karte" if gold else "Bankkarte"}</i></div><div class="bk-glanz"></div></div>')
+    vorn = vorderseite(karte, name, stil)
     pruef = qr.svg(f"{config.SITE_URL}{PRUEF}{karte['token']}", 17, "#000")
     hinten = (f'<div class="bk-seite hinten {klasse}">{passdruck.guilloche(85.6, 54, linie, 26, 1.4, 2.6, 0.1, 2.1)}<div class="bk-streifen"></div>'
               f'<div class="bk-unter"><span>{esc(kontonr)}</span><i>Konto / Account</i></div><div class="bk-qr">{pruef}</div>'
@@ -342,6 +389,24 @@ def karte_html(karte, name, kontonr, gesperrt=False):
               f'<div class="bk-mrz">{esc(z1)}\n{esc(z2)}</div><div class="bk-vermerk">{esc(passdruck.VERMERK.replace("Ausweisdokument", "Zahlungsmittel"))}</div></div>')
     return (f'<div class="bk-buehne"><div class="bk-dreher{" bk-gesperrt" if gesperrt else ""}" id="bk-dreher" onclick="this.classList.toggle(\'um\')" role="img" '
             f'aria-label="Bankkarte {esc(name)}, Klick dreht die Karte um"><div class="bk-innen">{vorn}{hinten}</div></div></div>')
+
+
+def vorderseite(karte, name, stil=None):
+    """Nur die Vorderseite (für Karte und Kartenwahl). karte braucht nummer, art, gueltig_bis."""
+    stil = stil or stil_von(karte)
+    gold = karte["art"] == "gold"
+    klasse, linie, wdatei, chip = _STIL_BILD[stil]
+    ab = datetime.fromtimestamp(karte["gueltig_bis"]).strftime("%m/%y")
+    wappen = passdruck.bild(wdatei)
+    muster = passdruck.guilloche(85.6, 54, linie, 26, 1.4, 3.2, 0.1)
+    rosette = passdruck.rosette(20, linie)
+    titel = "Standard" if stil == "reichsblau" else STIL[stil][1]
+    unter = "Goldene Karte" if gold else "Bankkarte"
+    return (f'<div class="bk-seite vorn {klasse}">{muster}{rosette}<div class="bk-kopf"><b>IMPERIUM GERMANICUM</b><span>Kaiserliches Schatz- und Währungsamt · Bankkarte</span></div>'
+            f'<img class="bk-wappen" src="{wappen}" alt="">{_chip_svg(stil == "gold", chip == "silber")}{_nfc_svg()}'
+            f'<div class="bk-nummer">{esc(nummer_anzeige(karte["nummer"]))}</div><div class="bk-name">{esc(name)}</div>'
+            f'<div class="bk-gueltig"><i>Gültig bis / Valid thru</i><b>{ab}</b></div>'
+            f'<div class="bk-art"><b>{esc(titel)}</b><i>{unter}</i></div><div class="bk-glanz"></div></div>')
 
 
 def _karteninfo(con, karte, rollen=None):
@@ -373,7 +438,7 @@ async def seite(request, k):
         abgelaufen = karte["gueltig_bis"] <= time.time()
         status = (amt.status_marke("nein", "Gesperrt") if gesperrt else amt.status_marke("nein", "Abgelaufen") if abgelaufen else amt.status_marke("ok", "Aktiv"))
         offen = entsperrt(con, request, k, verlaengern=False)
-        daten = amt.daten_tabelle([("Kartenart", "Goldene Karte (Adelsstand)" if karte["art"] == "gold" else "Standardkarte"), ("Kartennummer", nummer_anzeige(karte["nummer"])),
+        daten = amt.daten_tabelle([("Kartenart", "Goldene Karte (Adelsstand)" if karte["art"] == "gold" else "Standardkarte"), ("Design", STIL[stil_von(karte)][1]), ("Kartennummer", nummer_anzeige(karte["nummer"])),
                                    ("Konto", kontonr), ("Ausgestellt", _datum(karte["ausgestellt"])), ("Gültig bis", _datum(karte["gueltig_bis"])), ("Status", status)])
         pin_form = ""
         if not gesperrt and not abgelaufen:
@@ -391,7 +456,8 @@ async def seite(request, k):
                             f'<div class="aktionen"><button class="btn" type="submit">{amt.ic("check")}PIN festlegen</button></div></form>')
         aktionen = ""
         if not gesperrt and not abgelaufen:
-            aktionen = (f'<div class="bk-leiste"><a class="btn zweit" href="{PFAD}bild?seite=vorn">{amt.ic("file-down")}Vorderseite als Bild</a>'
+            aktionen = (f'<div class="bk-leiste"><a class="btn" href="{PFAD}waehlen?aendern=1">{amt.ic("palette")}Design ändern</a>'
+                        f'<a class="btn zweit" href="{PFAD}bild?seite=vorn">{amt.ic("file-down")}Vorderseite als Bild</a>'
                         f'<a class="btn zweit" href="{PFAD}bild?seite=hinten">{amt.ic("file-down")}Rückseite als Bild</a>'
                         + (f'<form method="post" action="{PFAD}abmelden" style="display:inline">{c}<button class="btn zweit" type="submit">{amt.ic("lock")}Mein Geld jetzt sperren</button></form>' if offen else
                            f'<a class="btn" href="{PFAD}entsperren">{amt.ic("lock-open")}Mein Geld entsperren</a>')
@@ -410,6 +476,8 @@ async def seite(request, k):
                   + '<p class="bk-hinweis">Klicke auf die Karte, um sie umzudrehen.</p>' + aktionen + '<h2>Kartendaten</h2>' + daten
                   + pin_form + ersatz + sperr
                   + '<p class="sa-hinweis">Der Bank-PIN öffnet „Mein Geld“ (Konto, Überweisen, Steuern, Gehalt, Gewerbe). Ohne gültige Karte sind keine Geldbewegungen möglich.</p>')
+    elif not request.query.get("m"):
+        raise web.HTTPFound(PFAD + "waehlen")   # erste Karte: Design wählen (kartenwahl.py)
     else:
         inhalt = (f'<h1>{amt.ic("credit-card")} Bankkarte</h1>{amt.meldung(request)}'
                   '<p class="az">Die digitale Bankkarte ist dein Zugang zu „Mein Geld“: Ohne Karte sind keine Geldbewegungen möglich. Du beantragst sie hier beim Schatzamt und legst dabei deinen Bank-PIN fest.</p>'
@@ -571,6 +639,9 @@ async def bild(request):
     html = ('<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:transparent;font-family:"Liberation Sans",Arial,sans-serif}'
             '.bk-innen{transition:none!important}.bk-glanz{animation:none!important}.bk-seite{box-shadow:none!important}</style>' + CSS
             + f'</head><body><div style="width:856px">{kh}</div></body></html>')
+    for datei in ("marmor_dunkel.jpg", "marmor.jpg"):   # Playwright lädt keine relativen Pfade
+        pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statisch", datei)
+        html = html.replace(f"/schatzamt/statisch/{datei}", "data:image/jpeg;base64," + base64.b64encode(open(pfad, "rb").read()).decode())
     async with amt._pdf_sperre:
         async with async_playwright() as p:
             b = await p.chromium.launch()

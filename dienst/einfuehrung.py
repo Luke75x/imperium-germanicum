@@ -255,12 +255,14 @@ def seite_html(request, k):
         start = _zeile("Startansicht", "Was du beim Öffnen des Schatzamts zuerst siehst.",
                        _seg("sa_start", [("zuletzt", "Zuletzt"), ("staat", "Staatl."), ("privat", "Privat")], w("sa_start")))
     thema = w("sa_thema") != "aus"
+    import kartenwahl
+    karte_fehlt = kartenwahl.braucht_karte(con, k)
     schritte = [
         # 1 Willkommen
         f'''<section class="ef-schritt aktiv"><div class="ef-person">{bild}<div><b>{esc(vorname)}</b><small>Willkommen im Schatzamt</small></div></div>
 <h1>Lass uns dein Erlebnis anpassen</h1>
-<p class="lead">Drei kurze Fragen, dann kann es losgehen. Alles lässt sich später unter <i>Mein Profil</i> ändern.</p>
-<div class="ef-block">{_punkt("palette", "#1f4e8c", "Aussehen", "Themenbasiert oder schlicht")}{_punkt("sliders-horizontal", "#16171a", "Glas, Bewegung und Dichte", "Wie durchsichtig, wie lebendig, wie dicht")}{_punkt("bell", "#1d6b34", "Benachrichtigungen", "Worüber dich der Bot auf Discord informiert")}</div>
+<p class="lead">Drei kurze Fragen{", danach legst du deine Bankkarte fest" if karte_fehlt else ", dann kann es losgehen"}. Alles lässt sich später unter <i>Mein Profil</i> ändern.</p>
+<div class="ef-block">{_punkt("palette", "#1f4e8c", "Aussehen", "Themenbasiert oder schlicht")}{_punkt("sliders-horizontal", "#16171a", "Glas, Bewegung und Dichte", "Wie durchsichtig, wie lebendig, wie dicht")}{_punkt("bell", "#1d6b34", "Benachrichtigungen", "Worüber dich der Bot auf Discord informiert")}{_punkt("credit-card", "#8a6d1f", "Deine Karte", "Design wählen und Bank-PIN festlegen") if karte_fehlt else ""}</div>
 {_aktionen(zurueck=False, weiter="Los geht’s")}</section>''',
         # 2 Aussehen
         f'''<section class="ef-schritt"><span class="ef-augen">Schritt 1 von 3</span>
@@ -297,10 +299,10 @@ def seite_html(request, k):
 {_aktionen(weiter="Fertig")}</section>''',
         # 5 Fertig
         f'''<section class="ef-schritt"><div class="ef-haken"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-<h2>Alles bereit</h2><p class="lead">So ist dein Schatzamt eingestellt:</p>
+<h2>{"Fast geschafft" if karte_fehlt else "Alles bereit"}</h2><p class="lead">So ist dein Schatzamt eingestellt{" – jetzt fehlt nur noch deine Karte" if karte_fehlt else ""}:</p>
 <div class="ef-block"><ul class="ef-zusammen"><li>Deine Auswahl</li></ul></div>
 <p class="ef-hinweis">Ändern kannst du alles jederzeit unter Weiteres → <i>Mein Profil</i> → Darstellung.</p>
-<div class="ef-aktionen"><button class="btn zweit zurueck" type="button" data-geh="-1">Zurück</button><button class="btn" type="submit">Loslegen</button></div></section>''',
+<div class="ef-aktionen"><button class="btn zweit zurueck" type="button" data-geh="-1">Zurück</button><button class="btn" type="submit">{"Weiter zur Karte" if karte_fehlt else "Loslegen"}</button></div></section>''',
     ]
     fort = "".join("<i></i>" for _ in range(len(schritte) - 1))
     logo = f'{amt.BASIS}logo/{geld.STELLE[0]}-kopf.png'
@@ -337,6 +339,9 @@ async def speichern(request):
             post.einstellung_setzen(con, kid, bn._schluessel(schl), "1" if form.get("dm_" + schl) else "0")
     post.einstellung_setzen(con, kid, "einfuehrung", "fertig")
     con.commit()
+    import kartenwahl
+    if kartenwahl.braucht_karte(con, k):   # danach Pflicht: Karte festlegen
+        raise web.HTTPSeeOther(kartenwahl.url(weiter))
     raise web.HTTPSeeOther(weiter)
 
 

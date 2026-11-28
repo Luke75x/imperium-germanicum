@@ -118,7 +118,9 @@ def erstellen():
     import themen
     themen.registrieren(app)   # Texturen der Themen (Marmor)
     import einfuehrung
-    einfuehrung.registrieren(app)   # „Lass uns dein Erlebnis anpassen“ nach dem ersten Anmelden
+    einfuehrung.registrieren(app)
+    import kartenwahl
+    kartenwahl.registrieren(app)   # „Wähle deine Karte“ nach der Einführung (Pflicht ohne Bankkarte)   # „Lass uns dein Erlebnis anpassen“ nach dem ersten Anmelden
     import regierung
     import generalkonsulat
     regierung.registrieren(app)
