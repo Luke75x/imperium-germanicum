@@ -123,8 +123,10 @@ def erstellen():
     kartenwahl.registrieren(app)   # „Wähle deine Karte“ nach der Einführung (Pflicht ohne Bankkarte)   # „Lass uns dein Erlebnis anpassen“ nach dem ersten Anmelden
     import regierung
     import generalkonsulat
+    import regierung_galerie
     regierung.registrieren(app)
     generalkonsulat.registrieren(app)
+    regierung_galerie.registrieren(app)
     regierung.registrieren_ministerien(app)
     return app
 

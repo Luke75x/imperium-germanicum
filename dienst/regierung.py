@@ -62,6 +62,7 @@ BILD_ENDUNGEN = (".png", ".webp", ".jpg", ".jpeg")
 QUELLEN = []    # fn(con) -> [{titel, kurz, art, zeit, url, quelle}]
 HINWEISE = []   # fn(con) -> HTML für die Startseite
 SUCHE = []      # fn(con, q) -> [(Art, Titel, URL)]
+GALERIE = None  # fn(con, ressort) -> HTML „Bilder“ für die Startseite eines Ministeriums (regierung_galerie.py)
 
 amt.ICONS.setdefault("globe", '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>')
 amt.ICONS.setdefault("newspaper", '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>'
@@ -385,7 +386,8 @@ def _nav_regierung(k):
            ("Aktuelles", "aktuelles/", [("r-aktuelles", "Aktuelles", "aktuelles/")]),
            ("Die Reichsregierung", "reichsregierung/", [("r-regierung", "Die Reichsregierung", "reichsregierung/")]),
            ("Organisation", "organisation/", [("r-organisation", "Organisation", "organisation/")]),
-           ("Ministerien", "ministerien/", [("r-ministerien", "Ministerien", "ministerien/")])]
+           ("Ministerien", "ministerien/", [("r-ministerien", "Ministerien", "ministerien/")]),
+           ("Bildergalerie", "galerie/", [("r-galerie", "Bildergalerie", "galerie/")])]
     if ist_redaktion(k):
         nav.append(("Redaktion", "intern/", [("r-intern", "Redaktion", "intern/")]))
     return nav
@@ -1106,7 +1108,8 @@ async def ministerium_start(request):
     auf = b.get("aufgaben", [])
     aufgaben = (f'<section class="rg-abschnitt"><h2>Aufgaben <a href="{PFAD}{b["schl"]}/aufgaben/">Mehr erfahren</a></h2><ul class="rg-text">'
                 + "".join(f"<li>{esc(a)}</li>" for a in auf[:4]) + "</ul></section>") if auf else ""
-    return rahmen(request, k, b["name"], "m-start", held + leitung + aufgaben + meld, portal=portal_ministerium(b, k), krumen=[])
+    bilder = GALERIE(con, b["schl"]) if GALERIE else ""
+    return rahmen(request, k, b["name"], "m-start", held + leitung + aufgaben + meld + bilder, portal=portal_ministerium(b, k), krumen=[])
 
 
 KANZLEI_CSS = """<style>
@@ -1163,7 +1166,8 @@ async def _kanzlei_start(request, k, b, con):
     ms = _meldungen_von(con, "kanzlei")[:3]
     meld = (f'<section class="rg-abschnitt"><h2>Aktuelles aus dem Kronkanzleramt <a href="{basis}meldungen/">Alle Meldungen</a></h2>'
             + (f'<div class="rg-karten">{"".join(_mkarte(b, m) for m in ms)}</div>' if ms else '<p class="leer">Noch keine Meldungen.</p>') + "</section>")
-    return rahmen(request, k, b["name"], "m-start", KANZLEI_CSS + held + leitung + band + zitat + gb + meld,
+    bilder = GALERIE(con, "kanzlei") if GALERIE else ""
+    return rahmen(request, k, b["name"], "m-start", KANZLEI_CSS + held + leitung + band + zitat + gb + meld + bilder,
                   portal=portal_ministerium(b, k), krumen=[])
 
 
