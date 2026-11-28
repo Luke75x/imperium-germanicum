@@ -219,7 +219,7 @@ def ressorts():
 
 
 def ressort_url(b):
-    return WEBAUFTRITTE.get(b["schl"]) or ("/" + b.get("seite", f"informationen/die-reichsbehoerden/{b['schl']}/").lstrip("/"))
+    return WEBAUFTRITTE.get(b["schl"]) or ("/" + b["seite"].lstrip("/") if b.get("seite") else ministerium_url(b))
 
 
 def datum(ts, uhr=False):
@@ -692,7 +692,7 @@ async def meldung(request):
                   krumen=[("Aktuelles", PFAD + "aktuelles/"), (m["titel"], None)])
 
 
-# ---------------------------------------------------------------- Organigramm der Reichsverwaltung (wiedergegeben aus organigramme.py, kein Absprung zur Hauptseite)
+# ---------------------------------------------------------------- Organigramm der Reichsverwaltung (steht auf der Website, /organisation/ verweist nur darauf)
 
 ORG_CSS = """<style>
 .rgo-tab-rahmen{overflow-x:auto;margin:6px 0 26px}
@@ -777,7 +777,7 @@ def _amtsbezeichnungen(con):
 
 
 async def organisation(request):
-    """Organisation der Reichsverwaltung: Organigramm (interaktiv, Daten aus organigramme.py), Aufbau in Säulen, Amtsbezeichnungen."""
+    """Organisation der Reichsverwaltung: Verweis aufs Organigramm der Website, Aufbau in Säulen, Amtsbezeichnungen."""
     k = await anmeldung.konto(request)
     alle, _ = ressorts()
     vt = next((b for b in alle if b["gruppe"] == "vertretung"), None)
@@ -792,11 +792,12 @@ async def organisation(request):
     tab = ('<div class="rgo-tab-rahmen"><table class="rgo-tab"><thead><tr><th>Säule</th><th>Leitung</th><th>Aufgabe</th></tr></thead><tbody>'
            + "".join(f'<tr><th scope="row">{esc(n)}</th><td>{esc(l)}</td><td>{esc(t)}</td></tr>' for n, l, t in saeulen) + "</tbody></table></div>")
     inhalt = (ORG_CSS + kopf("Organisation der Reichsverwaltung",
-                             "Alle Ämter und Behörden der Reichsverwaltung mit ihren gegenwärtigen Amtsträgern, ihr Aufbau und die Amtsbezeichnungen. "
+                             "Der Aufbau der Reichsverwaltung und die Amtsbezeichnungen. "
                              "An der Spitze steht der Souverän; ihm unterstehen das Kronkanzleramt mit den Reichsbehörden und das Reichsamt für die Kronstatthalterschaft.")
-              + '<section class="rg-abschnitt" id="organigramm"><h2>Organigramm</h2><p class="rgo-hinweis" style="margin:0 0 14px">Zoomen und durchsuchen; '
-              'ein Klick auf ein Amt nennt Amtsträger, Aufgaben und alle Beziehungen.</p>'
-              f'{organigramme.einbettung(request, "verwaltung", k)}</section>'
+              # Das Organigramm steht auf der Website (Reichsbehörden-Seite + eigene Seite), hier nur der Verweis – keine Doppelung
+              + '<section class="rg-abschnitt" id="organigramm"><h2>Organigramm</h2><p class="rgo-hinweis" style="margin:0 0 14px">Das interaktive Organigramm '
+              'mit allen Ämtern und ihren Amtsträgern steht auf imperiumgermanicum.de.</p>'
+              f'<div class="rg-knoepfe"><a class="btn" href="/informationen/die-reichsbehoerden/organigramm/">{ic("arrow-right")}Zum Organigramm</a></div></section>'
               f'<section class="rg-abschnitt" id="aufbau"><h2>Aufbau der Reichsverwaltung</h2>{tab}</section>'
               f'<section class="rg-abschnitt" id="amtsbezeichnungen"><h2>Amtsbezeichnungen</h2>{_amtsbezeichnungen(request.app['db'])}</section>')
     return rahmen(request, k, "Organisation", "r-organisation", inhalt)

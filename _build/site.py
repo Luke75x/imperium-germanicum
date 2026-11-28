@@ -1020,103 +1020,25 @@ def kartenlink(typ):
     return u("karte/") + f"?typ={typ}"
 
 
-def page_behoerde(b):
-    """Eigene Seite einer Reichsbehörde (aus reichsbehoerden.py); Behörden mit eigener Seite (b["seite"]) werden nicht erzeugt."""
-    pfad = RB.seite(b)
-    namen = {x["name"]: RB.seite(x) for x in RB.alle()}
-    namen.update({"Der Reichsgerichtshof": "informationen/der-reichsgerichtshof/", "Der Senat": "informationen/der-senat/", "Inquisition": RB.seite(next(x for x in RB.BEHOERDEN if x["schl"] == "inquisition"))})
-    kurz = {x["kurz"]: RB.seite(x) for x in RB.alle()}
+def regierung_url(b):
+    """Seite einer Reichsbehörde auf der Regierungsseite (Dienst, /regierung/<schl>/); absolut, gilt für de und en."""
+    return f"/regierung/{b['schl']}/"
 
-    def verweis(n):
-        p = namen.get(n)
-        return f'<a href="{u(p)}">{esc(n)}</a>' if p else esc(n)
 
-    def article():
-        g = b.get("gebaeude") or {"name": b.get("bestand", ""), "text": ""}
-        zeilen = [("Leitung", esc(b["leitung"])), ("Gruppe", esc(RB.GRUPPEN[b["gruppe"]])), ("Dienstgebäude", f'{esc(g["name"])}, {esc(g.get("ort", "Groß-Berlin"))}')]
-        rows = "".join(f'<tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in zeilen)
-        teile = [f"""
-<div class="intro-grid">
-  <div class="prose">{paras(esc(b["lead"]))}</div>
-</div>
-<div class="table-scroll"><table class="styles-table"><tbody>{rows}</tbody></table></div>
-<h2>Aufgaben</h2>
-<ul class="rb-liste">{"".join(f"<li>{esc(x)}</li>" for x in b["aufgaben"])}</ul>"""]
-        if b.get("nachgeordnet"):
-            teile.append(f'<h2>Nachgeordnete Stellen</h2><ul class="rb-liste">{"".join(f"<li>{verweis(x)}</li>" for x in b["nachgeordnet"])}</ul>')
-        if b.get("zusammen"):
-            teile.append(f'<h2>Zusammenarbeit</h2><ul class="rb-liste">{"".join(f"<li>{verweis(x)}</li>" for x in b["zusammen"])}</ul>')
-        teile.append(f"""
-<section class="seat">
-  <span class="eyebrow">Dienstgebäude</span>
-  <div class="prose">{paras(f"{esc(b['kurz'])} hat ihren Sitz im Gebäude <b>{esc(g['name'])}</b> in {"der Reichshauptstadt Groß-Berlin" if not g.get("ort") else esc(g["ort"])}." if g["name"] else "")}</div>
-  <div class="hero-actions" style="margin-top:18px"><a class="btn btn-navy" href="{kartenlink(b["schl"])}">Auf der Reichskarte zeigen {icon("arrow")}</a></div>
-</section>
-<p><a class="link-arrow" href="{u("informationen/die-reichsbehoerden/")}">Alle Reichsbehörden {icon("arrow")}</a></p>""")
-        return "".join(teile)
-
-    institution_page(pfad, b["kurz"], b["name"], RB.GRUPPEN[b["gruppe"]], f'{b["name"]}: {b["lead"]}', article,
-                     parent=("informationen/die-reichsbehoerden/", "Die Reichsbehörden"))
+def weiterleitung(path, ziel, titel):
+    """Ersatzseite für eine verlegte Seite (de + en): leitet sofort auf ziel um, nicht in der Sitemap."""
+    doc = (f'<!doctype html><html lang="de"><head><meta charset="utf-8"><title>{esc(titel)} – Imperium Germanicum</title>'
+           f'<meta name="robots" content="noindex"><link rel="canonical" href="{SITE_URL}{ziel}">'
+           f'<meta http-equiv="refresh" content="0; url={ziel}"><script>location.replace({json.dumps(ziel)})</script></head>'
+           f'<body><p>Diese Seite ist umgezogen: <a href="{ziel}">{esc(titel)}</a></p></body></html>')
+    for basis in (ROOT, os.path.join(ROOT, "en")):
+        ordner = os.path.join(basis, path)
+        os.makedirs(ordner, exist_ok=True)
+        with open(os.path.join(ordner, "index.html"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(doc)
 
 
 def page_reichsbehoerden():
-    def karte(name, kurz, leitung, laufbahn, aufgaben):
-        zeilen = [("Leitung", leitung)] + ([("Laufbahn", laufbahn)] if laufbahn else [])
-        rows = "".join(f'<tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in zeilen)
-        return f"""
-<article class="title-card">
-  <header><h3>{name}</h3><span class="rank">{kurz}</span></header>
-  <div class="table-scroll"><table class="styles-table"><tbody>{rows}</tbody></table></div>
-  <div class="remark"><h4>Aufgaben</h4>{paras(*aufgaben)}</div>
-</article>"""
-
-    def sicherheit():
-        return "".join([
-            karte(f'<a href="{u("informationen/reichssicherheitsamt/")}">Kaiserliches Reichssicherheitsamt</a>', "KRS",
-                  "Generaldirektor des KRS, gegenwärtig Generalfeldmarschall Ritter von Bielicki", None,
-                  ["Reichsweiter und übergeordneter Nachrichtendienst, verantwortlich für den Erhalt der inneren und äußeren Sicherheit.",
-                   "Beschafft und wertet Informationen aus und warnt Krone, Senat und Behörden vor Gefahren, ehe sie entstehen."]),
-            karte("Kaiserliche Polizeibehörde", "Polizei", "Generaldirektor der Polizei",
-                  "Vom Polizeiwachtmeister bis zum Leitenden Polizeidirektor",
-                  ["Wahrt im gesamten Reichsgebiet die öffentliche Sicherheit und Ordnung, verfolgt Straftaten und schützt Leib, Leben und Eigentum der Untertanen.",
-                   "Vollstreckt die Urteile des Reichsgerichtshofs und leistet den übrigen Reichsbehörden Amtshilfe."]),
-            karte("Kaiserliche Zollverwaltung", "Zoll", "Generaldirektor des Zolls",
-                  "Vom Zollwachtmeister bis zum Leitenden Regierungsdirektor",
-                  ["Wacht über den Waren- und Güterverkehr an den Grenzen des Reiches, erhebt Zölle und Abgaben und überwacht Ein- und Ausfuhr.",
-                   "Sichert die Außengrenzen des Reiches und unterstützt das Reichsamt für Einwanderung bei der Kontrolle der Einreise."]),
-            karte("Kaiserlicher Katastrophenschutz", "KKS", "Generaldirektor des KKS",
-                  "Vom Schutzmann bis zum Leitenden Schutzdirektor",
-                  ["Bereitet das Reich auf große Schadenslagen vor, lenkt im Ernstfall die Hilfe und schützt die Bevölkerung vor Naturgewalten und Unglücken.",
-                   "Ihm untersteht die Reichsfeuerwehr, die Brandschutz und technische Hilfe leistet und bei Bränden, Unglücken und Notlagen allerorts zur Rettung bereitsteht."]),
-        ])
-    aemter = "".join([
-        karte("Reichsamt für Einwanderung und Staatsangehörigkeit", "Einwanderung", "Staatssekretär des Reichsamts für Einwanderung", None,
-              ["Erteilt Einwanderern das Visum, prüft ihre Gesuche und vollzieht die Einbürgerung in den Stand der Staatsbürger.",
-               "Führt das Register der Staatsbürger und beurkundet Ausbürgerung und Abreise."]),
-        karte("Reichsamt für digitale Infrastruktur", "Infrastruktur", "Staatssekretär für digitale Infrastruktur", None,
-              ["Errichtet und unterhält die digitalen Einrichtungen des Reiches: die Netzpräsenz, die Versammlungsräume des Reiches auf Discord und die Automaten der Krone.",
-               "Wacht über den Schutz der Daten aller Untertanen, damit das Reich ohne Verfolgung und ohne fremde Dienste auskommt."]),
-    ])
-    aussen = karte("Kaiserliches Generalkonsulat", "Konsulate", "Generalkonsul, dem die Konsuln unterstehen", None,
-                   ["Vertritt das Reich und seine Untertanen in der Fremde und pflegt die Verbindungen zu befreundeten Staaten und Gemeinschaften.",
-                    "Der Souverän ernennt und entlässt die Konsuln; der Kronkanzler verwaltet die Konsulate in seinem Namen."])
-
-    saeulen = [
-        ("Die Kanzlei", "Der Kronkanzler", "Bindeglied zwischen dem Souverän und der Verwaltung; Kronbesitz und Schatzkammer seiner Majestät."),
-        ("Die Reichsbehörden", "Generaldirektoren, Staatssekretäre und der Generalkonsul", "Reichsweite Aufgaben in Sicherheit, Ordnung und Verwaltung sowie der auswärtige Dienst."),
-        ("Die Reichsvertretung", "Vizekönige, Generalgouverneure, Gouverneure, Magistrate und Bürgermeister", "Vertretung des Souveräns in Teilstaaten und Städten ohne eigenen Regenten."),
-    ]
-    saeulen_rows = "".join(f'<tr><th scope="row">{n}</th><td data-label="Leitung">{l}</td><td data-label="Aufgabe">{t}</td></tr>' for n, l, t in saeulen)
-
-    vertretung = [
-        ("Vizekönig", "Vertritt den Souverän in einem Königreich oder Kurfürstentum, dessen Thron unbesetzt ist. Er ist der ranghöchste Reichsvertreter.", "Eure Exzellenz"),
-        ("Generalgouverneur", "Verwaltet einen großen Teilstaat ohne Regenten oder mehrere zusammengefasste Gebiete; ihm können Gouverneure nachgeordnet sein.", "Eure Exzellenz"),
-        ("Gouverneur", "Verwaltet ein einzelnes Gebiet ohne Regenten, etwa ein Herzogtum, eine Grafschaft oder eine Provinz eines Generalgouvernements.", "Eure Exzellenz"),
-        ("Magistrat", "Führt im Namen des Souveräns die Regierung einer Reichsstadt, die keinem Landesherrn untersteht.", "–"),
-        ("Bürgermeister", "Steht einer Stadt oder Gemeinde in einem reichsvertretenen Gebiet vor und untersteht dem zuständigen Magistrat oder Gouverneur.", "–"),
-    ]
-    vertretung_rows = "".join(f'<tr><th scope="row">{n}</th><td data-label="Zuständigkeit">{t}</td><td data-label="Anrede">{a}</td></tr>' for n, t, a in vertretung)
-
     raenge = [
         ("Generaldirektor", "Leitet eine Behörde für Sicherheit und Ordnung und gehört dem Führungsstab an."),
         ("Staatssekretär", "Leitet ein Reichsamt und ist dem Kronkanzler unmittelbar verantwortlich."),
@@ -1189,45 +1111,6 @@ def page_reichsbehoerden():
   </div>
 </details>"""
 
-    def kanzleramt_block():
-        k = RB.KANZLEI
-        g = k["gebaeude"]
-        zeilen = [("Leitung", k["leitung"]), ("Dienstgebäude", f'{esc(g["name"])} in der Reichshauptstadt Groß-Berlin'),
-                  ("Nachgeordnet", "<br>".join(esc(x) for x in k["nachgeordnet"]))]
-        rows = "".join(f'<tr><th scope="row">{a}</th><td>{v}</td></tr>' for a, v in zeilen)
-        return f"""
-<section class="seat">
-  <span class="eyebrow">Die Spitze der Reichsverwaltung</span>
-  <h2>{esc(k["name"])}</h2>
-  <div class="prose">{paras(esc(k["lead"]))}<ul>{"".join(f"<li>{esc(x)}</li>" for x in k["aufgaben"])}</ul></div>
-  <div class="table-scroll"><table class="styles-table"><tbody>{rows}</tbody></table></div>
-  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u(RB.seite(k))}">Der Kronkanzler {icon("arrow")}</a>
-  <a class="btn btn-line" href="{kartenlink("kanzlei")}">{esc(g["name"])} auf der Reichskarte {icon("arrow")}</a></div>
-</section>"""
-
-    # Amtslogos wie im Organigramm der Reichsverwaltung (nur Behörden, die eines haben)
-    LOGOS = {"crownestates": "i6b2e0c7d41a95f38", "inquisition": "i8fe9b680ffa65aa7", "krs": "i4dd5fb31eadc1d24", "polizei": "i06571bc6d6fa68fb",
-             "katastrophenschutz": "ibefc8b3d0f86bc55", "zoll": "i220ab438ca5e0e63", "schatzamt": "i72e1771e71aab604", "heroldsamt": "ibe1ff684acb859d3", "generalkonsulat": "iea627468eddb6106"}
-
-    def logo(b):
-        i = LOGOS.get(b["schl"])
-        return f'<span class="rb-logo">{img(i, "Logo: " + b["name"], "72px")}</span>' if i else ""
-
-    def behoerden_karten(gruppe):
-        out = []
-        for b in RB.BEHOERDEN:
-            if b["gruppe"] != gruppe:
-                continue
-            g = b.get("gebaeude") or {"name": b.get("bestand", "–")}
-            out.append(f"""
-<article class="title-card rb-karte">
-  <header>{logo(b)}<div class="rb-kopf"><h3><a href="{u(RB.seite(b))}">{esc(b["name"])}</a></h3><span class="rank">{esc(b["kurz"])}</span></div></header>
-  <div class="remark"><p>{esc(b["lead"])}</p></div>
-  <p class="rb-meta"><b>Leitung:</b> {esc(b["leitung"])}<br><b>Dienstgebäude:</b> {esc(g["name"])}</p>
-  <p><a class="link-arrow" href="{u(RB.seite(b))}">Zur Seite {icon("arrow")}</a></p>
-</article>""")
-        return "".join(out)
-
     def article():
         return f"""
 <div class="intro-grid">
@@ -1240,7 +1123,17 @@ def page_reichsbehoerden():
     )}
   </div>
 </div>
-{kanzleramt_block()}
+<section class="seat">
+  <span class="eyebrow">Die Reichsregierung</span>
+  <h2>Die Ministerien und Behörden</h2>
+  <div class="prose">{paras(
+    "Unter dem Kronkanzleramt arbeiten die Crown Estates und die Reichsbehörden: die Behörden für Sicherheit und Ordnung, deren Generaldirektoren dem Führungsstab angehören, und die Reichsämter, die von Staatssekretären geleitet werden.",
+    "Jede Behörde stellt sich auf der Seite der Reichsregierung selbst vor, mit Aufgaben, Leitung, Dienstsitz und eigenen Meldungen. Dort steht auch der Aufbau der Reichsverwaltung mit den Amtsbezeichnungen.",
+  )}</div>
+  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="/regierung/ministerien/">Alle Ministerien {icon("arrow")}</a>
+  <a class="btn btn-line" href="/regierung/kanzlei/">Das Kronkanzleramt {icon("arrow")}</a>
+  <a class="btn btn-line" href="/regierung/organisation/#aufbau">Aufbau der Reichsverwaltung {icon("arrow")}</a></div>
+</section>
 <section class="seat">
   <span class="eyebrow">Interaktiv</span>
   <h2>Das Organigramm</h2>
@@ -1248,27 +1141,12 @@ def page_reichsbehoerden():
   {organigramm_verwaltung()}
   <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/die-reichsbehoerden/organigramm/")}">Zum Organigramm {icon("arrow")}</a></div>
 </section>
-<h2>Aufbau der Reichsverwaltung</h2>
-<div class="table-scroll"><table class="styles-table"><thead><tr><th>Säule</th><th>Leitung</th><th>Aufgabe</th></tr></thead><tbody>{saeulen_rows}</tbody></table></div>
 <section class="seat">
   <span class="eyebrow">Für Angehörige der Reichsbehörden</span>
   <h2>Interne Ansicht</h2>
   <div class="prose"><p>Die Angehörigen der Reichsbehörden melden sich mit ihrem Discord-Konto an und sehen ihre Dienststelle: Personalverzeichnis, Haftregister und die Statistik des Zollwesens. Jede Behörde sieht nur ihre eigene Dienststelle, der Kronkanzler sieht alle.</p></div>
   <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/die-reichsbehoerden/intern/")}">Zur internen Ansicht {icon("arrow")}</a></div>
 </section>
-<h2>Die Behörden des Reiches</h2>
-<div class="prose">{paras(
-  "Unter dem Kronkanzleramt arbeiten die Crown Estates und die Reichsbehörden. Jede hat ihre eigene Seite mit Aufgaben, Leitung und Dienstgebäude; die Dienstgebäude sind auf der Reichskarte verzeichnet. Die Gliederung entspricht dem Organigramm der Reichsverwaltung.",
-  "Die Behörden für Sicherheit und Ordnung tragen Uniform und eigene Dienstgrade; ihre Generaldirektoren gehören dem Führungsstab an. Die nachgeordneten Ämter werden von Staatssekretären geleitet, die dem Kronkanzler unmittelbar verantwortlich sind.",
-)}</div>
-<span class="eyebrow" style="display:block;margin:32px 0 14px">Im Kronkanzleramt</span>
-<div class="rb-grid">{behoerden_karten("kanzlei")}</div>
-<span class="eyebrow" style="display:block;margin:32px 0 14px">Sicherheit und Ordnung</span>
-<div class="rb-grid">{behoerden_karten("sicherheit")}</div>
-<span class="eyebrow" style="display:block;margin:32px 0 14px">Verwaltung und Finanzen</span>
-<div class="rb-grid">{behoerden_karten("verwaltung")}</div>
-<span class="eyebrow" style="display:block;margin:32px 0 14px">Nachgeordnete Ämter</span>
-<div class="rb-grid">{behoerden_karten("amt")}</div>
 {rang_matrix}
 <h2 id="reichsvertretung">Die Reichsvertretung</h2>
 <div class="prose">
@@ -1279,7 +1157,7 @@ def page_reichsbehoerden():
     "Erhält ein Teilstaat wieder einen Regenten, so endet dort das Amt des Reichsvertreters und die Hoheit geht auf den Landesherrn über.",
   )}
 </div>
-<div class="table-scroll"><table class="styles-table"><thead><tr><th>Amt</th><th>Zuständigkeit</th><th>Anrede</th></tr></thead><tbody>{vertretung_rows}</tbody></table></div>
+<p><a class="link-arrow" href="/regierung/kronstatthalterschaft/aufgaben/#aemter">Die Ämter der Reichsvertretung beim Reichsamt für die Kronstatthalterschaft {icon("arrow")}</a></p>
 <p class="callout">Vizekönige, Generalgouverneure und Gouverneure stehen in der <a href="{u("informationen/etiketten-guide/")}">Rangordnung des Reiches</a> unmittelbar nach den militärischen Ämtern und genießen in Abwesenheit des Souveräns die Würde der Krone.</p>
 <h2>Die Ränge der Reichsverwaltung</h2>
 <div class="table-scroll"><table class="styles-table"><thead><tr><th>Rang</th><th>Verwendung</th></tr></thead><tbody>{raenge_rows}</tbody></table></div>
@@ -2112,9 +1990,9 @@ def main():
     page_stabschefs()
     page_krs()
     page_reichsbehoerden()
-    for _b in RB.BEHOERDEN:
+    for _b in RB.BEHOERDEN:     # Behördenseiten stehen auf /regierung/<schl>/ (Dienst), hier nur Weiterleitung der alten Adressen
         if not _b.get("seite"):
-            page_behoerde(_b)
+            weiterleitung(f"informationen/die-reichsbehoerden/{_b['schl']}/", regierung_url(_b), _b["name"])
     page_kanzler()
     page_souveraen()
     page_galerie()

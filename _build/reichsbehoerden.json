@@ -22,7 +22,7 @@
    "name": "Crown Estates",
    "gruppe": "kanzlei",
    "farbe": 0,
-   "seite": "/informationen/die-reichsbehoerden/crownestates/"
+   "seite": "/regierung/crownestates/"
   },
   {
    "id": "kronstatthalterschaft",
@@ -43,105 +43,105 @@
    "name": "Kaiserliche Polizeibehörde",
    "gruppe": "sicherheit",
    "farbe": 1,
-   "seite": "/informationen/die-reichsbehoerden/polizei/"
+   "seite": "/regierung/polizei/"
   },
   {
    "id": "zoll",
    "name": "Kaiserliche Zollverwaltung",
    "gruppe": "sicherheit",
    "farbe": 1,
-   "seite": "/informationen/die-reichsbehoerden/zoll/"
+   "seite": "/regierung/zoll/"
   },
   {
    "id": "katastrophenschutz",
    "name": "Kaiserlicher Katastrophenschutz",
    "gruppe": "sicherheit",
    "farbe": 1,
-   "seite": "/informationen/die-reichsbehoerden/katastrophenschutz/"
+   "seite": "/regierung/katastrophenschutz/"
   },
   {
    "id": "inquisition",
    "name": "Kaiserliche Großinquisition",
    "gruppe": "sicherheit",
    "farbe": 1,
-   "seite": "/informationen/die-reichsbehoerden/inquisition/"
+   "seite": "/regierung/inquisition/"
   },
   {
    "id": "generalkonsulat",
    "name": "Kaiserliches Generalkonsulat",
    "gruppe": "verwaltung",
    "farbe": 3,
-   "seite": "/informationen/die-reichsbehoerden/generalkonsulat/"
+   "seite": "/regierung/generalkonsulat/"
   },
   {
    "id": "schatzamt",
    "name": "Kaiserliches Schatz- und Währungsamt",
    "gruppe": "verwaltung",
    "farbe": 3,
-   "seite": "/informationen/die-reichsbehoerden/schatzamt/"
+   "seite": "/regierung/schatzamt/"
   },
   {
    "id": "heroldsamt",
    "name": "Heroldsamt",
    "gruppe": "verwaltung",
    "farbe": 3,
-   "seite": "/informationen/die-reichsbehoerden/heroldsamt/"
+   "seite": "/regierung/heroldsamt/"
   },
   {
    "id": "inneres",
    "name": "Reichsbehörde für Innere Angelegenheiten",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/inneres/"
+   "seite": "/regierung/inneres/"
   },
   {
    "id": "forschung",
    "name": "Reichsamt für Forschung",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/forschung/"
+   "seite": "/regierung/forschung/"
   },
   {
    "id": "gesundheit",
    "name": "Reichsamt für das Gesundheitswesen",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/gesundheit/"
+   "seite": "/regierung/gesundheit/"
   },
   {
    "id": "verkehr",
    "name": "Reichsamt für das Verkehrs- und Transportwesen",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/verkehr/"
+   "seite": "/regierung/verkehr/"
   },
   {
    "id": "arbeit",
    "name": "Reichsamt für das Arbeits- und Sozialwesen",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/arbeit/"
+   "seite": "/regierung/arbeit/"
   },
   {
    "id": "einwanderung",
    "name": "Reichsamt für Migration und Einwanderung",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/einwanderung/"
+   "seite": "/regierung/einwanderung/"
   },
   {
    "id": "zentralbank",
    "name": "Zentralbank",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/zentralbank/"
+   "seite": "/regierung/zentralbank/"
   },
   {
    "id": "reichskasse",
    "name": "Reichskasse",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/informationen/die-reichsbehoerden/reichskasse/"
+   "seite": "/regierung/reichskasse/"
   },
   {
    "id": "reichstag",

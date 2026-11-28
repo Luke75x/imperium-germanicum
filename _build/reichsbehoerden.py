@@ -268,8 +268,9 @@ def alle():
 
 
 def seite(b):
-    """Pfad der Seite einer Behörde (eigene, bereits vorhandene Seite oder die erzeugte Unterseite)."""
-    return b.get("seite") or f"informationen/die-reichsbehoerden/{b['schl']}/"
+    """Pfad der Seite einer Behörde: eigene Seite der Website oder die Ministeriumsseite der Reichsregierung (/regierung/<schl>/, Dienst).
+    Die alten Unterseiten informationen/die-reichsbehoerden/<schl>/ leiten seit 28.11.2026 dorthin weiter."""
+    return b.get("seite") or f"regierung/{b['schl']}/"
 
 
 def exportieren():

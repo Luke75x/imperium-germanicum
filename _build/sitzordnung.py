@@ -180,7 +180,7 @@ def svg(u=lambda p: "/" + p):
                 st = VERWALTUNG[z][k]
                 kanzler = st["schl"] == "kanzlei"
                 kreise.append(_kreis(x, y, "sz sz-verwaltung" + (" sz-haupt" if kanzler else ""), f'{st["titel"]} · {st["stelle"]}',
-                                     r=8 if kanzler else SITZ_R, link=u(st["seite"])))
+                                     r=8 if kanzler else SITZ_R, link=("/" + st["seite"]) if st["seite"].startswith("regierung/") else u(st["seite"])))
             else:
                 kreise.append(_kreis(x, y, "sz sz-frei", "Reichsverwaltungsbank: freier Platz"))
     teile.append(f'<g class="bank" data-bank="verwaltung" aria-label="Reichsverwaltungsbank">{"".join(kreise)}</g>')
