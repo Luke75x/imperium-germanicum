@@ -3,7 +3,9 @@
 Aufgebaut wie der Personalausweis (Kartenformat ID-1, Guilloche, Chip, Wappen, Vorder- und Rückseite zum Umdrehen, QR-Code zur Echtheitsprüfung,
 maschinenlesbare Zone mit Prüfziffern). Adelsstände erhalten die **Goldene Karte**, alle anderen die **Standardkarte** – die Kartenart folgt den
 aktuellen Discord-Rollen (Adelstitel).
-- **Kartendesign** (Spalte stil, seit 28.11.2026): Reichsblau, Marmor, Onyx, Spiegel – Gold nur für Adelsstände (Liste STILE). Gewählt wird es auf
+- **Kartendesign** (Spalte stil, seit 28.11.2026): Reichsblau (kostenlos), Marmor, Onyx, Spiegel, Gold (nur Adelsstände) – Liste STILE mit Preis;
+  Kostenpflichtige Designs bucht design_bezahlen als Gebühr vom Privatkonto an die Reichskasse (bei Ausgabe und bei jedem Wechsel, nicht bei Ersatzkarten).
+  Die Karte ist minimalistisch (Wortmarke, Wappen, Chip, Name, Kartenende; hinten Nummer, Gültigkeit, Konto, QR) und trägt keinen Designnamen. Gewählt wird es auf
   /schatzamt/bankkarte/waehlen (kartenwahl.py, Karussell im Trade-Republic-Stil). Leerer stil = alter Stand → Gold bei Adel, sonst Reichsblau.
   Wer Mitglied ist und noch keine Karte hat, wird nach der Einführung dorthin geschickt und kann das Schatzamt erst danach nutzen (kartenwahl.pruefen).
 - Beantragen: jedes Mitglied im Portal; dabei legt es seinen **Bank-PIN** (4–6 Ziffern) fest. Die Karte gilt 5 Jahre, je Person eine aktive Karte.
@@ -71,13 +73,13 @@ def einrichten(con):
 
 
 # ---------------------------------------------------------------- Kartendesigns
-# (Schlüssel, Name, Unterzeile, Beschreibung, nur Adel)
+# (Schlüssel, Name, Beschreibung, nur Adel, Preis in Heller – einmalig bei Ausgabe bzw. Wechsel, geht an die Reichskasse)
 STILE = [
-    ("reichsblau", "Reichsblau", "Die klassische Karte", "Guilloche auf tiefem Reichsblau, das Wappen in Gold. Die Karte des Schatzamts seit jeher.", False),
-    ("marmor", "Marmor", "Weißer Marmor", "Poliertes weißes Gestein mit grauer Äderung, wie die Hallen des Schatzamts.", False),
-    ("onyx", "Onyx", "Schwarzer Marmor", "Tiefschwarzer Stein mit heller Maserung. Dunkel, ruhig, elegant.", False),
-    ("spiegel", "Spiegel", "Gebürstetes Silber", "Kühles Metall mit wanderndem Lichtreflex. Glänzt bei jeder Bewegung.", False),
-    ("gold", "Gold", "Nur für Adelsstände", "Die Goldene Karte bleibt den Inhabern eines Adelstitels vorbehalten.", True),
+    ("reichsblau", "Reichsblau", "Tiefes Reichsblau, schlicht und zeitlos. Die Karte des Schatzamts.", False, 0),
+    ("marmor", "Marmor", "Poliertes weißes Gestein mit grauer Äderung, wie die Hallen des Schatzamts.", False, 5000),
+    ("onyx", "Onyx", "Tiefschwarzer Stein mit heller Maserung und goldenem Adler.", False, 5000),
+    ("spiegel", "Spiegel", "Gebürstetes Silber mit wanderndem Lichtreflex.", False, 10000),
+    ("gold", "Gold", "Die Goldene Karte bleibt den Inhabern eines Adelstitels vorbehalten.", True, 15000),
 ]
 STIL = {s[0]: s for s in STILE}
 # CSS-Klasse, Guilloche-Farbe, Wappen-Datei, Chip (gold|silber)
@@ -97,7 +99,23 @@ def stil_von(karte):
 
 
 def stil_erlaubt(stil, rollen):
-    return stil in STIL and (not STIL[stil][4] or ist_adel(rollen))
+    return stil in STIL and (not STIL[stil][3] or ist_adel(rollen))
+
+
+def preis(stil):
+    return STIL[stil][4] if stil in STIL else 0
+
+
+def preis_text(stil):
+    return "Kostenlos" if not preis(stil) else geld.mark(preis(stil)).replace(",00", "") + " einmalig"
+
+
+def design_bezahlen(con, k, stil):
+    """Bucht den Designpreis vom Privatkonto an die Reichskasse (wirft geld.Fehler bei fehlender Deckung)."""
+    if not preis(stil):
+        return
+    p = geld.privatkonto(con, k["id"], k=k)
+    geld.buchen(con, p["id"], geld.sonder(con, "reichskasse")["id"], preis(stil), "gebuehr", f"Bankkarte: Design „{STIL[stil][1]}“", k, bezug="bankkarte")
 
 
 # ---------------------------------------------------------------- Karten und PIN
@@ -178,11 +196,17 @@ def beantragen(con, k, pin, pin2, stil=""):
         con.execute("UPDATE bk_karten SET status='ersetzt' WHERE konto_id=? AND status IN ('aktiv','gesperrt')", (k["id"],))
     jetzt = datetime.now()
     bis = int((jetzt + timedelta(days=365 * GUELTIG_JAHRE)).timestamp())
+    zahlen = bool(stil) and not (vorh and vorh["stil"] == stil)
     if not stil and vorh:
-        stil = vorh["stil"]   # Ersatzkarte behält das Design
+        stil = vorh["stil"]   # Ersatzkarte behält das Design (ohne erneute Zahlung)
     cur = con.execute("INSERT INTO bk_karten (konto_id, nummer, token, art, ausgestellt, gueltig_bis, stil) VALUES (?,?,?,?,?,?,?)",
                       (k["id"], _neue_nummer(con), secrets.token_urlsafe(18), kartenart(k["rollen"]), int(jetzt.timestamp()), bis, stil or ""))
     _pin_setzen(con, cur.lastrowid, pin)
+    if zahlen:
+        try:
+            design_bezahlen(con, k, stil)
+        except geld.Fehler as e:
+            return None, f"Das Design „{STIL[stil][1]}“ kostet {preis_text(stil)}: {e}"
     geld.protokoll(con, k, "Bankkarte ausgestellt", f'{k["name"]}: {kartenart(k["rollen"])}')
     return con.execute("SELECT * FROM bk_karten WHERE id=?", (cur.lastrowid,)).fetchone(), None
 
@@ -289,62 +313,44 @@ async def pin_sperre(request, handler):
 # ---------------------------------------------------------------- Kartenbild
 
 CSS = """<style>
+/* Minimalistische Karte (seit 28.11.2026): nur Wortmarke, Wappen, Chip, Name und Kartenende vorn; Nummer, Gültigkeit, Konto und QR hinten */
 .bk-buehne{max-width:460px;margin:8px auto 4px;perspective:1600px}
 .bk-dreher{position:relative;container-type:inline-size;width:100%;aspect-ratio:85.6/54;cursor:pointer}
 .bk-innen{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.65,.05,.36,1)}
 .bk-dreher.um .bk-innen{transform:rotateY(180deg)}
-.bk-seite{position:absolute;inset:0;border-radius:3.4cqw;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
- box-shadow:0 1.6cqw 5cqw rgba(10,15,39,.35);font-family:var(--schrift,system-ui,sans-serif)}
+.bk-seite{position:absolute;inset:0;border-radius:4.2cqw;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+ box-shadow:0 1.6cqw 5cqw rgba(10,15,39,.3),inset 0 0 0 .2cqw rgba(255,255,255,.06);font-family:var(--schrift,system-ui,-apple-system,"Liberation Sans",sans-serif);
+ --bk-ink:#e9edf7;--bk-w:brightness(0) invert(1);color:var(--bk-ink)}
 .bk-seite.hinten{transform:rotateY(180deg)}
-.bk-standard{background:linear-gradient(135deg,#141d38,#2a3a69 55%,#18223f);color:#e9edf7}
-.bk-gold{background:linear-gradient(135deg,#f7e6a8,#dcbc6a 38%,#b98a2e 72%,#ecd38c);color:#2b2108}
-.bk-marmor{background:linear-gradient(135deg,rgba(255,255,255,.5),rgba(255,255,255,.05) 45%,rgba(255,255,255,.35)),url('/schatzamt/statisch/marmor.jpg') 30% 40%/240% auto,#f1f1ef;color:#1d1e22}
-.bk-onyx{background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(0,0,0,.25) 50%,rgba(255,255,255,.06)),url('/schatzamt/statisch/marmor_dunkel.jpg') 60% 30%/240% auto,#0d0d0f;color:#eceae4}
-.bk-spiegel{background:linear-gradient(120deg,#9ea3ab 0%,#e9ecf0 22%,#b9bec6 40%,#f6f7f9 55%,#a7acb4 75%,#d8dbe0 100%);color:#1f2228}
-.bk-spiegel::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 1px,rgba(0,0,0,.04) 1px 2px);mix-blend-mode:overlay;pointer-events:none}
-.bk-marmor .muster,.bk-onyx .muster{opacity:.22}.bk-spiegel .muster{opacity:.3}
-.bk-marmor .rosette,.bk-onyx .rosette,.bk-spiegel .rosette{opacity:.18}
-.bk-marmor .bk-wappen,.bk-spiegel .bk-wappen{filter:grayscale(1) brightness(.25)}
-.bk-marmor .bk-nummer,.bk-spiegel .bk-nummer{text-shadow:0 .25cqw .2cqw rgba(255,255,255,.7)}
-.bk-onyx .bk-nummer{text-shadow:0 .25cqw .3cqw rgba(0,0,0,.7)}
-.bk-spiegel .bk-glanz,.bk-onyx .bk-glanz{opacity:1;mix-blend-mode:overlay}
-.bk-marmor .bk-streifen,.bk-spiegel .bk-streifen{background:#17181b}
-.bk-onyx .bk-streifen{background:#000}
-.bk-seite .muster{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
-.bk-seite .rosette{position:absolute;width:44cqw;right:-12cqw;top:16cqw;opacity:.4}
-.bk-kopf{position:absolute;left:6cqw;top:5cqw;line-height:1.15}
-.bk-kopf b{display:block;font-size:3.4cqw;letter-spacing:.22em}
-.bk-kopf span{display:block;margin-top:.8cqw;font-size:2cqw;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
-.bk-wappen{position:absolute;right:5.5cqw;top:4.2cqw;height:12.5cqw}
-.bk-gold .bk-wappen{filter:brightness(.18) sepia(1) saturate(.9)}
-.bk-chip{position:absolute;left:6cqw;top:24cqw;width:13cqw}
-.bk-nfc{position:absolute;left:22cqw;top:25.5cqw;width:7cqw;opacity:.8}
-.bk-nummer{position:absolute;left:6cqw;top:39.5cqw;font:600 6.1cqw/1 "Liberation Mono","DejaVu Sans Mono",monospace;letter-spacing:.1em;white-space:nowrap}
-.bk-gold .bk-nummer{text-shadow:0 .25cqw .2cqw rgba(255,255,255,.55)}
-.bk-standard .bk-nummer{text-shadow:0 .25cqw .3cqw rgba(0,0,0,.6)}
-.bk-name{position:absolute;left:6cqw;bottom:5cqw;font-size:3.5cqw;font-weight:600;letter-spacing:.06em;text-transform:uppercase;max-width:56cqw;
- line-height:1.2;max-height:8.6cqw;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.bk-gueltig{position:absolute;right:5.5cqw;bottom:5cqw;line-height:1.15;text-align:right}
-.bk-gueltig i{display:block;font-style:normal;font-size:1.7cqw;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
-.bk-gueltig b{display:block;font:600 3.6cqw "Liberation Mono",monospace}
-.bk-art{position:absolute;right:5.5cqw;top:22.5cqw;text-align:right;line-height:1}
-.bk-art b{display:block;font:italic 700 4.8cqw "Liberation Serif",Georgia,serif;letter-spacing:.1em;text-transform:uppercase}
-.bk-art i{display:block;font-style:normal;font-size:1.6cqw;letter-spacing:.2em;text-transform:uppercase;margin-top:.8cqw;opacity:.8}
-.bk-glanz{position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;opacity:.8;
+.bk-standard{background:radial-gradient(120% 90% at 85% 0%,rgba(120,150,230,.22),transparent 55%),linear-gradient(155deg,#1d2c57,#111c3c 58%,#0c1530)}
+.bk-gold{background:linear-gradient(135deg,#f5e3a3,#ddbd6c 38%,#bc8f35 72%,#e9d08a);--bk-ink:#2b2108;--bk-w:brightness(.18) sepia(1) saturate(.9)}
+.bk-marmor{background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.12) 45%,rgba(255,255,255,.4)),url('/schatzamt/statisch/marmor.jpg') 30% 40%/240% auto,#f1f1ef;
+ --bk-ink:#1d1e22;--bk-w:brightness(0)}
+.bk-onyx{background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(0,0,0,.3) 50%,rgba(255,255,255,.04)),url('/schatzamt/statisch/marmor_dunkel.jpg') 60% 30%/240% auto,#0d0d0f;
+ --bk-ink:#eceae4;--bk-w:none}
+.bk-spiegel{background:linear-gradient(120deg,#a3a8b0 0%,#eceef2 24%,#bcc1c8 42%,#f7f8fa 56%,#aab0b8 76%,#dcdfe3 100%);--bk-ink:#1f2228;--bk-w:brightness(0)}
+.bk-spiegel::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 1px,rgba(0,0,0,.035) 1px 2px);mix-blend-mode:overlay;pointer-events:none}
+.bk-marke{position:absolute;left:7cqw;top:7cqw;font-size:2.7cqw;font-weight:600;letter-spacing:.32em;line-height:1;white-space:nowrap}
+.bk-wappen{position:absolute;right:6.5cqw;top:5.2cqw;height:9cqw;filter:var(--bk-w);opacity:.92}
+.bk-chip{position:absolute;left:7cqw;top:21.5cqw;width:11.5cqw}
+.bk-nfc{position:absolute;left:20.5cqw;top:23cqw;width:5.5cqw;opacity:.6}
+.bk-name{position:absolute;left:7cqw;bottom:7cqw;font-size:3cqw;font-weight:500;letter-spacing:.08em;text-transform:uppercase;max-width:58cqw;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+.bk-ende{position:absolute;right:7cqw;bottom:7cqw;font:500 3cqw/1 "Liberation Mono","DejaVu Sans Mono",monospace;letter-spacing:.12em;opacity:.9}
+.bk-glanz{position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;opacity:.75;
  background:linear-gradient(115deg,transparent 28%,rgba(255,255,255,.5) 42%,rgba(255,255,255,.12) 52%,transparent 66%);background-size:260% 100%;background-position:120% 0;
  animation:bk-glanz 6s ease-in-out infinite}
+.bk-spiegel .bk-glanz,.bk-onyx .bk-glanz{opacity:1;mix-blend-mode:overlay}
 @keyframes bk-glanz{0%,35%{background-position:120% 0}75%,100%{background-position:-30% 0}}
-.bk-streifen{position:absolute;left:0;right:0;top:8cqw;height:12cqw;background:#101114}
-.bk-gold .bk-streifen{background:#2a2108}
-.bk-unter{position:absolute;left:6cqw;right:6cqw;top:24cqw;height:9cqw;background:repeating-linear-gradient(135deg,#f3f1ea 0 1.4cqw,#e9e6db 1.4cqw 2.8cqw);
- color:#222;display:flex;align-items:center;justify-content:space-between;padding:0 2.4cqw;font:600 3.4cqw "Liberation Mono",monospace;border-radius:.6cqw}
-.bk-unter i{font:italic 400 2cqw "Liberation Serif",Georgia,serif;color:#555}
-.bk-qr{position:absolute;left:6cqw;top:35cqw;background:rgba(255,255,255,.92);border-radius:1cqw;padding:.7cqw;line-height:0}
-.bk-qr svg{width:13.5cqw!important;height:13.5cqw!important}
-.bk-info{position:absolute;left:24cqw;right:6cqw;top:35.5cqw;font-size:2.15cqw;line-height:1.4;opacity:.92}
-.bk-info b{font-weight:700}
-.bk-mrz{position:absolute;left:6cqw;right:4cqw;bottom:3.4cqw;font:400 2.9cqw/1.25 "Liberation Mono","DejaVu Sans Mono",monospace;white-space:pre;letter-spacing:.02em}
-.bk-vermerk{position:absolute;left:6cqw;bottom:.9cqw;font-size:1.25cqw;opacity:.7;white-space:nowrap}
+/* Rückseite */
+.bk-streifen{position:absolute;left:0;right:0;top:7cqw;height:10.5cqw;background:rgba(0,0,0,.82)}
+.bk-nummer{position:absolute;left:7cqw;top:25cqw;font:500 4.6cqw/1 "Liberation Mono","DejaVu Sans Mono",monospace;letter-spacing:.12em;white-space:nowrap}
+.bk-felder{position:absolute;left:7cqw;top:34cqw;display:flex;gap:7cqw}
+.bk-felder i{display:block;font-style:normal;font-size:1.8cqw;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin-bottom:.8cqw}
+.bk-felder b{display:block;font:500 2.9cqw/1 "Liberation Mono","DejaVu Sans Mono",monospace;letter-spacing:.04em}
+.bk-qr{position:absolute;right:7cqw;bottom:7cqw;background:#fff;border-radius:1.2cqw;padding:.8cqw;line-height:0}
+.bk-qr svg{width:12cqw!important;height:12cqw!important}
+.bk-vermerk{position:absolute;left:7cqw;bottom:6.5cqw;font-size:1.5cqw;opacity:.55;max-width:50cqw;line-height:1.35}
 .bk-gesperrt .bk-seite::before{content:"GESPERRT";position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg);font:800 11cqw "Liberation Sans",Arial;
  letter-spacing:.1em;color:rgba(190,20,20,.82);border:.9cqw solid rgba(190,20,20,.82);padding:.8cqw 3cqw;border-radius:1.4cqw;background:rgba(255,255,255,.35)}
 .bk-hinweis{text-align:center;color:var(--grau);font-size:13px;margin:6px 0 14px}
@@ -353,16 +359,17 @@ CSS = """<style>
 
 
 def _chip_svg(gold, silber=False):
-    c1, c2 = ("#eef0f3", "#9aa0a8") if silber else ("#e8d089", "#b78b2e") if not gold else ("#f6e7ae", "#a8791f")
-    gold = 2 if silber else gold
-    return (f'<svg class="bk-chip" viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="chg{int(gold)}" x1="0" y1="0" x2="1" y2="1">'
+    c1, c2 = ("#eef0f3", "#9aa0a8") if silber else ("#f2e2a6", "#b98d35")
+    rand = "#5d636b" if silber else "#7a5a1a"
+    n = "s" if silber else "g"
+    return (f'<svg class="bk-chip" viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="chg{n}" x1="0" y1="0" x2="1" y2="1">'
             f'<stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient></defs>'
-            f'<rect x="1" y="1" width="38" height="28" rx="5" fill="url(#chg{int(gold)})" stroke="{"#5d636b" if silber else "#6a4f12"}" stroke-width=".8"/>'
-            f'<g fill="none" stroke="{"#5d636b" if silber else "#6a4f12"}" stroke-width=".8"><path d="M1 10h12M27 10h12M1 20h12M27 20h12M13 1v28M27 1v28"/><rect x="13" y="8" width="14" height="14" rx="3"/></g></svg>')
+            f'<rect x="1" y="1" width="38" height="28" rx="6" fill="url(#chg{n})" stroke="{rand}" stroke-width=".6"/>'
+            f'<g fill="none" stroke="{rand}" stroke-width=".6" opacity=".8"><path d="M1 11h11M28 11h11M1 19h11M28 19h11M12 1v28M28 1v28"/></g></svg>')
 
 
 def _nfc_svg():
-    return ('<svg class="bk-nfc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg">'
+    return ('<svg class="bk-nfc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg">'
             '<path d="M7 5.5a9 9 0 0 1 0 13"/><path d="M11 3.2a12.5 12.5 0 0 1 0 17.6"/><path d="M15 1a16 16 0 0 1 0 22"/></svg>')
 
 
@@ -376,38 +383,29 @@ def _mrz(karte, name):
 
 def karte_html(karte, name, kontonr, gesperrt=False):
     """Bankkarte (Vorder- und Rückseite, Klick dreht um) als HTML. karte: bk_karten-Zeile mit aktueller Art."""
-    gold = karte["art"] == "gold"
     stil = stil_von(karte)
-    klasse, linie, _w, _c = _STIL_BILD[stil]
-    z1, z2 = _mrz(karte, name)
+    klasse = _STIL_BILD[stil][0]
     vorn = vorderseite(karte, name, stil)
+    ab = datetime.fromtimestamp(karte["gueltig_bis"]).strftime("%m/%y")
     pruef = qr.svg(f"{config.SITE_URL}{PRUEF}{karte['token']}", 17, "#000")
-    hinten = (f'<div class="bk-seite hinten {klasse}">{passdruck.guilloche(85.6, 54, linie, 26, 1.4, 2.6, 0.1, 2.1)}<div class="bk-streifen"></div>'
-              f'<div class="bk-unter"><span>{esc(kontonr)}</span><i>Konto / Account</i></div><div class="bk-qr">{pruef}</div>'
-              '<div class="bk-info"><b>Echtheit prüfen:</b> QR-Code scannen. Bei Verlust die Karte sofort im Schatzamt-Portal sperren.<br>'
-              f'<b>Kartenart:</b> {"Goldene Karte (Adelsstand)" if gold else "Standardkarte"}</div>'
-              f'<div class="bk-mrz">{esc(z1)}\n{esc(z2)}</div><div class="bk-vermerk">{esc(passdruck.VERMERK.replace("Ausweisdokument", "Zahlungsmittel"))}</div></div>')
+    hinten = (f'<div class="bk-seite hinten {klasse}"><div class="bk-streifen"></div>'
+              f'<div class="bk-nummer">{esc(nummer_anzeige(karte["nummer"]))}</div>'
+              f'<div class="bk-felder"><div><i>Gültig bis</i><b>{ab}</b></div><div><i>Konto</i><b>{esc(kontonr)}</b></div></div>'
+              f'<div class="bk-qr">{pruef}</div><div class="bk-vermerk">Echtheit per QR-Code prüfen. Bei Verlust sofort im Schatzamt sperren.<br>'
+              f'{esc(passdruck.VERMERK.replace("Ausweisdokument", "Zahlungsmittel"))}</div><div class="bk-glanz"></div></div>')
     return (f'<div class="bk-buehne"><div class="bk-dreher{" bk-gesperrt" if gesperrt else ""}" id="bk-dreher" onclick="this.classList.toggle(\'um\')" role="img" '
             f'aria-label="Bankkarte {esc(name)}, Klick dreht die Karte um"><div class="bk-innen">{vorn}{hinten}</div></div></div>')
 
 
 def vorderseite(karte, name, stil=None):
-    """Nur die Vorderseite (für Karte und Kartenwahl). karte braucht nummer, art, gueltig_bis."""
+    """Nur die Vorderseite (für Karte und Kartenwahl). karte braucht nummer, art, gueltig_bis. Ohne Designnamen (Nutzervorgabe)."""
     stil = stil or stil_von(karte)
-    gold = karte["art"] == "gold"
-    klasse, linie, wdatei, chip = _STIL_BILD[stil]
-    ab = datetime.fromtimestamp(karte["gueltig_bis"]).strftime("%m/%y")
-    wappen = passdruck.bild(wdatei)
-    muster = passdruck.guilloche(85.6, 54, linie, 26, 1.4, 3.2, 0.1)
-    rosette = passdruck.rosette(20, linie)
-    titel = "Standard" if stil == "reichsblau" else STIL[stil][1]
-    unter = "Goldene Karte" if gold else "Bankkarte"
-    return (f'<div class="bk-seite vorn {klasse}">{muster}{rosette}<div class="bk-kopf"><b>IMPERIUM GERMANICUM</b><span>Kaiserliches Schatz- und Währungsamt · Bankkarte</span></div>'
-            f'<img class="bk-wappen" src="{wappen}" alt="">{_chip_svg(stil == "gold", chip == "silber")}{_nfc_svg()}'
-            f'<div class="bk-nummer">{esc(nummer_anzeige(karte["nummer"]))}</div><div class="bk-name">{esc(name)}</div>'
-            f'<div class="bk-gueltig"><i>Gültig bis / Valid thru</i><b>{ab}</b></div>'
-            f'<div class="bk-art"><b>{esc(titel)}</b><i>{unter}</i></div><div class="bk-glanz"></div></div>')
-
+    klasse, _linie, wdatei, chip = _STIL_BILD[stil]
+    ende = karte["nummer"][-4:]
+    ende = ende if ende.isdigit() else "••••"
+    return (f'<div class="bk-seite vorn {klasse}"><div class="bk-marke">IMPERIUM GERMANICUM</div>'
+            f'<img class="bk-wappen" src="{passdruck.bild(wdatei)}" alt="">{_chip_svg(stil == "gold", chip == "silber")}{_nfc_svg()}'
+            f'<div class="bk-name">{esc(name)}</div><div class="bk-ende">•••• {esc(ende)}</div><div class="bk-glanz"></div></div>')
 
 def _karteninfo(con, karte, rollen=None):
     """(Karte mit aktueller Kartenart, Anzeigename, Kontonummer)."""

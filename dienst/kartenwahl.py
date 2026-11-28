@@ -11,7 +11,8 @@ Gültigkeit und Bank-PIN (2×) → „Fertig ✓“ → bankkarte.beantragen(...
 Mit ?aendern=1 (Knopf „Design ändern“ auf der Bankkarten-Seite) ändert dieselbe Seite nur das Design einer vorhandenen Karte (kein PIN).
 Vormerken (auch mit vorhandener Karte): vormerken(con, konto_id) setzt nutzer_einstellung kartenwahl=offen → Umleitung wie oben, dann
 Design-Modus ohne „Abbrechen“; Speichern löscht die Vormerkung. Farben folgen sa_hell (hell/dunkel/auto) aus Einführung bzw. Mein Profil.
-Designs: bankkarte.STILE (Gold nur für Adelsstände – andere sehen es gesperrt).
+Designs: bankkarte.STILE mit Preis (alle außer Reichsblau kosten einmalig, Unterzeile „50 Kr einmalig“; Blatt zeigt Preis + Guthaben und sperrt „Fertig“
+bei fehlender Deckung). Gold nur für Adelsstände – andere sehen es gesperrt. Gebucht wird über bankkarte.design_bezahlen.
 """
 import html
 from datetime import datetime, timedelta
@@ -140,6 +141,9 @@ html:root .kw-pin input{width:100%;box-sizing:border-box;background:var(--feld);
  font:600 22px/1 ui-monospace,Menlo,monospace;letter-spacing:.45em;text-align:center;outline:0;transition:border-color .2s,background .2s;box-shadow:none}
 html:root .kw-pin input:focus{border-color:var(--rand);background:var(--feld2)}
 .kw-pinfehl{min-height:20px;margin:8px 0 0;font-size:13px;color:var(--fehl)}
+.kw-deckung{min-height:0;margin:2px 0 6px;font-size:13px;color:var(--ink2)}
+.kw-deckung.fehlt{color:var(--fehl)}
+.kw-knopf[type=submit]:disabled{background:var(--aus);color:var(--ink2);cursor:not-allowed}
 .kw-hinweis{font-size:12px;color:var(--ink3);line-height:1.45;margin:4px 0 0}
 .kw-fertig{display:flex;justify-content:flex-end;margin-top:16px}
 .kw-fertig .kw-knopf{opacity:1;margin:0;gap:40px}
@@ -176,7 +180,10 @@ B.addEventListener('click',function(e){if(bewegt){e.preventDefault();e.stopPropa
 /* Blatt */
 var bl=f.querySelector('.kw-blatt'),pin=f.querySelector('[name=pin]'),fe=f.querySelector('.kw-pinfehl');
 function auf(stil){var d=D.filter(function(x){return x.dataset.stil===stil})[0];if(!d)return;S.value=stil;
- f.querySelectorAll('[data-design]').forEach(function(x){x.textContent=d.dataset.name});var k=f.querySelector('.kw-fertig .kw-name');if(k)k.textContent=d.dataset.knopf||'Fertig';
+ f.querySelectorAll('[data-design]').forEach(function(x){x.textContent=d.dataset.name});
+ var pr=+d.dataset.preis||0,sd=+V.dataset.saldo||0,dk=f.querySelector('.kw-deckung'),sb=f.querySelector('.kw-fertig .kw-knopf');
+ f.querySelectorAll('[data-preisfeld]').forEach(function(x){x.textContent=d.dataset.preistext});
+ dk.classList.toggle('fehlt',pr>sd);dk.textContent=pr>sd?'Dein Guthaben reicht für dieses Design nicht aus. Wähle Reichsblau – das ist kostenlos.':pr?'Der Betrag wird einmalig von deinem Privatkonto an die Reichskasse abgebucht.':'';sb.disabled=pr>sd;var k=f.querySelector('.kw-fertig .kw-name');if(k)k.textContent=d.dataset.knopf||'Fertig';
  V.classList.add('offen');bl.setAttribute('aria-hidden','false');setTimeout(function(){(pin||bl.querySelector('button')).focus({preventScroll:true})},ruhig?0:380)}
 function zu(){V.classList.remove('offen');bl.setAttribute('aria-hidden','true');bl.style.transform='';var b=D[n].querySelector('.kw-knopf');if(b)b.focus({preventScroll:true})}
 f.addEventListener('click',function(e){var b=e.target.closest('[data-waehle]');if(b&&!b.disabled){e.preventDefault();var i=D.indexOf(b.closest('.kw-dia'));if(i!==n){geh(i);setTimeout(function(){auf(b.dataset.waehle)},350)}else auf(b.dataset.waehle)}});
@@ -214,38 +221,44 @@ def seite_html(request, k, karte=None):
         jetzt_stil = "gold" if adel else "reichsblau"
     start = request.query.get("stil") if request.query.get("stil") in bk.STIL else jetzt_stil
     dias = []
-    for schl, titel, unter, text, nur_adel in bk.STILE:
+    for schl, titel, text, nur_adel, preis in bk.STILE:
         frei = not nur_adel or adel
+        unter = bk.preis_text(schl) if frei else "Nur für Adelsstände"
         m = dict(muster, art="gold" if schl == "gold" else muster["art"])
         knopf = (f'<button class="kw-knopf" type="button" data-waehle="{schl}">{esc(titel)}{_PFEIL}</button>' if frei else
                  f'<button class="kw-knopf" type="button" disabled>{amt.ic("lock")} Nur Adelsstand</button>')
         if aendern and schl == jetzt_stil:
             unter = "Dein aktuelles Design"
-        dias.append(f'<div class="kw-dia{"" if frei else " zu"}" data-stil="{schl}" data-name="{esc(titel)}" role="group" aria-roledescription="Karte" aria-label="{esc(titel)}">'
+            preis = 0
+        dias.append(f'<div class="kw-dia{"" if frei else " zu"}" data-stil="{schl}" data-name="{esc(titel)}" data-preis="{preis}" data-preistext="{esc(bk.preis_text(schl) if preis else "Kostenlos")}" role="group" aria-roledescription="Karte" aria-label="{esc(titel)}">'
                     f'<div class="kw-buehne"><div class="kw-karte" aria-hidden="true">{bk.vorderseite(m, name, schl)}</div></div>'
                     f'<div class="kw-text"><b>{esc(titel)}</b><small>{esc(unter)}</small><p>{esc(text)}</p></div>{knopf}</div>')
     punkte = "".join("<i></i>" for _ in bk.STILE)
     ab = datetime.fromtimestamp(muster["gueltig_bis"]).strftime("%m/%Y")
+    pk = geld.privatkonto(con, k["id"], anlegen=False)
+    saldo = pk["saldo"] if pk else int(geld.einstellung(con, "startguthaben") or 0)   # neues Konto erhält das Startguthaben
+    preis_zeilen = (f'<div><dt>Preis</dt><dd data-preisfeld>–</dd></div><div><dt>Guthaben</dt><dd>{esc(geld.mark(saldo))}</dd></div>')
+    deckung = '<p class="kw-deckung" role="status"></p>'
     if aendern:
         blatt = (f'<h2>Design ändern</h2><p>Deine Karte bekommt ein neues Aussehen. Nummer, PIN und Gültigkeit bleiben gleich.</p>'
-                 f'<dl class="kw-daten"><div><dt>Karte</dt><dd>•••• {esc(karte["nummer"][-4:])}</dd></div><div><dt>Neues Design</dt><dd data-design>–</dd></div></dl>'
+                 f'<dl class="kw-daten"><div><dt>Karte</dt><dd>•••• {esc(karte["nummer"][-4:])}</dd></div><div><dt>Neues Design</dt><dd data-design>–</dd></div>{preis_zeilen}</dl>{deckung}'
                  f'<div class="kw-fertig"><button class="kw-knopf" type="submit">Übernehmen{_HAKEN}</button></div>')
         kopf_zu = "" if vorgemerkt(con, k["id"]) else f'<a class="kw-zu" href="{bk.PFAD}">Abbrechen</a>'
     else:
         blatt = (f'<h2>Bank-PIN festlegen</h2><p>Mit deiner Karte bewegst du Geld im Reich. Der PIN öffnet „Mein Geld“ – Konto, Überweisen, Steuern, Gehalt und Gewerbe.</p>'
                  f'<dl class="kw-daten"><div><dt>Karteninhaber</dt><dd>{esc(name)}</dd></div><div><dt>Design</dt><dd data-design>–</dd></div>'
-                 f'<div><dt>Gültig bis</dt><dd>{ab}</dd></div></dl>'
+                 f'<div><dt>Gültig bis</dt><dd>{ab}</dd></div>{preis_zeilen}</dl>{deckung}'
                  '<div class="kw-pin"><div><label for="kw-p1">PIN (4–6 Ziffern)</label><input id="kw-p1" type="password" name="pin" inputmode="numeric" autocomplete="new-password" maxlength="6" required></div>'
                  '<div><label for="kw-p2">PIN wiederholen</label><input id="kw-p2" type="password" name="pin2" inputmode="numeric" autocomplete="new-password" maxlength="6" required></div></div>'
                  '<p class="kw-pinfehl" role="alert"></p><p class="kw-hinweis">Der PIN wird verschlüsselt gespeichert und kann nicht angezeigt werden. Das Schatzamt kann ihn nur zurücksetzen.</p>'
                  f'<div class="kw-fertig"><button class="kw-knopf" type="submit">Fertig{_HAKEN}</button></div>')
         kopf_zu = ""
     fehl = f'<div class="kw-fehl" role="alert">{esc(request.query["m"])}</div>' if request.query.get("m") and request.query.get("f") else ""
-    offen = ' data-offen="1"' if fehl and not aendern else ""
+    offen = ' data-offen="1"' if fehl else ""
     import profil_sa
     hell = profil_sa.wert(con, k["id"], "sa_hell")
     farbe = {"dunkel": "kw-dunkel-modus", "auto": "kw-auto"}.get(hell, "kw-hell")
-    return (CSS + f'''<div class="kw-voll js-aus {farbe}" role="dialog" aria-modal="true" aria-label="Karte wählen" data-start="{esc(start)}"{offen}>
+    return (CSS + f'''<div class="kw-voll js-aus {farbe}" role="dialog" aria-modal="true" aria-label="Karte wählen" data-saldo="{saldo}" data-start="{esc(start)}"{offen}>
 <form class="kw" id="kw" method="post" action="{PFAD}">{amt.csrf_feld(request)}<input type="hidden" name="weiter" value="{esc(weiter)}">
 <input type="hidden" name="stil" value="{esc(start)}">{'<input type="hidden" name="aendern" value="1">' if aendern else ""}
 <header class="kw-kopf"><span class="kw-griff" aria-hidden="true"></span><div class="kw-zeile"><h1>{"Wähle dein Design" if aendern else "Wähle deine Karte"}</h1>{kopf_zu}</div></header>{fehl}
@@ -279,6 +292,12 @@ async def speichern(request):
     if karte:   # nur Design ändern
         if not bk.stil_erlaubt(stil, k["rollen"]):
             sa.weiter(PFAD + "?aendern=1", "Dieses Kartendesign steht dir nicht zur Verfügung.", True)
+        if stil != bk.stil_von(karte):
+            try:
+                bk.design_bezahlen(con, k, stil)
+            except geld.Fehler as e:
+                con.rollback()
+                sa.weiter(f"{PFAD}?aendern=1&stil={quote(stil)}&weiter={quote(weiter, safe='/')}", f"Das Design kostet {bk.preis_text(stil)}: {e}", True)
         con.execute("UPDATE bk_karten SET stil=? WHERE id=?", (stil, karte["id"]))
         zwang = vorgemerkt(con, k["id"])
         post.einstellung_setzen(con, k["id"], "kartenwahl", "fertig")
