@@ -9,6 +9,8 @@ Wischen um ihre Längsachse (--d je Dia, per JS aus der Scrollposition), mit Spi
 Beschreibung und ein weißer Kapsel-Knopf „Name ›“. Der Knopf öffnet ein Blatt von unten (Hintergrund wird abgedunkelt): Karteninhaber, Design,
 Gültigkeit und Bank-PIN (2×) → „Fertig ✓“ → bankkarte.beantragen(..., stil) und „Mein Geld“ entsperrt, weiter zum ursprünglichen Ziel.
 Mit ?aendern=1 (Knopf „Design ändern“ auf der Bankkarten-Seite) ändert dieselbe Seite nur das Design einer vorhandenen Karte (kein PIN).
+Vormerken (auch mit vorhandener Karte): vormerken(con, konto_id) setzt nutzer_einstellung kartenwahl=offen → Umleitung wie oben, dann
+Design-Modus ohne „Abbrechen“; Speichern löscht die Vormerkung. Farben folgen sa_hell (hell/dunkel/auto) aus Einführung bzw. Mein Profil.
 Designs: bankkarte.STILE (Gold nur für Adelsstände – andere sehen es gesperrt).
 """
 import html
@@ -21,6 +23,7 @@ import amt
 import anmeldung
 import bankkarte as bk
 import geld
+import post
 import schatzamt as sa
 
 PFAD = bk.PFAD + "waehlen"
@@ -40,13 +43,28 @@ def braucht_karte(con, k):
     return bool(k and k["mitglied"] and not bk.karte_von(con, k["id"]))
 
 
+def vorgemerkt(con, kid):
+    return post.einstellung(con, kid, "kartenwahl", "") == "offen"
+
+
+def vormerken(con, kid):
+    """Kartenwahl beim nächsten Schatzamt-Besuch erzwingen (auch wenn schon eine Karte da ist)."""
+    post.einstellung_setzen(con, kid, "kartenwahl", "offen")
+    con.commit()
+
+
+def offen(con, k):
+    """Muss die Kartenwahl noch durchlaufen werden?"""
+    return bool(k and k["mitglied"] and (braucht_karte(con, k) or vorgemerkt(con, k["id"])))
+
+
 def pruefen(request, con, k):
     """Middleware-Teil: ohne Bankkarte geht es im Schatzamt erst nach der Kartenwahl weiter."""
     if (not k or not k["mitglied"] or request.method != "GET" or request.path.startswith(bk.PFAD)
             or request.path.startswith(sa.PFAD + "willkommen/") or request.path.startswith(sa.PFAD + "statisch/")
             or "text/html" not in request.headers.get("Accept", "") or request.query.get("nur")):
         return
-    if braucht_karte(con, k):
+    if offen(con, k):
         raise web.HTTPFound(url(request.path_qs))
 
 
@@ -54,75 +72,75 @@ CSS = """<style>
 html:root body{overflow:hidden}
 html:root .seite,html:root .kopf,html:root .tableiste,html:root .ladebalken{visibility:hidden}
 html:root main#inhalt{animation:none;transform:none}
-.kw-voll{position:fixed;inset:0;z-index:300;background:#000;color:#fff;font-family:var(--schrift,system-ui,-apple-system,sans-serif);overflow:hidden;
+.kw-voll{--bg:#000;--ink:#fff;--ink2:rgba(255,255,255,.5);--ink3:rgba(255,255,255,.38);--ink9:rgba(255,255,255,.9);--blatt:#141414;--feld:#222224;--feld2:#262628;--knopf:#ececec;--knopf-h:#fff;--knopf-ink:#000;--aus:#2a2a2c;--pfeil:rgba(255,255,255,.1);--pfeil-h:rgba(255,255,255,.2);--punkt:rgba(255,255,255,.25);--boden:rgba(255,255,255,.10);--spiegel:rgba(255,255,255,.13);--dunkel:rgba(0,0,0,.45);--rand:rgba(255,255,255,.55);--blatt-sch:0 -10px 60px rgba(0,0,0,.6);--fehl:#ff8a80;--fehl-bg:rgba(255,69,58,.16);--karte-sch:rgba(0,0,0,.6);position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--ink);font-family:var(--schrift,system-ui,-apple-system,sans-serif);overflow:hidden;
  -webkit-font-smoothing:antialiased;animation:kw-rein .6s cubic-bezier(.2,.8,.2,1) both;--w:min(40vh,64vw,360px)}
 @keyframes kw-rein{from{opacity:0}}
 .kw{height:100%;display:flex;flex-direction:column;position:relative}
 .kw-kopf{box-sizing:border-box;width:100%;max-width:760px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 24px 0;transition:opacity .4s,filter .4s}
-.kw-griff{display:block;width:36px;height:5px;border-radius:9px;background:rgba(255,255,255,.85);margin:0 auto 22px}
+.kw-griff{display:block;width:36px;height:5px;border-radius:9px;background:var(--ink9);margin:0 auto 22px}
 .kw-zeile{display:flex;align-items:center;justify-content:space-between;gap:12px}
-html:root .kw h1{font:700 24px/1.15 var(--schrift,system-ui,sans-serif);letter-spacing:-.02em;color:#fff;margin:0;padding:0;border:0;text-transform:none}
-.kw-zu{color:rgba(255,255,255,.6);font-size:14px;text-decoration:none;padding:6px 2px}
-.kw-zu:hover{color:#fff}
-.kw-fehl{box-sizing:border-box;width:calc(100% - 48px);max-width:712px;margin:12px auto 0;padding:10px 14px;border-radius:14px;background:rgba(255,69,58,.16);color:#ff8a80;font-size:14px}
+html:root .kw h1{font:700 24px/1.15 var(--schrift,system-ui,sans-serif);letter-spacing:-.02em;color:var(--ink);margin:0;padding:0;border:0;text-transform:none}
+.kw-zu{color:var(--ink2);font-size:14px;text-decoration:none;padding:6px 2px}
+.kw-zu:hover{color:var(--ink)}
+.kw-fehl{box-sizing:border-box;width:calc(100% - 48px);max-width:712px;margin:12px auto 0;padding:10px 14px;border-radius:14px;background:var(--fehl-bg);color:var(--fehl);font-size:14px}
 .kw-bahn{position:relative;flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;
  padding:0 calc(50% - var(--w)*.53);transition:opacity .45s,filter .45s;outline:0;cursor:grab;-webkit-overflow-scrolling:touch}
 .kw-bahn::-webkit-scrollbar{display:none}
 .kw-bahn.zieht{cursor:grabbing;scroll-snap-type:none}
 .kw-dia{flex:0 0 calc(var(--w)*1.06);scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;padding-bottom:max(18px,env(safe-area-inset-bottom));
  --d:0;--a:1}
-.kw-buehne{position:relative;height:calc(var(--w)*1.24);perspective:1400px;-webkit-box-reflect:below -2px linear-gradient(transparent 88%,rgba(255,255,255,.13))}
-.kw-buehne::after{content:"";position:absolute;left:18%;right:18%;bottom:-4px;height:18px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.10),transparent);
+.kw-buehne{position:relative;height:calc(var(--w)*1.24);perspective:1400px;-webkit-box-reflect:below -2px linear-gradient(transparent 88%,var(--spiegel))}
+.kw-buehne::after{content:"";position:absolute;left:18%;right:18%;bottom:-4px;height:18px;border-radius:50%;background:radial-gradient(closest-side,var(--boden),transparent);
  opacity:calc(.3 + var(--a)*.7)}
 .kw-karte{position:absolute;left:50%;top:50%;width:var(--w);aspect-ratio:85.6/54;container-type:inline-size;margin:calc(var(--w)*-.315) 0 0 calc(var(--w)*-.5);
  transform:rotateZ(-68deg) rotateX(calc(12deg + var(--d)*-58deg)) rotateY(calc(var(--d)*-8deg)) scale(calc(.9 + var(--a)*.1));transform-style:preserve-3d;
  will-change:transform}
-.kw-karte .bk-seite{box-shadow:0 2.5cqw 7cqw rgba(0,0,0,.6),inset 0 0 0 .25cqw rgba(255,255,255,.08)}
+.kw-karte .bk-seite{box-shadow:0 2.5cqw 7cqw var(--karte-sch),inset 0 0 0 .25cqw rgba(255,255,255,.08)}
 .kw-karte .bk-glanz{animation:none;opacity:.95;background-position:calc(55% + var(--d)*140%) 0}
 .kw-karte .bk-name{opacity:.9}
 .kw-dia.zu .kw-karte{filter:saturate(.2) brightness(.55)}
 .kw-text{padding:28px 6px 0;min-height:118px;opacity:max(.35,calc(1 - (1 - var(--a))*.75))}
 .kw-text b{display:block;font-size:24px;font-weight:700;letter-spacing:-.01em}
-.kw-text small{display:block;font-size:13px;font-weight:600;color:rgba(255,255,255,.9);margin:3px 0 10px}
-.kw-text p{margin:0;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.5);max-width:34ch}
+.kw-text small{display:block;font-size:13px;font-weight:600;color:var(--ink9);margin:3px 0 10px}
+.kw-text p{margin:0;font-size:13.5px;line-height:1.45;color:var(--ink2);max-width:34ch}
 .kw-knopf{align-self:flex-end;margin:20px 6px 0;display:inline-flex;align-items:center;gap:34px;padding:14px 18px 14px 20px;border:0;border-radius:16px;
- background:#ececec;color:#000;font:700 15px/1 var(--schrift,system-ui,sans-serif);cursor:pointer;transition:transform .2s cubic-bezier(.2,.9,.25,1.2),background .2s;
+ background:var(--knopf);color:var(--knopf-ink);font:700 15px/1 var(--schrift,system-ui,sans-serif);cursor:pointer;transition:transform .2s cubic-bezier(.2,.9,.25,1.2),background .2s;
  opacity:max(.4,var(--a))}
-.kw-knopf:hover{background:#fff}
+.kw-knopf:hover{background:var(--knopf-h)}
 .kw-knopf:active{transform:scale(.96)}
 .kw-knopf svg{width:16px;height:16px}
-.kw-knopf:disabled{background:#2a2a2c;color:rgba(255,255,255,.5);cursor:not-allowed}
-.kw-pfeil{position:absolute;top:calc(50% - 60px);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;
+.kw-knopf:disabled{background:var(--aus);color:var(--ink2);cursor:not-allowed}
+.kw-pfeil{position:absolute;top:calc(50% - 60px);width:44px;height:44px;border-radius:50%;border:0;background:var(--pfeil);color:var(--ink);cursor:pointer;
  display:grid;place-items:center;z-index:2;transition:background .2s,opacity .3s}
-.kw-pfeil:hover{background:rgba(255,255,255,.2)}
+.kw-pfeil:hover{background:var(--pfeil-h)}
 .kw-pfeil.l{left:8px}.kw-pfeil.r{right:8px}
 .kw-pfeil:disabled{opacity:0;pointer-events:none}
 @media (hover:none){.kw-pfeil{display:none}}
 .kw-punkte{display:flex;gap:7px;justify-content:center;padding:0 0 max(16px,env(safe-area-inset-bottom));transition:opacity .4s}
-.kw-punkte i{width:6px;height:6px;border-radius:9px;background:rgba(255,255,255,.25);transition:all .35s cubic-bezier(.2,.8,.2,1)}
-.kw-punkte i.an{width:20px;background:#fff}
+.kw-punkte i{width:6px;height:6px;border-radius:9px;background:var(--punkt);transition:all .35s cubic-bezier(.2,.8,.2,1)}
+.kw-punkte i.an{width:20px;background:var(--ink)}
 /* Blatt von unten */
-.kw-dunkel{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .4s;z-index:3}
-.kw-blatt{position:absolute;left:10px;right:10px;bottom:10px;max-width:520px;margin:0 auto;z-index:4;background:#141414;border-radius:34px;
- padding:12px 24px max(22px,env(safe-area-inset-bottom));box-shadow:0 -10px 60px rgba(0,0,0,.6);transform:translateY(calc(100% + 30px));
+.kw-dunkel{position:absolute;inset:0;background:var(--dunkel);opacity:0;pointer-events:none;transition:opacity .4s;z-index:3}
+.kw-blatt{position:absolute;left:10px;right:10px;bottom:10px;max-width:520px;margin:0 auto;z-index:4;background:var(--blatt);border-radius:34px;
+ padding:12px 24px max(22px,env(safe-area-inset-bottom));box-shadow:var(--blatt-sch);transform:translateY(calc(100% + 30px));
  transition:transform .55s cubic-bezier(.2,.95,.25,1);max-height:calc(100% - 40px);overflow-y:auto;overscroll-behavior:contain}
-.kw-blatt .kw-griff{margin-bottom:18px;background:rgba(255,255,255,.9);cursor:grab;touch-action:none}
+.kw-blatt .kw-griff{margin-bottom:18px;background:var(--ink9);cursor:grab;touch-action:none}
 .kw-voll.offen .kw-blatt{transform:none}
 .kw-voll.offen .kw-dunkel{opacity:1;pointer-events:auto}
 .kw-voll.offen .kw-kopf,.kw-voll.offen .kw-bahn,.kw-voll.offen .kw-punkte{opacity:.35;filter:blur(1px)}
-html:root .kw-blatt h2{font:700 22px/1.2 var(--schrift,system-ui,sans-serif);color:#fff;margin:0 0 6px;border:0;padding:0;text-transform:none;letter-spacing:-.01em}
-.kw-blatt>p{margin:0 0 14px;color:rgba(255,255,255,.5);font-size:14px;line-height:1.45}
+html:root .kw-blatt h2{font:700 22px/1.2 var(--schrift,system-ui,sans-serif);color:var(--ink);margin:0 0 6px;border:0;padding:0;text-transform:none;letter-spacing:-.01em}
+.kw-blatt>p{margin:0 0 14px;color:var(--ink2);font-size:14px;line-height:1.45}
 .kw-daten{margin:0 0 6px}
 .kw-daten div{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:11px 0}
-.kw-daten dt{font-size:14px;font-weight:600;color:#fff}
-.kw-daten dd{margin:0;font-size:13px;color:rgba(255,255,255,.5);text-align:right}
+.kw-daten dt{font-size:14px;font-weight:600;color:var(--ink)}
+.kw-daten dd{margin:0;font-size:13px;color:var(--ink2);text-align:right}
 .kw-pin{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 4px}
-.kw-pin label{display:block;font-size:12px;color:rgba(255,255,255,.5);margin:0 0 6px}
-html:root .kw-pin input{width:100%;box-sizing:border-box;background:#222224;border:1px solid transparent;border-radius:14px;color:#fff;padding:13px 10px;
+.kw-pin label{display:block;font-size:12px;color:var(--ink2);margin:0 0 6px}
+html:root .kw-pin input{width:100%;box-sizing:border-box;background:var(--feld);border:1px solid transparent;border-radius:14px;color:var(--ink);padding:13px 10px;
  font:600 22px/1 ui-monospace,Menlo,monospace;letter-spacing:.45em;text-align:center;outline:0;transition:border-color .2s,background .2s;box-shadow:none}
-html:root .kw-pin input:focus{border-color:rgba(255,255,255,.55);background:#262628}
-.kw-pinfehl{min-height:20px;margin:8px 0 0;font-size:13px;color:#ff8a80}
-.kw-hinweis{font-size:12px;color:rgba(255,255,255,.38);line-height:1.45;margin:4px 0 0}
+html:root .kw-pin input:focus{border-color:var(--rand);background:var(--feld2)}
+.kw-pinfehl{min-height:20px;margin:8px 0 0;font-size:13px;color:var(--fehl)}
+.kw-hinweis{font-size:12px;color:var(--ink3);line-height:1.45;margin:4px 0 0}
 .kw-fertig{display:flex;justify-content:flex-end;margin-top:16px}
 .kw-fertig .kw-knopf{opacity:1;margin:0;gap:40px}
 .kw-voll.raus .kw-blatt{transform:translateY(calc(100% + 30px))}
@@ -134,6 +152,9 @@ html:root .kw-pin input:focus{border-color:rgba(255,255,255,.55);background:#262
 @media (max-width:560px){.kw-voll{--w:min(40vh,74vw)}.kw-kopf{padding-left:20px;padding-right:20px}.kw-blatt{left:8px;right:8px;bottom:8px;padding-left:20px;padding-right:20px}}
 @media (prefers-reduced-motion:reduce){.kw-voll,.kw-blatt,.kw-karte{animation:none!important;transition:none!important}}
 .js-aus .kw-blatt{position:relative;transform:none;left:0;right:0;bottom:0;margin:16px auto}
+/* Erscheinungsbild aus der Einführung / Mein Profil (sa_hell) */
+.kw-voll.kw-hell{--bg:#fff;--ink:#000;--ink2:rgba(0,0,0,.5);--ink3:rgba(0,0,0,.42);--ink9:rgba(0,0,0,.85);--blatt:#fff;--feld:#f1f1f3;--feld2:#ebebee;--knopf:#000;--knopf-h:#222;--knopf-ink:#fff;--aus:#e6e6e9;--pfeil:rgba(0,0,0,.06);--pfeil-h:rgba(0,0,0,.12);--punkt:rgba(0,0,0,.18);--boden:rgba(0,0,0,.22);--spiegel:rgba(0,0,0,.08);--dunkel:rgba(0,0,0,.25);--rand:rgba(0,0,0,.5);--blatt-sch:0 -8px 50px rgba(0,0,0,.18);--fehl:#c62828;--fehl-bg:rgba(198,40,40,.08);--karte-sch:rgba(0,0,0,.28)}
+@media (prefers-color-scheme:light){.kw-voll.kw-auto{--bg:#fff;--ink:#000;--ink2:rgba(0,0,0,.5);--ink3:rgba(0,0,0,.42);--ink9:rgba(0,0,0,.85);--blatt:#fff;--feld:#f1f1f3;--feld2:#ebebee;--knopf:#000;--knopf-h:#222;--knopf-ink:#fff;--aus:#e6e6e9;--pfeil:rgba(0,0,0,.06);--pfeil-h:rgba(0,0,0,.12);--punkt:rgba(0,0,0,.18);--boden:rgba(0,0,0,.22);--spiegel:rgba(0,0,0,.08);--dunkel:rgba(0,0,0,.25);--rand:rgba(0,0,0,.5);--blatt-sch:0 -8px 50px rgba(0,0,0,.18);--fehl:#c62828;--fehl-bg:rgba(198,40,40,.08);--karte-sch:rgba(0,0,0,.28)}}
 </style>"""
 
 JS = """<script>(function(){var f=document.getElementById('kw'),V=f.closest('.kw-voll');document.body.appendChild(V);V.classList.remove('js-aus');
@@ -209,7 +230,7 @@ def seite_html(request, k, karte=None):
         blatt = (f'<h2>Design ändern</h2><p>Deine Karte bekommt ein neues Aussehen. Nummer, PIN und Gültigkeit bleiben gleich.</p>'
                  f'<dl class="kw-daten"><div><dt>Karte</dt><dd>•••• {esc(karte["nummer"][-4:])}</dd></div><div><dt>Neues Design</dt><dd data-design>–</dd></div></dl>'
                  f'<div class="kw-fertig"><button class="kw-knopf" type="submit">Übernehmen{_HAKEN}</button></div>')
-        kopf_zu = f'<a class="kw-zu" href="{bk.PFAD}">Abbrechen</a>'
+        kopf_zu = "" if vorgemerkt(con, k["id"]) else f'<a class="kw-zu" href="{bk.PFAD}">Abbrechen</a>'
     else:
         blatt = (f'<h2>Bank-PIN festlegen</h2><p>Mit deiner Karte bewegst du Geld im Reich. Der PIN öffnet „Mein Geld“ – Konto, Überweisen, Steuern, Gehalt und Gewerbe.</p>'
                  f'<dl class="kw-daten"><div><dt>Karteninhaber</dt><dd>{esc(name)}</dd></div><div><dt>Design</dt><dd data-design>–</dd></div>'
@@ -221,7 +242,10 @@ def seite_html(request, k, karte=None):
         kopf_zu = ""
     fehl = f'<div class="kw-fehl" role="alert">{esc(request.query["m"])}</div>' if request.query.get("m") and request.query.get("f") else ""
     offen = ' data-offen="1"' if fehl and not aendern else ""
-    return (CSS + f'''<div class="kw-voll js-aus" role="dialog" aria-modal="true" aria-label="Karte wählen" data-start="{esc(start)}"{offen}>
+    import profil_sa
+    hell = profil_sa.wert(con, k["id"], "sa_hell")
+    farbe = {"dunkel": "kw-dunkel-modus", "auto": "kw-auto"}.get(hell, "kw-hell")
+    return (CSS + f'''<div class="kw-voll js-aus {farbe}" role="dialog" aria-modal="true" aria-label="Karte wählen" data-start="{esc(start)}"{offen}>
 <form class="kw" id="kw" method="post" action="{PFAD}">{amt.csrf_feld(request)}<input type="hidden" name="weiter" value="{esc(weiter)}">
 <input type="hidden" name="stil" value="{esc(start)}">{'<input type="hidden" name="aendern" value="1">' if aendern else ""}
 <header class="kw-kopf"><span class="kw-griff" aria-hidden="true"></span><div class="kw-zeile"><h1>{"Wähle dein Design" if aendern else "Wähle deine Karte"}</h1>{kopf_zu}</div></header>{fehl}
@@ -238,7 +262,7 @@ def seite_html(request, k, karte=None):
 async def seite(request, k):
     con = request.app["db"]
     karte = bk.karte_von(con, k["id"])
-    if karte and not request.query.get("aendern"):
+    if karte and not request.query.get("aendern") and not vorgemerkt(con, k["id"]):
         raise web.HTTPFound(bk.PFAD)
     return sa.ant(request, k, "Karte wählen", "sa-bankkarte", seite_html(request, k, karte))
 
@@ -256,14 +280,17 @@ async def speichern(request):
         if not bk.stil_erlaubt(stil, k["rollen"]):
             sa.weiter(PFAD + "?aendern=1", "Dieses Kartendesign steht dir nicht zur Verfügung.", True)
         con.execute("UPDATE bk_karten SET stil=? WHERE id=?", (stil, karte["id"]))
+        zwang = vorgemerkt(con, k["id"])
+        post.einstellung_setzen(con, k["id"], "kartenwahl", "fertig")
         geld.protokoll(con, k, "Bankkarte: Design geändert", f'{k["name"]}: {stil}')
         con.commit()
-        sa.weiter(bk.PFAD, f"Deine Karte hat jetzt das Design „{bk.STIL[stil][1]}“.")
+        sa.weiter(weiter if zwang else bk.PFAD, f"Deine Karte hat jetzt das Design „{bk.STIL[stil][1]}“.")
     neu, fehler = bk.beantragen(con, k, str(form.get("pin", "")), str(form.get("pin2", "")), stil if stil in bk.STIL else "")
     if fehler:
         con.rollback()
         sa.weiter(f"{PFAD}?weiter={quote(weiter, safe='/')}&stil={quote(stil)}", fehler, True)
     bk.entsperren(con, request, k)
+    post.einstellung_setzen(con, k["id"], "kartenwahl", "fertig")
     con.commit()
     sa.weiter(weiter, f"Deine Bankkarte „{bk.STIL[bk.stil_von(neu)][1]}“ ist ausgestellt. Willkommen im Schatzamt!")
 

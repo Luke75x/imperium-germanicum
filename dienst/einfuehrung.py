@@ -256,13 +256,14 @@ def seite_html(request, k):
                        _seg("sa_start", [("zuletzt", "Zuletzt"), ("staat", "Staatl."), ("privat", "Privat")], w("sa_start")))
     thema = w("sa_thema") != "aus"
     import kartenwahl
-    karte_fehlt = kartenwahl.braucht_karte(con, k)
+    karte_fehlt = kartenwahl.offen(con, k)
+    hat_karte = not kartenwahl.braucht_karte(con, k)
     schritte = [
         # 1 Willkommen
         f'''<section class="ef-schritt aktiv"><div class="ef-person">{bild}<div><b>{esc(vorname)}</b><small>Willkommen im Schatzamt</small></div></div>
 <h1>Lass uns dein Erlebnis anpassen</h1>
 <p class="lead">Drei kurze Fragen{", danach legst du deine Bankkarte fest" if karte_fehlt else ", dann kann es losgehen"}. Alles lässt sich später unter <i>Mein Profil</i> ändern.</p>
-<div class="ef-block">{_punkt("palette", "#1f4e8c", "Aussehen", "Themenbasiert oder schlicht")}{_punkt("sliders-horizontal", "#16171a", "Glas, Bewegung und Dichte", "Wie durchsichtig, wie lebendig, wie dicht")}{_punkt("bell", "#1d6b34", "Benachrichtigungen", "Worüber dich der Bot auf Discord informiert")}{_punkt("credit-card", "#8a6d1f", "Deine Karte", "Design wählen und Bank-PIN festlegen") if karte_fehlt else ""}</div>
+<div class="ef-block">{_punkt("palette", "#1f4e8c", "Aussehen", "Themenbasiert oder schlicht")}{_punkt("sliders-horizontal", "#16171a", "Glas, Bewegung und Dichte", "Wie durchsichtig, wie lebendig, wie dicht")}{_punkt("bell", "#1d6b34", "Benachrichtigungen", "Worüber dich der Bot auf Discord informiert")}{_punkt("credit-card", "#8a6d1f", "Deine Karte", "Design wählen" + ("" if hat_karte else " und Bank-PIN festlegen")) if karte_fehlt else ""}</div>
 {_aktionen(zurueck=False, weiter="Los geht’s")}</section>''',
         # 2 Aussehen
         f'''<section class="ef-schritt"><span class="ef-augen">Schritt 1 von 3</span>
@@ -340,7 +341,7 @@ async def speichern(request):
     post.einstellung_setzen(con, kid, "einfuehrung", "fertig")
     con.commit()
     import kartenwahl
-    if kartenwahl.braucht_karte(con, k):   # danach Pflicht: Karte festlegen
+    if kartenwahl.offen(con, k):   # danach Pflicht: Karte festlegen
         raise web.HTTPSeeOther(kartenwahl.url(weiter))
     raise web.HTTPSeeOther(weiter)
 
