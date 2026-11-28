@@ -518,6 +518,8 @@ html:root dialog.gl-sheet .gl-zoom input{flex:1;accent-color:#0a64d8;margin:0;he
 html:root .gl-zentrieren{all:unset;display:block;margin:16px auto 0;padding:9px 18px;border-radius:999px;background:#fff;color:#0a64d8;font-size:15px;font-weight:500;cursor:pointer;
  box-shadow:0 1px 3px rgba(0,0,0,.08)}
 html:root .gl-zentrieren:active{opacity:.6}
+.gl-foto.unlesbar::after{content:"nicht lesbar";position:absolute;inset:auto 0 0 0;padding:3px;background:rgba(255,59,48,.9);color:#fff;font-size:11px;text-align:center}
+.gl-foto.unlesbar img{opacity:0}.gl-foto.unlesbar .gl-marke{display:none}
 .gl-foto.zu-gross::after{content:"zu groß";position:absolute;inset:auto 0 0 0;padding:3px;background:rgba(255,59,48,.9);color:#fff;font-size:11px;text-align:center}
 html:root .gl-mehr{all:unset;aspect-ratio:1;display:grid;place-items:center;background:#fff;color:#0a64d8;cursor:pointer}
 html:root .gl-mehr .icon{width:26px;height:26px}
@@ -580,11 +582,11 @@ var d=document.getElementById('gl-hochladen');if(!d)return;
 var f=d.querySelector('form'),inp=d.querySelector('#gl-dateien'),raster=d.querySelector('.gl-fotos'),mehr=d.querySelector('.gl-mehr'),
  senden=d.querySelector('#gl-senden'),zahl=d.querySelector('.gl-zahl'),fehler=d.querySelector('.gl-fehler'),MAX=+d.dataset.max,GROSS=+d.dataset.gross;
 var fotos=[];   /* {datei,url,img,el,w,h,aus} */
-function passt(x){return x.datei.size<=GROSS}
+function passt(x){return x.datei.size<=GROSS&&!x.kaputt}
 function auffrischen(){d.classList.toggle('hat-fotos',fotos.length>0);var ok=fotos.filter(passt),offen=ok.filter(function(x){return !x.aus}).length;
  senden.disabled=!ok.length||offen>0;
  zahl.textContent=fotos.length?(fotos.length===1?'1 Foto':fotos.length+' Fotos')+(ok.length?(offen?' · '+offen+' noch platzieren':' · alle platziert'):'')
-  +(fotos.length>ok.length?' · '+(fotos.length-ok.length)+' zu groß':''):'';
+  +(fotos.some(function(x){return x.datei.size>GROSS})?' · '+fotos.filter(function(x){return x.datei.size>GROSS}).length+' zu groß':'')+(fotos.some(function(x){return x.kaputt})?' · '+fotos.filter(function(x){return x.kaputt}).length+' nicht lesbar':''):'';
  mehr.style.display=fotos.length>=MAX?'none':''}
 function laden(x,cb){if(x.w)cb();else x.img.addEventListener('load',function(){x.w=x.img.naturalWidth;x.h=x.img.naturalHeight;cb()},{once:true})}
 function marke(x){var m=x.el.querySelector('.gl-marke');x.el.classList.toggle('offen',!x.aus&&passt(x));x.el.classList.toggle('fertig',!!x.aus);
@@ -593,7 +595,7 @@ function marke(x){var m=x.el.querySelector('.gl-marke');x.el.classList.toggle('o
 function dazu(liste){var neu=[];[].slice.call(liste).forEach(function(datei){if(fotos.length>=MAX||!/^image\\//.test(datei.type))return;
  var x={datei:datei,url:URL.createObjectURL(datei),aus:null};fotos.push(x);neu.push(x);
  var t=document.createElement('div');t.className='gl-foto'+(datei.size>GROSS?' zu-gross':'');var i=new Image();i.alt='';i.src=x.url;x.img=i;x.el=t;
- i.addEventListener('load',function(){x.w=i.naturalWidth;x.h=i.naturalHeight},{once:true});t.appendChild(i);
+ i.addEventListener('load',function(){x.w=i.naturalWidth;x.h=i.naturalHeight},{once:true});i.addEventListener('error',function(){x.kaputt=true;t.classList.add('unlesbar');marke(x);auffrischen();var n=fotos.filter(function(y){return passt(y)&&!y.aus})[0];if(!PL.offen()&&n)platzieren(n)},{once:true});t.appendChild(i);
  var m=document.createElement('button');m.type='button';m.className='gl-marke';m.setAttribute('aria-label','Foto platzieren');
  m.onclick=function(){if(passt(x))platzieren(x)};i.onclick=m.onclick;t.appendChild(m);
  var w=document.createElement('button');w.type='button';w.className='gl-weg';w.setAttribute('aria-label','Foto entfernen');w.innerHTML=d.dataset.ix;
