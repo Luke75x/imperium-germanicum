@@ -11,6 +11,7 @@ Bilder werden mit Pillow gedreht (EXIF), verkleinert und als JPEG OHNE Metadaten
 Dateien: daten/regierung_galerie/, Tabellen regierung_galerie und regierung_galerie_personen.
 """
 import io
+import json
 import os
 import re
 import time
@@ -181,7 +182,12 @@ def _url(f, **neu):
 
 
 def datei_url(z, groesse="k"):
-    return f'{PFAD}datei/{z["id"]}-{groesse}.jpg?v={z.get("erstellt", 0)}'
+    """Adresse der Bilddatei; ?v= folgt dem Dateistand, damit ein neuer Ausschnitt sofort überall erscheint."""
+    try:
+        v = int(os.path.getmtime(_pfad(z["id"], groesse)))
+    except OSError:
+        v = z.get("erstellt", 0)
+    return f'{PFAD}datei/{z["id"]}-{groesse}.jpg?v={v}'
 
 
 def _datum(t):
@@ -491,6 +497,8 @@ html:root .gl-foto.fertig .gl-marke{background:rgba(52,199,89,.95)}
 /* Platzieren (wie iOS „Bewegen und skalieren“) */
 .gl-platz{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;background:#f2f2f7;animation:gl-rein-r .32s cubic-bezier(.2,.9,.25,1.05) both}
 .gl-platz[hidden]{display:none}
+.gl-platz.allein{position:static;animation:none;max-height:inherit}
+html:root dialog.gl-ausschnitt{width:min(620px,calc(100vw - 24px))}
 @keyframes gl-rein-r{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
 .gl-platz-inhalt{overflow:auto;padding:16px 16px calc(22px + env(safe-area-inset-bottom))}
 .gl-platz-zahl{margin:0 4px 10px;font-size:13px;color:rgba(60,60,67,.6);text-transform:uppercase;letter-spacing:.02em}
@@ -591,37 +599,11 @@ function dazu(liste){var neu=[];[].slice.call(liste).forEach(function(datei){if(
  var w=document.createElement('button');w.type='button';w.className='gl-weg';w.setAttribute('aria-label','Foto entfernen');w.innerHTML=d.dataset.ix;
  w.onclick=function(){fotos.splice(fotos.indexOf(x),1);URL.revokeObjectURL(x.url);t.remove();auffrischen()};t.appendChild(w);
  raster.insertBefore(t,mehr);marke(x)});auffrischen();var erstes=neu.filter(passt)[0];if(erstes)platzieren(erstes)}
-/* Platzieren: Foto im 4:3-Rahmen verschieben und zoomen (Pflicht vor dem Hochladen) */
-var P=d.querySelector('.gl-platz'),RA=P.querySelector('.gl-rahmen'),PI=RA.querySelector('img'),ZO=P.querySelector('.gl-zoom input'),akt=null,s0=1,z=1,tx=0,ty=0,zeiger={};
-function box(){return RA.getBoundingClientRect()}
-function grenzen(){var r=box(),s=s0*z;tx=Math.min(0,Math.max(r.width-akt.w*s,tx));ty=Math.min(0,Math.max(r.height-akt.h*s,ty))}
-function zeichnen(){PI.style.transform='translate('+tx+'px,'+ty+'px) scale('+(s0*z)+')'}
-function zoomen(nz,px,py){var r=box();if(px==null){px=r.width/2;py=r.height/2}var alt=s0*z;nz=Math.max(1,Math.min(4,nz));var neu=s0*nz;
- tx=px-(px-tx)*neu/alt;ty=py-(py-ty)*neu/alt;z=nz;ZO.value=z;grenzen();zeichnen()}
-function mitte(){var r=box(),s=s0*z;tx=(r.width-akt.w*s)/2;ty=(r.height-akt.h*s)/2;grenzen();zeichnen()}
-function platzieren(x){laden(x,function(){akt=x;PI.src=x.url;PI.style.width=x.w+'px';PI.style.height=x.h+'px';P.hidden=false;
- var ok=fotos.filter(passt);P.querySelector('.gl-platz-zahl').textContent='Foto '+(ok.indexOf(x)+1)+' von '+ok.length;
- requestAnimationFrame(function(){var r=box();s0=Math.max(r.width/x.w,r.height/x.h);
-  if(x.aus){z=Math.max(1,Math.min(4,r.width/(x.aus.w*x.w)/s0));var s=s0*z;tx=-x.aus.x*x.w*s;ty=-x.aus.y*x.h*s;ZO.value=z;grenzen();zeichnen()}
-  else{z=1;ZO.value=1;mitte()}RA.focus({preventScroll:true})})})}
-function platzZu(){P.hidden=true;akt=null;zeiger={}}
-P.querySelector('[data-platz-zu]').addEventListener('click',platzZu);
-P.querySelector('[data-platz-ok]').addEventListener('click',function(){var r=box(),s=s0*z,x=akt;
- x.aus={x:-tx/s/x.w,y:-ty/s/x.h,w:r.width/s/x.w,h:r.height/s/x.h};marke(x);auffrischen();
- var naechstes=fotos.filter(function(y){return passt(y)&&!y.aus})[0];if(naechstes)platzieren(naechstes);else platzZu()});
-P.querySelector('.gl-zentrieren').addEventListener('click',mitte);
-ZO.addEventListener('input',function(){zoomen(+ZO.value)});
-RA.addEventListener('pointerdown',function(e){RA.setPointerCapture(e.pointerId);zeiger[e.pointerId]={x:e.clientX,y:e.clientY};RA.classList.add('zieht')});
-RA.addEventListener('pointermove',function(e){var p=zeiger[e.pointerId];if(!p||!akt)return;var ids=Object.keys(zeiger);
- if(ids.length===1){tx+=e.clientX-p.x;ty+=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;grenzen();zeichnen()}
- else{var a=zeiger[ids[0]],b=zeiger[ids[1]],d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=e.clientX;p.y=e.clientY;var d1=Math.hypot(a.x-b.x,a.y-b.y),r=box();
-  if(d0>0)zoomen(z*d1/d0,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)}});
-function los(e){delete zeiger[e.pointerId];if(!Object.keys(zeiger).length)RA.classList.remove('zieht')}
-RA.addEventListener('pointerup',los);RA.addEventListener('pointercancel',los);
-RA.addEventListener('wheel',function(e){if(!akt)return;e.preventDefault();var r=box();zoomen(z*Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
-RA.addEventListener('keydown',function(e){if(!akt)return;var k={ArrowLeft:[12,0],ArrowRight:[-12,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[e.key];
- if(k){e.preventDefault();tx+=k[0];ty+=k[1];grenzen();zeichnen()}else if(e.key==='+'||e.key==='='){e.preventDefault();zoomen(z*1.1)}else if(e.key==='-'){e.preventDefault();zoomen(z/1.1)}});
-addEventListener('resize',function(){if(akt&&!P.hidden){var r=box(),alt=s0;s0=Math.max(r.width/akt.w,r.height/akt.h);tx*=s0/alt;ty*=s0/alt;grenzen();zeichnen()}});
+/* Platzieren (Pflicht vor dem Hochladen): Baustein GlPlatz aus PLATZ_JS */
+var PL=GlPlatz(d.querySelector('.gl-platz'));
+function platzieren(x){laden(x,function(){var ok=fotos.filter(passt);
+ PL.oeffnen(x,'Foto '+(ok.indexOf(x)+1)+' von '+ok.length,function(aus){x.aus=aus;marke(x);auffrischen();
+  var naechstes=fotos.filter(function(y){return passt(y)&&!y.aus})[0];if(naechstes)platzieren(naechstes);else PL.zu()})})}
 inp.addEventListener('change',function(){dazu(inp.files);inp.value=''});
 mehr.addEventListener('click',function(){inp.click()});
 ['dragenter','dragover'].forEach(function(n){d.addEventListener(n,function(e){if(e.dataTransfer&&[].indexOf.call(e.dataTransfer.types,'Files')>=0){e.preventDefault();d.classList.add('ziehen')}})});
@@ -644,7 +626,7 @@ chips.addEventListener('click',function(e){if(e.target===chips)pin.focus()});
 /* Schließen mit Animation (Abbrechen, Esc, Wischen nach unten) */
 function zu(){if(d.classList.contains('sendet'))return;d.classList.add('zu');setTimeout(function(){d.classList.remove('zu');d.style.transform='';d.close()},230)}
 d.querySelector('[data-gl-zu]').addEventListener('click',function(e){e.stopPropagation();zu()});
-d.addEventListener('cancel',function(e){e.preventDefault();if(!P.hidden){platzZu();return}zu()});
+d.addEventListener('cancel',function(e){e.preventDefault();if(PL.offen()){PL.zu();return}zu()});
 d.addEventListener('click',function(e){if(e.target!==d)return;var r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){e.stopPropagation();zu()}},true);
 var leiste=d.querySelector('.gl-navbar'),y0=null,dy=0;
 leiste.addEventListener('touchstart',function(e){if(e.target.closest('button'))return;y0=e.touches[0].clientY;dy=0;d.style.transition='none'},{passive:true});
@@ -664,6 +646,55 @@ f.addEventListener('submit',function(e){if(!window.FormData||!window.XMLHttpRequ
  x.onerror=function(){d.classList.remove('sendet');fehler.textContent='Keine Verbindung – bitte erneut versuchen.'};
  d.classList.add('sendet');balken.style.width='0';text.textContent='Wird hochgeladen …';x.send(fd)});
 auffrischen()})()</script>"""
+
+
+PLATZ_JS = """<script>/* Ausschnitt platzieren wie iOS „Bewegen und skalieren“: Foto im 4:3-Rahmen verschieben (Ziehen, Pfeiltasten) und zoomen
+   (zwei Finger, Mausrad, Regler 1–4×). GlPlatz(P).oeffnen({url,w,h,aus}, Überschrift, fertig(aus)) – aus = {x,y,w,h} als Anteile am Bild. */
+window.GlPlatz=window.GlPlatz||function(P){
+var RA=P.querySelector('.gl-rahmen'),PI=RA.querySelector('img'),ZO=P.querySelector('.gl-zoom input'),akt=null,fertig=null,s0=1,z=1,tx=0,ty=0,zeiger={};
+function box(){var r=RA.getBoundingClientRect();return {width:RA.clientWidth,height:RA.clientHeight,left:r.left,top:r.top}}   /* Layoutgröße, nicht die gerade animierte */
+function grenzen(){var r=box(),s=s0*z;tx=Math.min(0,Math.max(r.width-akt.w*s,tx));ty=Math.min(0,Math.max(r.height-akt.h*s,ty))}
+function zeichnen(){PI.style.transform='translate('+tx+'px,'+ty+'px) scale('+(s0*z)+')'}
+function zoomen(nz,px,py){if(!akt)return;var r=box();if(px==null){px=r.width/2;py=r.height/2}var alt=s0*z;nz=Math.max(1,Math.min(4,nz));var neu=s0*nz;
+ tx=px-(px-tx)*neu/alt;ty=py-(py-ty)*neu/alt;z=nz;ZO.value=z;grenzen();zeichnen()}
+function mitte(){if(!akt)return;var r=box(),s=s0*z;tx=(r.width-akt.w*s)/2;ty=(r.height-akt.h*s)/2;grenzen();zeichnen()}
+function oeffnen(x,titel,cb){akt=x;fertig=cb;PI.src=x.url;PI.style.width=x.w+'px';PI.style.height=x.h+'px';P.hidden=false;
+ P.querySelector('.gl-platz-zahl').textContent=titel||'';
+ requestAnimationFrame(function(){var r=box();s0=Math.max(r.width/x.w,r.height/x.h);
+  if(x.aus){z=Math.max(1,Math.min(4,r.width/(x.aus.w*x.w)/s0));var s=s0*z;tx=-x.aus.x*x.w*s;ty=-x.aus.y*x.h*s;ZO.value=z;grenzen();zeichnen()}
+  else{z=1;ZO.value=1;mitte()}RA.focus({preventScroll:true})})}
+function zu(){P.hidden=true;akt=null;zeiger={}}
+P.querySelector('[data-platz-zu]').addEventListener('click',zu);
+P.querySelector('[data-platz-ok]').addEventListener('click',function(){if(!akt)return;var r=box(),s=s0*z,x=akt;
+ fertig({x:-tx/s/x.w,y:-ty/s/x.h,w:r.width/s/x.w,h:r.height/s/x.h})});
+P.querySelector('.gl-zentrieren').addEventListener('click',mitte);
+ZO.addEventListener('input',function(){zoomen(+ZO.value)});
+RA.addEventListener('pointerdown',function(e){RA.setPointerCapture(e.pointerId);zeiger[e.pointerId]={x:e.clientX,y:e.clientY};RA.classList.add('zieht')});
+RA.addEventListener('pointermove',function(e){var p=zeiger[e.pointerId];if(!p||!akt)return;var ids=Object.keys(zeiger);
+ if(ids.length===1){tx+=e.clientX-p.x;ty+=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;grenzen();zeichnen()}
+ else{var a=zeiger[ids[0]],b=zeiger[ids[1]],d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=e.clientX;p.y=e.clientY;var d1=Math.hypot(a.x-b.x,a.y-b.y),r=box();
+  if(d0>0)zoomen(z*d1/d0,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)}});
+function los(e){delete zeiger[e.pointerId];if(!Object.keys(zeiger).length)RA.classList.remove('zieht')}
+RA.addEventListener('pointerup',los);RA.addEventListener('pointercancel',los);
+RA.addEventListener('wheel',function(e){if(!akt)return;e.preventDefault();var r=box();zoomen(z*Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+RA.addEventListener('keydown',function(e){if(!akt)return;var k={ArrowLeft:[12,0],ArrowRight:[-12,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[e.key];
+ if(k){e.preventDefault();tx+=k[0];ty+=k[1];grenzen();zeichnen()}else if(e.key==='+'||e.key==='='){e.preventDefault();zoomen(z*1.1)}else if(e.key==='-'){e.preventDefault();zoomen(z/1.1)}});
+addEventListener('resize',function(){if(akt&&!P.hidden){var r=box(),alt=s0;s0=Math.max(r.width/akt.w,r.height/akt.h);tx*=s0/alt;ty*=s0/alt;grenzen();zeichnen()}});
+return {oeffnen:oeffnen,zu:zu,offen:function(){return !P.hidden}}};</script>"""
+
+
+def platz_html(titel="Platzieren", ok="Fertig", hilfe="", versteckt=True, klasse=""):
+    """Ansicht „Platzieren“ (Rahmen 4:3, Zoomregler, Zentrieren) – für das Hochladen-Sheet und „Ausschnitt ändern“."""
+    gross = ic("image").replace('"icon"', '"icon gross"')
+    return (f'<div class="gl-platz{" " + klasse if klasse else ""}"{" hidden" if versteckt else ""} role="group" aria-labelledby="gl-platz-t-{klasse or "neu"}">'
+            f'<header class="gl-navbar"><span class="gl-griff" aria-hidden="true"></span><button type="button" class="gl-nav-text" data-platz-zu>Abbrechen</button>'
+            f'<h2 id="gl-platz-t-{klasse or "neu"}">{esc(titel)}</h2><button type="button" class="gl-nav-text stark" data-platz-ok>{esc(ok)}</button></header>'
+            '<div class="gl-platz-inhalt"><p class="gl-platz-zahl"></p>'
+            '<div class="gl-rahmen" tabindex="0" aria-label="Ausschnitt: ziehen zum Verschieben, Pfeiltasten verschieben, Plus und Minus zoomen">'
+            '<img alt="" draggable="false"><div class="gl-linien"></div></div>'
+            f'<div class="gl-zoom">{ic("image")}<input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom">{gross}</div>'
+            f'<p class="gl-platz-hilfe">Ziehe das Foto, bis der Ausschnitt sitzt; zoomen mit zwei Fingern, dem Mausrad oder dem Regler. {esc(hilfe)}</p>'
+            '<button type="button" class="gl-zentrieren">Zentrieren</button></div></div>')
 
 
 def hochladen_sheet(request, k, liste):
@@ -701,19 +732,9 @@ def hochladen_sheet(request, k, liste):
             '<p class="gl-fuss-hinweis">Jedes Foto musst du vor dem Hochladen platzieren: Der Ausschnitt bestimmt, wie es in der Galerie und auf den Seiten '
             'der Ministerien erscheint. Fotos werden verkleinert und ohne Standortdaten gespeichert.</p>'
             '</div>'
-            '<div class="gl-platz" hidden role="group" aria-labelledby="gl-platz-t"><header class="gl-navbar">'
-            '<button type="button" class="gl-nav-text" data-platz-zu>Abbrechen</button><h2 id="gl-platz-t">Platzieren</h2>'
-            '<button type="button" class="gl-nav-text stark" data-platz-ok>Fertig</button></header><div class="gl-platz-inhalt">'
-            '<p class="gl-platz-zahl"></p>'
-            '<div class="gl-rahmen" tabindex="0" aria-label="Ausschnitt: ziehen zum Verschieben, Pfeiltasten verschieben, Plus und Minus zoomen">'
-            '<img alt="" draggable="false"><div class="gl-linien"></div></div>'
-            f'<div class="gl-zoom">{ic("image")}<input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom">'
-            f'{ic("image").replace(chr(34) + "icon" + chr(34), chr(34) + "icon gross" + chr(34))}</div>'
-            '<p class="gl-platz-hilfe">Ziehe das Foto, bis der Ausschnitt sitzt; zoomen mit zwei Fingern, dem Mausrad oder dem Regler. '
-            'So erscheint es in der Galerie. In der Großansicht bleibt das ganze Foto sichtbar.</p>'
-            '<button type="button" class="gl-zentrieren">Zentrieren</button></div></div>'
-            '<div class="gl-laeuft" aria-live="polite"><div><span>Wird hochgeladen …</span><div class="gl-balken"><i></i></div></div></div>'
-            "</form></dialog>" + SHEET_JS)
+            + platz_html(hilfe="So erscheint es in der Galerie. In der Großansicht bleibt das ganze Foto sichtbar.")
+            + '<div class="gl-laeuft" aria-live="polite"><div><span>Wird hochgeladen …</span><div class="gl-balken"><i></i></div></div></div>'
+            "</form></dialog>" + PLATZ_JS + SHEET_JS)
 
 
 async def hochladen_seite(request):
@@ -773,11 +794,57 @@ async def bearbeiten_seite(request):
     form = (f'<div class="gl-detail"><form class="rg-form" method="post" action="{PFAD}{z["id"]}/bearbeiten/">{R.csrf_feld(request)}'
             + _angaben_felder(request, k, z, liste)
             + f'<div class="rg-knoepfe"><button class="btn" type="submit">Speichern</button><a class="btn zweit" href="{PFAD}{z["id"]}/">Abbrechen</a></div></form>'
-            f'<aside><img src="{datei_url(z)}" alt="" style="width:100%;border-radius:var(--r)">'
+            f'<aside>{_ausschnitt_block(request, z)}'
             f'<form method="post" action="{PFAD}{z["id"]}/loeschen" onsubmit="return confirm(\'Bild endgültig löschen?\')" style="margin-top:14px">{R.csrf_feld(request)}'
             f'<button class="btn gefahr" type="submit">{ic("trash-2")}Bild löschen</button></form></aside></div>')
     return R.rahmen(request, k, "Bild bearbeiten", "r-galerie", CSS + R.kopf("Bild bearbeiten", "", "Bildergalerie") + form,
                     krumen=[("Bildergalerie", PFAD), (z["titel"] or "Bild", f'{PFAD}{z["id"]}/'), ("Bearbeiten", None)])
+
+
+def _ausschnitt_block(request, z):
+    """Vorschau in der Galerie + „Ausschnitt ändern“ (iOS-Sheet mit Platzieren); speichert über POST <id>/ausschnitt."""
+    platziert = z.get("aus_x") is not None
+    aus = (f'{{"x":{z["aus_x"]},"y":{z["aus_y"]},"w":{z["aus_b"]},"h":{z["aus_h"]}}}' if platziert else "null")
+    return (SHEET_CSS
+            + f'<p class="gl-hilfe" style="margin:0 0 6px">Vorschau in der Galerie{"" if platziert else " – noch nicht platziert"}</p>'
+            f'<img src="{datei_url(z)}" alt="" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r)">'
+            f'<p style="margin:10px 0 0"><button type="button" class="btn{" zweit" if platziert else ""}" id="gl-aus-auf">{ic("move")}Ausschnitt ändern</button></p>'
+            f'<dialog class="rw-modal gl-sheet gl-ausschnitt" id="gl-ausschnitt" aria-labelledby="gl-platz-t-allein">'
+            f'<form method="post" action="{PFAD}{z["id"]}/ausschnitt">{R.csrf_feld(request)}<input type="hidden" name="ausschnitt">'
+            + platz_html("Ausschnitt", "Sichern", "So erscheint das Foto in der Galerie und auf den Seiten der Ministerien.", versteckt=False, klasse="allein")
+            + "</form></dialog>" + PLATZ_JS
+            + '<script>(function(){var d=document.getElementById("gl-ausschnitt"),f=d.querySelector("form"),PL=GlPlatz(d.querySelector(".gl-platz"));'
+            f'var bild={{url:{json.dumps(datei_url(z, "g"))},w:{int(z["breite"])},h:{int(z["hoehe"])},aus:{aus}}};'
+            'function zu(){d.classList.add("zu");setTimeout(function(){d.classList.remove("zu");d.close()},230)}'
+            'document.getElementById("gl-aus-auf").addEventListener("click",function(){d.showModal();'
+            'PL.oeffnen(bild,"",function(a){f.ausschnitt.value=[a.x,a.y,a.w,a.h].map(function(n){return n.toFixed(5)}).join(",");f.submit()})});'
+            'd.querySelector("[data-platz-zu]").addEventListener("click",function(e){e.stopPropagation();zu()});'
+            'd.addEventListener("cancel",function(e){e.preventDefault();zu()});'
+            'd.addEventListener("click",function(e){if(e.target===d){e.stopPropagation();zu()}},true);'
+            'if(/[?&]ausschnitt=1/.test(location.search))document.getElementById("gl-aus-auf").click()})()</script>')
+
+
+async def ausschnitt_speichern(request):
+    k, form = await R.post_pruefen(request)
+    con = request.app["db"]
+    z = _bild(con, int(request.match_info["id"]))
+    if not z or not darf_bearbeiten(k, z):
+        raise web.HTTPForbidden(text="Dieses Bild darfst du nicht bearbeiten.")
+    aus = ausschnitt_lesen(form.get("ausschnitt", ""))
+    ziel = f'{PFAD}{z["id"]}/bearbeiten/'
+    if not aus:
+        R.weiter(ziel, f="Der Ausschnitt fehlt – bitte erneut platzieren.")
+    from PIL import Image
+    try:
+        im = Image.open(_pfad(z["id"], "g"))
+        im.load()
+    except OSError:
+        R.weiter(ziel, f="Die Bilddatei fehlt.")
+    v = im.convert("RGB").crop(_vorschau_box(im.size[0], im.size[1], aus)).resize(VORSCHAU, Image.LANCZOS)
+    v.save(_pfad(z["id"], "k"), "JPEG", quality=82, optimize=True, progressive=True)
+    con.execute("UPDATE regierung_galerie SET aus_x=?, aus_y=?, aus_b=?, aus_h=? WHERE id=?", (*aus, z["id"]))
+    con.commit()
+    R.weiter(ziel, m="Ausschnitt gespeichert.")
 
 
 async def bearbeiten(request):
@@ -845,5 +912,6 @@ def registrieren(app):
     r.add_get(PFAD + "{id:\\d+}/bearbeiten/", bearbeiten_seite)
     r.add_post(PFAD + "{id:\\d+}/bearbeiten/", bearbeiten)
     r.add_post(PFAD + "{id:\\d+}/loeschen", loeschen)
+    r.add_post(PFAD + "{id:\\d+}/ausschnitt", ausschnitt_speichern)
     R.SUCHE.append(_suche)
     R.GALERIE = abschnitt
