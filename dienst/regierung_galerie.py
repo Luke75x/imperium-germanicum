@@ -38,6 +38,7 @@ for _n, _p in {
     "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
     "camera": '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
     "calendar": '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    "plus": '<path d="M5 12h14"/><path d="M12 5v14"/>',
     "upload": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
 }.items():
     amt.ICONS.setdefault(_n, _p)
@@ -281,7 +282,8 @@ async def uebersicht(request):
             pillen.append(f'<a class="gl-pille" href="{esc(_url(f, **{schl: None}))}" title="Filter entfernen">{ic(sym)}{esc(text)}{ic("x")}</a>')
     aktiv = (f'<div class="gl-aktiv">{len(treffer)} {"Bild" if len(treffer) == 1 else "Bilder"} · {"".join(pillen)}'
              f'<a href="{PFAD}">Alle Filter entfernen</a></div>') if pillen else ""
-    knopf = (f'<p><a class="btn" href="{PFAD}hochladen/">{ic("upload")}Bilder hochladen</a></p>' if bearb else "")
+    knopf = (f'<p>{R.modal_knopf("gl-hochladen", "Bilder hochladen", "upload", "btn")}</p>'
+             + hochladen_sheet(request, k, await _personenliste(request))) if bearb else ""
     if ausschnitt:
         raster = '<div class="gl-raster">' + "".join(kachel(z, pers[z["id"]], not z["sichtbar"]) for z in ausschnitt) + "</div>"
     else:
@@ -406,23 +408,196 @@ def _personen_setzen(con, bid, personen):
     con.executemany("INSERT OR IGNORE INTO regierung_galerie_personen (bild_id, name, konto_id) VALUES (?,?,?)", [(bid, n, kid) for n, kid in personen])
 
 
+SHEET_CSS = """<style>
+/* Hochladen als iOS-Sheet (Liquid Glass wie rp_glas): Navigationsleiste Abbrechen | Titel | Hochladen, gruppierte Listen, Schalter */
+html:root dialog.gl-sheet{width:min(560px,calc(100vw - 24px));max-height:min(860px,calc(100vh - 40px));border-radius:28px;padding:0;overflow:hidden;
+ background:rgba(242,242,247,.9);-webkit-backdrop-filter:saturate(180%) blur(28px);backdrop-filter:saturate(180%) blur(28px);border:1px solid rgba(255,255,255,.7);
+ box-shadow:0 30px 80px rgba(16,24,40,.3),inset 0 1px 0 rgba(255,255,255,.9);color:var(--ink)}
+html:root dialog.gl-sheet::backdrop{background:rgba(15,17,21,.24);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html:root dialog.gl-sheet[open]{animation:gl-auf .42s cubic-bezier(.2,.9,.25,1.12) both}
+html:root dialog.gl-sheet.zu{animation:gl-ab .22s ease-in both}
+@keyframes gl-auf{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes gl-ab{to{opacity:0;transform:translateY(16px) scale(.97)}}
+.gl-sheet form{display:flex;flex-direction:column;max-height:inherit;margin:0}
+.gl-navbar{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px 16px 12px;
+ border-bottom:.5px solid rgba(60,60,67,.18);background:rgba(249,249,251,.72);touch-action:none}
+.gl-navbar h2{margin:0;padding:0;border:0;font-size:17px;font-weight:600;letter-spacing:-.01em;text-transform:none;color:var(--ink);text-align:center}
+.gl-navbar .gl-griff{display:none}
+html:root .gl-nav-text{all:unset;cursor:pointer;font-size:17px;color:#0a64d8;padding:4px 2px;border-radius:8px;-webkit-tap-highlight-color:transparent}
+html:root .gl-nav-text.stark{font-weight:600;justify-self:end}
+html:root .gl-nav-text:disabled{color:rgba(60,60,67,.3);cursor:default}
+html:root .gl-nav-text:not(:disabled):active{opacity:.45}
+html:root .gl-nav-text:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}
+.gl-sheet-inhalt{overflow:auto;padding:18px 16px calc(22px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.gl-picker{display:grid;place-items:center;gap:6px;text-align:center;padding:26px 16px;border-radius:14px;background:#fff;cursor:pointer;
+ border:1.5px dashed rgba(60,60,67,.22);transition:border-color .2s,background .2s,transform .25s cubic-bezier(.2,.9,.25,1.12)}
+.gl-picker:hover,.gl-sheet.ziehen .gl-picker{border-color:#0a64d8;background:#f5f9ff}
+.gl-picker:active{transform:scale(.985)}
+.gl-picker .gl-picker-ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(180deg,#3b8cff,#0a64d8);color:#fff;
+ box-shadow:0 6px 16px rgba(10,100,216,.3)}
+.gl-picker .gl-picker-ic .icon{width:26px;height:26px}
+.gl-picker b{font-size:16px;font-weight:600}.gl-picker small{font-size:13px;color:rgba(60,60,67,.6)}
+.gl-sheet.hat-fotos .gl-picker{display:none}
+.gl-fotos{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;border-radius:14px;overflow:hidden}
+.gl-sheet.hat-fotos .gl-fotos{display:grid}
+.gl-foto{position:relative;aspect-ratio:1;background:#e5e5ea;overflow:hidden;animation:gl-rein .3s cubic-bezier(.2,.9,.25,1.12) both}
+@keyframes gl-rein{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.gl-foto img{width:100%;height:100%;object-fit:cover;display:block}
+html:root .gl-foto button{all:unset;position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+ background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+html:root .gl-foto button .icon{width:13px;height:13px;stroke-width:3}
+.gl-foto.zu-gross::after{content:"zu groß";position:absolute;inset:auto 0 0 0;padding:3px;background:rgba(255,59,48,.9);color:#fff;font-size:11px;text-align:center}
+html:root .gl-mehr{all:unset;aspect-ratio:1;display:grid;place-items:center;background:#fff;color:#0a64d8;cursor:pointer}
+html:root .gl-mehr .icon{width:26px;height:26px}
+.gl-zahl{margin:8px 16px 0;font-size:13px;color:rgba(60,60,67,.6)}
+.gl-gruppe-titel{margin:22px 16px 6px;font-size:13px;color:rgba(60,60,67,.6);text-transform:uppercase;letter-spacing:.02em}
+.gl-gruppe{background:#fff;border-radius:14px;overflow:hidden}
+.gl-zeile{position:relative;display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;font-size:16px;cursor:text}
+.gl-zeile+.gl-zeile::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid rgba(60,60,67,.2)}
+.gl-zeile>span:first-child{flex:0 0 auto;color:var(--ink);min-width:104px}
+.gl-zeile>span small{display:block;font-size:12.5px;color:rgba(60,60,67,.6);margin-top:1px}
+html:root dialog.gl-sheet .gl-zeile input,html:root dialog.gl-sheet .gl-zeile select,html:root dialog.gl-sheet textarea,html:root dialog.gl-sheet .gl-chips input{
+ all:unset;box-sizing:border-box;flex:1;min-width:0;font-size:16px;color:var(--ink);text-align:right;padding:12px 0;background:transparent}
+html:root dialog.gl-sheet .gl-zeile input::placeholder,html:root dialog.gl-sheet textarea::placeholder,html:root dialog.gl-sheet .gl-chips input::placeholder{color:rgba(60,60,67,.3)}
+html:root dialog.gl-sheet .gl-zeile select{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0;font-size:16px}
+.gl-zeile>.gl-wert{flex:1;min-width:0;text-align:right;color:rgba(60,60,67,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:12px 2px 12px 0}
+.gl-wahl{cursor:pointer}.gl-wahl:has(select:focus-visible){box-shadow:inset 0 0 0 2px #0a64d8}
+.gl-zeile .gl-chevron{flex:0 0 auto;display:grid;place-items:center;margin-left:-6px;color:rgba(60,60,67,.3);pointer-events:none}
+.gl-zeile .gl-chevron .icon{width:16px;height:16px}
+html:root dialog.gl-sheet input[type=date]{min-height:22px}
+html:root dialog.gl-sheet textarea{display:block;width:100%;text-align:left;padding:12px 16px;min-height:96px;resize:vertical;line-height:1.4}
+.gl-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;min-height:46px;cursor:text}
+html:root dialog.gl-sheet .gl-chips input{text-align:left;flex:1 0 140px;padding:6px 4px}
+.gl-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 6px 5px 11px;border-radius:999px;background:rgba(10,100,216,.1);color:#0a4fa8;font-size:14.5px;
+ animation:gl-rein .25s cubic-bezier(.2,.9,.25,1.12) both}
+html:root .gl-chip button{all:unset;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:rgba(10,100,216,.16)}
+html:root .gl-chip button .icon{width:11px;height:11px;stroke-width:3}
+/* iOS-Schalter */
+html:root dialog.gl-sheet .gl-schalter input{all:unset;-webkit-appearance:none;appearance:none;display:block;flex:0 0 51px;position:relative;width:51px;height:31px;border-radius:999px;background:rgba(120,120,128,.16);
+ cursor:pointer;transition:background .25s;padding:0}
+html:root dialog.gl-sheet .gl-schalter input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+ box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:transform .3s cubic-bezier(.2,.9,.25,1.12)}
+html:root dialog.gl-sheet .gl-schalter input:checked{background:#34c759}
+html:root dialog.gl-sheet .gl-schalter input:checked::after{transform:translateX(20px)}
+html:root dialog.gl-sheet .gl-schalter input:focus-visible{outline:2px solid #0a64d8;outline-offset:2px}
+.gl-schalter{justify-content:space-between;cursor:pointer;padding-top:11px;padding-bottom:11px}
+.gl-fuss-hinweis{margin:10px 16px 0;font-size:13px;color:rgba(60,60,67,.6);line-height:1.4}
+.gl-fehler{margin:0 0 14px;padding:11px 14px;border-radius:12px;background:rgba(255,59,48,.1);color:#c4271d;font-size:14.5px}
+.gl-fehler:empty{display:none}
+.gl-laeuft{position:absolute;inset:0;display:none;place-items:center;background:rgba(242,242,247,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);z-index:2}
+.gl-sheet.sendet .gl-laeuft{display:grid}
+.gl-laeuft>div{width:min(280px,80%);text-align:center;display:grid;gap:12px;font-size:15px;color:var(--ink)}
+.gl-balken{height:6px;border-radius:3px;background:rgba(120,120,128,.2);overflow:hidden}
+.gl-balken i{display:block;height:100%;width:0;border-radius:inherit;background:#0a64d8;transition:width .2s}
+@media(max-width:640px){
+ html:root dialog.gl-sheet{margin:auto 0 0;width:100vw;max-width:100vw;max-height:94vh;border-radius:28px 28px 0 0;border-bottom:0}
+ html:root dialog.gl-sheet[open]{animation:gl-hoch .45s cubic-bezier(.2,.9,.25,1.05) both}
+ html:root dialog.gl-sheet.zu{animation:gl-runter .25s ease-in both}
+ .gl-navbar{padding-top:22px}
+ .gl-navbar .gl-griff{display:block;position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(60,60,67,.3)}
+ .gl-fotos{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .gl-zeile>span:first-child{min-width:92px}
+}
+@keyframes gl-hoch{from{transform:translateY(100%)}to{transform:none}}
+@keyframes gl-runter{to{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){html:root dialog.gl-sheet[open],html:root dialog.gl-sheet.zu,.gl-foto,.gl-chip{animation:none}}
+</style>"""
+
+SHEET_JS = """<script>(function(){
+var d=document.getElementById('gl-hochladen');if(!d)return;
+var f=d.querySelector('form'),inp=d.querySelector('#gl-dateien'),raster=d.querySelector('.gl-fotos'),mehr=d.querySelector('.gl-mehr'),
+ senden=d.querySelector('#gl-senden'),zahl=d.querySelector('.gl-zahl'),fehler=d.querySelector('.gl-fehler'),MAX=+d.dataset.max,GROSS=+d.dataset.gross;
+var fotos=[];
+function auffrischen(){d.classList.toggle('hat-fotos',fotos.length>0);var ok=fotos.filter(function(x){return x.size<=GROSS});
+ senden.disabled=!ok.length;zahl.textContent=fotos.length?(fotos.length===1?'1 Foto ausgewählt':fotos.length+' Fotos ausgewählt')+(fotos.length>ok.length?' · '+(fotos.length-ok.length)+' zu groß':''):'';
+ mehr.style.display=fotos.length>=MAX?'none':''}
+function dazu(liste){[].slice.call(liste).forEach(function(datei){if(fotos.length>=MAX||!/^image\\//.test(datei.type))return;fotos.push(datei);
+ var t=document.createElement('div');t.className='gl-foto'+(datei.size>GROSS?' zu-gross':'');var i=new Image();i.alt='';i.src=URL.createObjectURL(datei);t.appendChild(i);
+ var x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Foto entfernen');x.innerHTML=d.dataset.ix;
+ x.onclick=function(){fotos.splice(fotos.indexOf(datei),1);URL.revokeObjectURL(i.src);t.remove();auffrischen()};t.appendChild(x);raster.insertBefore(t,mehr)});auffrischen()}
+inp.addEventListener('change',function(){dazu(inp.files);inp.value=''});
+mehr.addEventListener('click',function(){inp.click()});
+['dragenter','dragover'].forEach(function(n){d.addEventListener(n,function(e){if(e.dataTransfer&&[].indexOf.call(e.dataTransfer.types,'Files')>=0){e.preventDefault();d.classList.add('ziehen')}})});
+d.addEventListener('dragleave',function(e){if(e.target===d)d.classList.remove('ziehen')});
+d.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();d.classList.remove('ziehen');dazu(e.dataTransfer.files)}});
+d.querySelectorAll('.gl-wahl').forEach(function(z){var s=z.querySelector('select'),w=z.querySelector('.gl-wert');
+ function zeigen(){w.textContent=s.options[s.selectedIndex]?s.options[s.selectedIndex].text:''}s.addEventListener('change',zeigen);zeigen()});
+/* Personen als Chips */
+var chips=d.querySelector('.gl-chips'),pin=chips.querySelector('input'),pversteckt=d.querySelector('input[name=personen]'),namen=[];
+function pschreiben(){pversteckt.value=namen.join(', ')}
+function chip(n){n=n.replace(/\\s+/g,' ').trim();if(!n||namen.indexOf(n)>=0)return;namen.push(n);var c=document.createElement('span');c.className='gl-chip';c.textContent=n;
+ var x=document.createElement('button');x.type='button';x.setAttribute('aria-label',n+' entfernen');x.innerHTML=d.dataset.ix;
+ x.onclick=function(){namen.splice(namen.indexOf(n),1);c.remove();pschreiben()};c.appendChild(x);chips.insertBefore(c,pin);pschreiben()}
+f.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()});   /* Enter schickt nie ab, nur der Knopf */
+pin.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===',')&&pin.value.trim()){e.preventDefault();chip(pin.value);pin.value=''}
+ else if(e.key==='Backspace'&&!pin.value&&namen.length){chips.querySelectorAll('.gl-chip')[namen.length-1].querySelector('button').click()}});
+pin.addEventListener('input',function(){var o=d.querySelector('#gl-personen option[value="'+pin.value.replace(/"/g,'\\\\"')+'"]');if(o){chip(pin.value);pin.value=''}});
+pin.addEventListener('blur',function(){if(pin.value.trim()){chip(pin.value);pin.value=''}});
+chips.addEventListener('click',function(e){if(e.target===chips)pin.focus()});
+/* Schließen mit Animation (Abbrechen, Esc, Wischen nach unten) */
+function zu(){if(d.classList.contains('sendet'))return;d.classList.add('zu');setTimeout(function(){d.classList.remove('zu');d.style.transform='';d.close()},230)}
+d.querySelector('[data-gl-zu]').addEventListener('click',function(e){e.stopPropagation();zu()});
+d.addEventListener('cancel',function(e){e.preventDefault();zu()});
+d.addEventListener('click',function(e){if(e.target!==d)return;var r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){e.stopPropagation();zu()}},true);
+var leiste=d.querySelector('.gl-navbar'),y0=null,dy=0;
+leiste.addEventListener('touchstart',function(e){if(e.target.closest('button'))return;y0=e.touches[0].clientY;dy=0;d.style.transition='none'},{passive:true});
+leiste.addEventListener('touchmove',function(e){if(y0===null)return;dy=Math.max(0,e.touches[0].clientY-y0);d.style.transform='translateY('+dy+'px)'},{passive:true});
+leiste.addEventListener('touchend',function(){if(y0===null)return;y0=null;d.style.transition='transform .3s cubic-bezier(.2,.9,.25,1.05)';
+ if(dy>110){d.style.transform='translateY(100%)';setTimeout(function(){d.style.transition='';d.style.transform='';d.close()},280)}else{d.style.transform=''}});
+/* Senden mit Fortschritt */
+f.addEventListener('submit',function(e){if(!window.FormData||!window.XMLHttpRequest)return;e.preventDefault();if(pin.value.trim()){chip(pin.value);pin.value=''}
+ var ok=fotos.filter(function(x){return x.size<=GROSS});if(!ok.length)return;fehler.textContent='';
+ var fd=new FormData(f);fd.delete('bilder');ok.forEach(function(x){fd.append('bilder',x,x.name)});
+ var x=new XMLHttpRequest(),balken=d.querySelector('.gl-balken i'),text=d.querySelector('.gl-laeuft span');x.open('POST',f.action);
+ x.upload.onprogress=function(ev){if(ev.lengthComputable){var p=Math.round(ev.loaded/ev.total*100);balken.style.width=p+'%';text.textContent=p<100?'Wird hochgeladen … '+p+' %':'Wird verarbeitet …'}};
+ x.onload=function(){if(x.status>=200&&x.status<400&&x.responseURL&&!/[?&]f=/.test(x.responseURL)){location.href=x.responseURL;return}
+  d.classList.remove('sendet');var m=/[?&]f=([^&#]*)/.exec(x.responseURL||'');
+  fehler.textContent=m?decodeURIComponent(m[1]):(x.status===413?'Die Bilder sind zusammen zu groß.':'Das Hochladen hat nicht geklappt ('+x.status+').');d.querySelector('.gl-sheet-inhalt').scrollTop=0};
+ x.onerror=function(){d.classList.remove('sendet');fehler.textContent='Keine Verbindung – bitte erneut versuchen.'};
+ d.classList.add('sendet');balken.style.width='0';text.textContent='Wird hochgeladen …';x.send(fd)});
+auffrischen()})()</script>"""
+
+
+def hochladen_sheet(request, k, liste):
+    """Hochladen als iOS-Sheet (<dialog id=gl-hochladen>), geöffnet über modal_knopf oder ?modal=gl-hochladen; öffnet sich nach einem Fehler (?f=) von selbst."""
+    vorschlaege = "".join(f'<option value="{esc(n)}">' for n in sorted(liste))
+    chevron = f'<span class="gl-chevron">{ic("chevron-right")}</span>'
+    f = request.query.get("f") if request.query.get("modal") == "gl-hochladen" else ""
+    return (SHEET_CSS
+            + f'<dialog class="rw-modal gl-sheet" id="gl-hochladen" data-bei-fehler aria-labelledby="gl-hochladen-t" data-max="{MAX_BILDER}" '
+            f'data-gross="{MAX_DATEI}" data-ix="{esc(ic("x"))}">'
+            f'<form method="post" action="{PFAD}hochladen/" enctype="multipart/form-data">{R.csrf_feld(request)}'
+            '<header class="gl-navbar"><span class="gl-griff" aria-hidden="true"></span>'
+            '<button type="button" class="gl-nav-text" data-gl-zu>Abbrechen</button><h2 id="gl-hochladen-t">Neue Bilder</h2>'
+            '<button type="submit" class="gl-nav-text stark" id="gl-senden" disabled>Hochladen</button></header>'
+            '<div class="gl-sheet-inhalt">'
+            f'<div class="gl-fehler" role="alert">{esc(f or "")}</div>'
+            f'<label class="gl-picker" for="gl-dateien"><span class="gl-picker-ic">{ic("image")}</span><b>Fotos auswählen</b>'
+            f'<small>oder hierher ziehen · bis zu {MAX_BILDER} Fotos, je höchstens 25 MB</small></label>'
+            '<input type="file" name="bilder" id="gl-dateien" accept="image/jpeg,image/png,image/webp" multiple style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1">'
+            f'<div class="gl-fotos"><button type="button" class="gl-mehr" aria-label="Weitere Fotos">{ic("plus")}</button></div>'
+            '<p class="gl-zahl" aria-live="polite"></p>'
+            '<p class="gl-gruppe-titel">Angaben für alle Fotos</p><div class="gl-gruppe">'
+            '<label class="gl-zeile"><span>Titel</span><input name="titel" maxlength="160" placeholder="Optional"></label>'
+            '<label class="gl-zeile"><span>Ort</span><input name="ort" maxlength="120" placeholder="z. B. Kronkanzleramt"></label>'
+            '<label class="gl-zeile"><span>Datum</span><input type="date" name="aufgenommen"></label>'
+            f'<label class="gl-zeile gl-wahl"><span>Ministerium</span><span class="gl-wert"></span><select name="ressort" aria-label="Ministerium">{_ressort_auswahl(k, None)}</select>{chevron}</label>'
+            '<label class="gl-zeile"><span>Foto von</span><input name="fotograf" maxlength="120" placeholder="Optional"></label></div>'
+            '<p class="gl-gruppe-titel">Personen auf den Fotos</p><div class="gl-gruppe"><div class="gl-chips">'
+            '<input list="gl-personen" autocomplete="off" placeholder="Name eingeben …" aria-label="Person hinzufügen"></div></div>'
+            f'<input type="hidden" name="personen"><datalist id="gl-personen">{vorschlaege}</datalist>'
+            '<p class="gl-gruppe-titel">Beschreibung</p><div class="gl-gruppe">'
+            '<textarea name="beschreibung" maxlength="4000" placeholder="Was ist zu sehen?" aria-label="Beschreibung"></textarea></div>'
+            '<div class="gl-gruppe" style="margin-top:22px"><label class="gl-zeile gl-schalter"><span>Verstecken<small>Nur für die Redaktion sichtbar</small></span>'
+            '<input type="checkbox" name="versteckt" value="1" role="switch"></label></div>'
+            '<p class="gl-fuss-hinweis">Fotos werden verkleinert und ohne Standortdaten gespeichert. Einzeln anpassen kannst du sie danach.</p>'
+            '</div><div class="gl-laeuft" aria-live="polite"><div><span>Wird hochgeladen …</span><div class="gl-balken"><i></i></div></div></div>'
+            "</form></dialog>" + SHEET_JS)
+
+
 async def hochladen_seite(request):
-    k = await R.konto_oder_login(request)
-    if not darf_hochladen(k):
-        raise web.HTTPForbidden(text="Nur für die Redaktion der Reichsregierung und die Leitungen der Ministerien.")
-    liste = await _personenliste(request)
-    form = (f'<form class="rg-form" method="post" action="{PFAD}hochladen/" enctype="multipart/form-data">{R.csrf_feld(request)}'
-            f'<label>Bilder <span class="gl-hilfe">– bis zu {MAX_BILDER} auf einmal, je höchstens 25 MB (JPEG, PNG, WebP). '
-            'Die Angaben unten gelten für alle; einzeln anpassen kannst du sie danach.</span>'
-            '<input type="file" name="bilder" accept="image/jpeg,image/png,image/webp" multiple required id="gl-dateien"></label>'
-            '<div class="gl-vorschau" id="gl-vorschau"></div>'
-            + _angaben_felder(request, k, None, liste)
-            + f'<div class="rg-knoepfe"><button class="btn" type="submit">{ic("upload")}Hochladen</button>'
-            f'<a class="btn zweit" href="{PFAD}">Abbrechen</a></div></form>'
-            '<script>document.getElementById("gl-dateien").addEventListener("change",e=>{const v=document.getElementById("gl-vorschau");v.innerHTML="";'
-            '[...e.target.files].slice(0,' + str(MAX_BILDER) + ').forEach(f=>{const i=new Image();i.src=URL.createObjectURL(f);v.appendChild(i)})});</script>')
-    return R.rahmen(request, k, "Bilder hochladen", "r-galerie", CSS + R.kopf("Bilder hochladen", "", "Bildergalerie") + form,
-                    krumen=[("Bildergalerie", PFAD), ("Bilder hochladen", None)])
+    """Alte Adresse: öffnet die Galerie mit dem Hochladen-Sheet."""
+    raise web.HTTPFound(PFAD + "?modal=gl-hochladen")
 
 
 async def hochladen(request):
@@ -433,7 +608,7 @@ async def hochladen(request):
     angaben, personen = _angaben_lesen(form, k, liste)
     dateien = [d for d in form.getall("bilder", []) if hasattr(d, "file")][:MAX_BILDER]
     if not dateien:
-        R.weiter(PFAD + "hochladen/", f="Bitte mindestens ein Bild auswählen.")
+        R.weiter(PFAD + "?modal=gl-hochladen", f="Bitte mindestens ein Bild auswählen.")
     neu, fehler = [], []
     for d in dateien:
         roh = d.file.read(MAX_DATEI + 1)
@@ -459,7 +634,7 @@ async def hochladen(request):
         neu.append(bid)
     con.commit()
     if not neu:
-        R.weiter(PFAD + "hochladen/", f="Nichts hochgeladen. " + "; ".join(fehler))
+        R.weiter(PFAD + "?modal=gl-hochladen", f="Nichts hochgeladen. " + "; ".join(fehler))
     text = f"{len(neu)} {'Bild' if len(neu) == 1 else 'Bilder'} hochgeladen." + (" Nicht übernommen: " + "; ".join(fehler) if fehler else "")
     R.weiter(f"{PFAD}{neu[0]}/" if len(neu) == 1 else PFAD, m=text)
 
