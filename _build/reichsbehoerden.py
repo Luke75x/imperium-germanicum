@@ -14,7 +14,7 @@ import os
 
 KANZLEI = {
     "schl": "kanzlei", "name": "Das Kronkanzleramt", "kurz": "Kronkanzleramt", "gruppe": "kanzlei",
-    "leitung": "Der Kronkanzler", "seite": "informationen/die-reichsbehoerden/der-kanzler/",
+    "leitung": "Der Kronkanzler",
     "lead": "Das Kronkanzleramt ist die Zentrale der Reichsverwaltung. Hier laufen die Fäden zwischen dem Souverän und allen Reichsbehörden zusammen.",
     "aufgaben": [
         "Dient dem Kronkanzler als Privatsekretär des Souveräns und überbringt den Willen der Krone an die Behörden.",

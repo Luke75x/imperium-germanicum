@@ -1064,6 +1064,8 @@ def portal_ministerium(b, k):
     s = b["schl"]
     nav = [("Übersicht", "", [("m-start", "Übersicht", "")]), ("Aufgaben", "aufgaben/", [("m-aufgaben", "Aufgaben", "aufgaben/")]),
            ("Meldungen", "meldungen/", [("m-meldungen", "Meldungen", "meldungen/")])]
+    if s == "kanzlei":
+        nav.insert(1, ("Das Amt", "das-amt/", [("m-amt", "Das Amt", "das-amt/")]))
     if darf_schreiben(k, s):
         nav.append(("Redaktion", "redaktion/", [("m-redaktion", "Redaktion", "redaktion/")]))
     return {"basis": f"{PFAD}{s}/", "logo": logo_von(s), "name": b["name"], "start": b.get("kurz") or b["name"], "nav": nav}
@@ -1132,6 +1134,7 @@ async def _kanzlei_start(request, k, b, con):
     vize = await vizekanzler(request)
     held = (f'<div class="rg-held kz-held"><div class="rg-held-text"><h2>{esc(b["name"])}</h2><p>{esc(b.get("lead", ""))}</p>'
             f'<div class="rg-knoepfe"><a class="btn" href="{PFAD}reichsregierung/">{ic("users")}Das Reichskabinett</a>'
+            f'<a class="btn zweit" href="{basis}das-amt/">{ic("landmark")}Das Amt des Kronkanzlers</a>'
             f'<a class="btn zweit" href="{PFAD}fahrzeuge/kanzlei/">{ic("flag")}Flugbereitschaft und Fahrdienst</a></div></div>'
             f'<div class="rg-held-bild"><img src="{PFAD}logo/kanzler-kurz.png" alt=""></div></div>')
     k_links = ([("Lebenslauf", f"{PFAD}reichsregierung/{kanzler_ids[0]}/#lebenslauf")] if kanzler_ids else []) + [
@@ -1162,6 +1165,93 @@ async def _kanzlei_start(request, k, b, con):
             + (f'<div class="rg-karten">{"".join(_mkarte(b, m) for m in ms)}</div>' if ms else '<p class="leer">Noch keine Meldungen.</p>') + "</section>")
     return rahmen(request, k, b["name"], "m-start", KANZLEI_CSS + held + leitung + band + zitat + gb + meld,
                   portal=portal_ministerium(b, k), krumen=[])
+
+
+# ---------------------------------------------------------------- Das Amt des Kronkanzlers (bis 28.11.2026 /informationen/die-reichsbehoerden/der-kanzler/ der Website)
+
+KANZLER_AMT_CSS = """<style>
+.ka-intro{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:clamp(18px,4vw,44px);align-items:start;margin:0 0 30px}
+.ka-intro img{width:100%;height:auto}
+@media(max-width:700px){.ka-intro{grid-template-columns:1fr}.ka-intro img{max-width:200px}}
+.ka-bilder{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px;margin:14px 0 10px;align-items:center}
+.ka-bilder figure{margin:0}.ka-bilder img{display:block;width:100%;height:auto;border-radius:var(--r)}
+.ka-bilder figcaption{font-size:13px;color:var(--grau);margin-top:6px}
+.ka-bilder .ka-klein img{max-width:260px;margin:0 auto}
+</style>"""
+
+
+def _web_bild(iid, text, klein=False):
+    """Bild aus dem Bildbestand der Website (/assets/img/<id>-1280.webp)."""
+    return (f'<figure{" class=ka-klein" if klein else ""}><img src="/assets/img/{iid}-1280.webp" '
+            f'srcset="/assets/img/{iid}-640.webp 640w, /assets/img/{iid}-1280.webp 1280w" sizes="(min-width: 900px) 40vw, 100vw" '
+            f'alt="{esc(text)}" loading="lazy" decoding="async"><figcaption>{esc(text)}</figcaption></figure>')
+
+
+def _absaetze(*t):
+    return "".join(f"<p>{x}</p>" for x in t)
+
+
+async def kanzlei_amt(request):
+    k = await anmeldung.konto(request)
+    alle, _ = ressorts()
+    b = next((x for x in alle if x["schl"] == "kanzlei"), None)
+    if not b:
+        raise web.HTTPNotFound()
+    karte = "/karte/?typ=kanzlei"
+    bereiche = [
+        (f'<a href="{PFAD}ministerien/">Reichsbehörden</a>',
+         "Der Kronkanzler steht allen Reichsbehörden als oberster Vorsteher vor, von den Behörden für Sicherheit und Ordnung bis zu den Reichsämtern, "
+         "und trägt Sorge dafür, dass sie in Ordnung, Treue und Pflichterfüllung ihren Dienst versehen."),
+        (f'<a href="{PFAD}generalkonsulat/">Konsulate</a>',
+         "Die Konsulate vertreten das Reich und seine Untertanen in der Fremde. Der Kronkanzler verwaltet sie im Namen des Souveräns, der die Konsule des Reiches ernennt und entlässt."),
+        (f'<a href="{PFAD}kronstatthalterschaft/">Reichsvertretung</a>',
+         "Vizekönige, Generalgouverneure, Gouverneure, Magistrate und Bürgermeister vertreten den Souverän in den Teilstaaten ohne eigenen Regenten. "
+         "Der Kronkanzler leitet ihre Arbeit an und hält die Verbindung zwischen ihnen und dem Souverän."),
+        ("Kronbesitz und Schatzkammer", "Der Kronkanzler verwaltet den kaiserlichen Kronbesitz sowie die Schatzkammer seiner Majestät."),
+    ]
+    tab = ('<div class="rgo-tab-rahmen"><table class="rgo-tab"><thead><tr><th>Bereich</th><th>Aufgabe</th></tr></thead><tbody>'
+           + "".join(f'<tr><th scope="row">{n}</th><td>{esc(t)}</td></tr>' for n, t in bereiche) + "</tbody></table></div>")
+    inhalt = (ORG_CSS + RANG_CSS + KANZLER_AMT_CSS
+              + kopf("Das Amt des Kronkanzlers", "Der Kronkanzler ist Privatsekretär des Souveräns und Vorsteher der Reichsbehörden, Konsulate und Reichsvertreter.", "Kronkanzleramt")
+              + '<div class="ka-intro"><img src="/assets/img/icf5ad018407fe134-640.webp" alt="Siegel des Kronkanzlers" loading="lazy"><div class="rg-text">'
+              + _absaetze(
+                  "Der Kronkanzler oder die Kronkanzlerin ist Privatsekretär des Souveräns und steht als oberster Vorsteher der gesamten Verwaltung des Reiches vor: "
+                  "den Reichsbehörden, den Konsulaten und den Reichsvertretern.",
+                  "Der Souverän ernennt mit Beginn seiner Amtszeit einen Privatsekretär und Kronkanzler für die Reichsbehörden.",
+                  "Als Privatsekretär des Souveräns ist der Kronkanzler das Bindeglied zwischen der Krone und den Reichsbehörden: Er überbringt den Willen des Souveräns "
+                  "an die Ämter, wacht über dessen getreue Ausführung und trägt die Anliegen der Behörden ehrerbietig vor den Thron.")
+              + "</div></div>"
+              + f'<section class="rg-abschnitt" id="geschaeftsbereich"><h2>Der Geschäftsbereich des Kronkanzlers</h2>{tab}'
+              '<p class="rg-hinweis-kasten">Innerhalb der Teilstaaten achtet der Kronkanzler die Hoheit der Landesherren und wirkt dort vor allem, '
+              'wo Belange des gesamten Reiches berührt sind.</p></section>'
+              + '<section class="rg-abschnitt rg-text" id="stellung"><h2>Stellung und Anrede</h2>'
+              + _absaetze(
+                  'In der <a href="/informationen/etiketten-guide/">Rangordnung des Reiches</a> steht der Kronkanzler unmittelbar nach dem Präsidenten des Reichstages.',
+                  "Die Anrede lautet „Herr Kronkanzler“ beziehungsweise „Frau Kronkanzlerin“, im Briefkopf „Sehr geehrter Herr Kronkanzler“ beziehungsweise "
+                  "„Sehr geehrte Frau Kronkanzlerin“.",
+                  "Weil der Kronkanzler den kaiserlichen Kronbesitz und die Schatzkammer seiner Majestät verwaltet, verlangt das Amt in besonderem Maße "
+                  "Verschwiegenheit, Umsicht und unbedingte Loyalität.")
+              + "</section>"
+              + '<section class="rg-abschnitt" id="amtssitz"><h2>Amtssitz und Privatresidenz</h2><div class="rg-text">'
+              + _absaetze(f'Der Amtssitz des Kronkanzlers ist das Kronkanzleramt in der Reichshauptstadt Groß-Berlin (<a href="{karte}">auf der Reichskarte zeigen</a>).',
+                          "Die Privatresidenz des Kronkanzlers sind die Schlösser Brühl.")
+              + '</div><div class="ka-bilder">' + _web_bild("ikanzleramtamtssitz", "Kronkanzleramt in Groß-Berlin")
+              + _web_bild("ibruehlaugustusb01", "Schlösser Brühl (Foto: CEphoto, Uwe Aranas, CC BY-SA 3.0)") + "</div></section>"
+              + '<section class="rg-abschnitt" id="standarte"><h2>Standarte und Amtswappen</h2><div class="ka-bilder">'
+              + _web_bild("i5a9f8040f8005417", "Standarte des Kronkanzlers") + _web_bild("i0315259ab08a3c08", "Amtswappen des Kronkanzlers", klein=True)
+              + '</div><div class="rg-text">'
+              + _absaetze("Die Standarte des Kronkanzlers zeigt den schwarzen Doppeladler mit roter Bewehrung auf goldenem Grund, eingefasst von einem Rand in den Farben "
+                          "Schwarz, Rot und Gold.",
+                          "Sie weht dort, wo der Kronkanzler in Ausübung seines Amtes im Namen des Souveräns zugegen ist.",
+                          "Daneben führt das Kronkanzleramt sein Amtswappen: den schwarzen Doppeladler mit Heiligenscheinen auf goldenem Schild, überhöht von der Krone des Reiches.")
+              + "</div></section>"
+              + '<section class="rg-abschnitt" id="amtslogo"><h2>Amtslogo</h2><div class="ka-bilder">' + _web_bild("i42648ed6ea92d607", "Amtslogo des Kronkanzlers")
+              + '<div class="rg-text">'
+              + _absaetze("Im Schriftverkehr und in amtlichen Bekanntmachungen führt der Kronkanzler sein Amtslogo: den Doppeladler der Reichsflagge, daneben einen Balken "
+                          "in den Farben des Reiches, Schwarz und Gold, und die Bezeichnung des Amtes.",
+                          "Es kennzeichnet alle Schreiben, die im Namen des Kronkanzlers an die Reichsbehörden, die Konsulate und die Reichsvertreter ergehen.")
+              + "</div></div></section>")
+    return rahmen(request, k, "Das Amt", "m-amt", inhalt, portal=portal_ministerium(b, k))
 
 
 async def ministerium_aufgaben(request):
@@ -1651,6 +1741,7 @@ def registrieren_ministerien(app):
     s = PFAD + "{schl:[a-z]+}/"
     r.add_get(s, ministerium_start)
     r.add_get(s + "aufgaben/", ministerium_aufgaben)
+    r.add_get(PFAD + "kanzlei/das-amt/", kanzlei_amt)
     r.add_get(s + "meldungen/", ministerium_meldungen)
     r.add_get(s + "meldungen/{id:\\d+}/", ministerium_meldung)
     r.add_get(s + "redaktion/", m_redaktion)

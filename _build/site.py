@@ -1031,90 +1031,6 @@ def weiterleitung(path, ziel, titel):
             fh.write(doc)
 
 
-def page_kanzler():
-    # Links erst beim Aufbau erzeugen (u() braucht das Pfadpräfix dieser Seite)
-    def zeilen():
-        bereiche = [
-            ('<a href="/regierung/ministerien/">Reichsbehörden</a>',
-             "Der Kronkanzler steht allen Reichsbehörden als oberster Vorsteher vor, von den Behörden für Sicherheit und Ordnung bis zu den Reichsämtern, und trägt Sorge dafür, dass sie in Ordnung, Treue und Pflichterfüllung ihren Dienst versehen."),
-            ("Konsulate",
-             "Die Konsulate vertreten das Reich und seine Untertanen in der Fremde. Der Kronkanzler verwaltet sie im Namen des Souveräns, der die Konsule des Reiches ernennt und entlässt."),
-            ('<a href="/regierung/kronstatthalterschaft/">Reichsvertretung</a>',
-             "Vizekönige, Generalgouverneure, Gouverneure, Magistrate und Bürgermeister vertreten den Souverän in den Teilstaaten ohne eigenen Regenten. Der Kronkanzler leitet ihre Arbeit an und hält die Verbindung zwischen ihnen und dem Souverän."),
-            ("Kronbesitz und Schatzkammer",
-             "Der Kronkanzler verwaltet den kaiserlichen Kronbesitz sowie die Schatzkammer seiner Majestät."),
-        ]
-        return "".join(f'<tr><th scope="row">{n}</th><td>{t}</td></tr>' for n, t in bereiche)
-
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("icf5ad018407fe134", "Siegel des Kronkanzlers", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Der Kronkanzler oder die Kronkanzlerin ist Privatsekretär des Souveräns und steht als oberster Vorsteher der gesamten Verwaltung des Reiches vor: den Reichsbehörden, den Konsulaten und den Reichsvertretern.",
-      "Der Souverän ernennt mit Beginn seiner Amtszeit einen Privatsekretär und Kronkanzler für die Reichsbehörden.",
-      "Als Privatsekretär des Souveräns ist der Kronkanzler das Bindeglied zwischen der Krone und den Reichsbehörden: Er überbringt den Willen des Souveräns an die Ämter, wacht über dessen getreue Ausführung und trägt die Anliegen der Behörden ehrerbietig vor den Thron.",
-    )}
-  </div>
-</div>
-<h2>Der Geschäftsbereich des Kronkanzlers</h2>
-<div class="table-scroll"><table class="styles-table"><thead><tr><th>Bereich</th><th>Aufgabe</th></tr></thead><tbody>{zeilen()}</tbody></table></div>
-<p class="callout">Innerhalb der Teilstaaten achtet der Kronkanzler die Hoheit der Landesherren und wirkt dort vor allem, wo Belange des gesamten Reiches berührt sind.</p>
-<h2>Das Kronkanzleramt</h2>
-<div class="prose">
-  {paras(
-    "Der Kronkanzler steht dem Kronkanzleramt vor, das ihm als Zentrale der Reichsverwaltung dient: Es bereitet seine Entscheidungen vor, koordiniert die Reichsämter und führt die Aufsicht über das Reichssicherheitsamt.",
-    f'Das Kronkanzleramt hat seinen Sitz im <b>Kronkanzleramt</b> in der Reichshauptstadt Groß-Berlin (<a href="{kartenlink("kanzlei")}">auf der Reichskarte zeigen</a>). Die übrigen <a href="/regierung/ministerien/">Reichsbehörden</a> und Reichsämter haben ihre eigenen Seiten.',
-  )}
-</div>
-<h2>Stellung und Anrede</h2>
-<div class="prose">
-  {paras(
-    f'In der <a href="{u("informationen/etiketten-guide/")}">Rangordnung des Reiches</a> steht der Kronkanzler unmittelbar nach dem Präsidenten des Reichstages.',
-    "Die Anrede lautet „Herr Kronkanzler“ beziehungsweise „Frau Kronkanzlerin“, im Briefkopf „Sehr geehrter Herr Kronkanzler“ beziehungsweise „Sehr geehrte Frau Kronkanzlerin“.",
-    "Weil der Kronkanzler den kaiserlichen Kronbesitz und die Schatzkammer seiner Majestät verwaltet, verlangt das Amt in besonderem Maße Verschwiegenheit, Umsicht und unbedingte Loyalität.",
-  )}
-</div>
-<section class="seat">
-  <span class="eyebrow">Amtssitz &amp; Privatresidenz</span>
-  <div class="prose">{paras(
-    "Der Amtssitz des Kronkanzlers ist das Kronkanzleramt in der Reichshauptstadt Groß-Berlin.",
-    "Die Privatresidenz des Kronkanzlers sind die Schlösser Brühl.",
-  )}</div>
-  <div class="figure-row" style="margin-top:28px">
-    {figure("ikanzleramtamtssitz", "Kronkanzleramt in Groß-Berlin", group="kanzler-sitz")}
-    {figure("ibruehlaugustusb01", "Schlösser Brühl (Foto: CEphoto, Uwe Aranas, CC BY-SA 3.0)", group="kanzler-sitz")}
-  </div>
-</section>
-<section class="seat">
-  <span class="eyebrow">Standarte und Amtswappen</span>
-  <div class="figure-row" style="align-items:center">
-    {figure("i5a9f8040f8005417", "Standarte des Kronkanzlers", sizes="(min-width: 900px) 40vw, 100vw")}
-    <div style="max-width:62%;margin:0 auto">{figure("i0315259ab08a3c08", "Amtswappen des Kronkanzlers", sizes="(min-width: 900px) 25vw, 60vw")}</div>
-  </div>
-  <div class="prose" style="margin-top:28px">{paras(
-    "Die Standarte des Kronkanzlers zeigt den schwarzen Doppeladler mit roter Bewehrung auf goldenem Grund, eingefasst von einem Rand in den Farben Schwarz, Rot und Gold.",
-    "Sie weht dort, wo der Kronkanzler in Ausübung seines Amtes im Namen des Souveräns zugegen ist.",
-    "Daneben führt das Kronkanzleramt sein Amtswappen: den schwarzen Doppeladler mit Heiligenscheinen auf goldenem Schild, überhöht von der Krone des Reiches.",
-  )}</div>
-</section>
-<section class="seat">
-  <span class="eyebrow">Amtslogo</span>
-  <div class="split wide-right">
-    {figure("i42648ed6ea92d607", "Amtslogo des Kronkanzlers")}
-    <div class="prose">{paras(
-      "Im Schriftverkehr und in amtlichen Bekanntmachungen führt der Kronkanzler sein Amtslogo: den Doppeladler der Reichsflagge, daneben einen Balken in den Farben des Reiches, Schwarz und Gold, und die Bezeichnung des Amtes.",
-      "Es kennzeichnet alle Schreiben, die im Namen des Kronkanzlers an die Reichsbehörden, die Konsulate und die Reichsvertreter ergehen.",
-    )}</div>
-  </div>
-</section>"""
-    institution_page("informationen/die-reichsbehoerden/der-kanzler/", "Der Kronkanzler", "Der Kronkanzler",
-                     "Privatsekretär des Souveräns",
-                     "Der Kronkanzler ist Privatsekretär des Souveräns und Vorsteher der Reichsbehörden, Konsulate und Reichsvertreter des Imperium Germanicum.",
-                     article, parent=("/regierung/", "Die Reichsregierung"))
-
-
 CH_PART = re.compile(r"^([IVX]+)\.\s+(.+)$")
 CH_PAR = re.compile(r"^§\s*(\d+)(?:\s*·\s*(.+))?$")
 CH_ABS = re.compile(r"^\((\d+)\)\s+(.+)$")
@@ -1850,7 +1766,7 @@ def main():
     for _b in RB.BEHOERDEN:     # Behördenseiten stehen auf /regierung/<schl>/ (Dienst), hier nur Weiterleitung der alten Adressen
         if not _b.get("seite"):
             weiterleitung(f"informationen/die-reichsbehoerden/{_b['schl']}/", regierung_url(_b), _b["name"])
-    page_kanzler()
+    weiterleitung("informationen/die-reichsbehoerden/der-kanzler/", "/regierung/kanzlei/das-amt/", "Das Amt des Kronkanzlers")   # seit 28.11.2026 auf /regierung/
     page_souveraen()
     page_galerie()
     page_erlasse()

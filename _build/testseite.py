@@ -1047,7 +1047,7 @@ def page_404():
 
 # Seiten der Hauptseite, die mit neuem Rahmen übernommen werden (Inhalt unverändert)
 UEBERNOMMEN = ["page_charta", "page_etikette", "page_hand", "page_senat", "page_reichstag", "page_reichsgerichtshof",
-               "page_stabschefs", "page_krs", "page_kanzler", "page_regelwerk", "page_kontakt",
+               "page_stabschefs", "page_krs", "page_regelwerk", "page_kontakt",
                "page_sitemap", "page_impressum", "page_datenschutz", "page_gewaehrleistung", "page_widerruf"]
 
 
