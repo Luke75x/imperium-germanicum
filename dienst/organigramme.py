@@ -56,7 +56,7 @@ ORGANIGRAMME = {
                  "All offices and authorities of the Imperial Administration with their current office holders and how they are organised. "
                  "Click an office to see its office holders, tasks and all relations."),
         "brotkrumen": [("/informationen/", ("Staatsaufbau", "Structure of the state")),
-                       ("/informationen/die-reichsbehoerden/", ("Die Reichsbehörden", "The Imperial Authorities"))],
+                       ("/regierung/organisation/", ("Die Reichsregierung", "The Imperial Government"))],
     },
 }
 

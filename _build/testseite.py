@@ -165,7 +165,7 @@ STRUKTUR = [
      "fakten": [("Generaldirektor", "Generalfeldmarschall Ritter von Bielicki"), ("Sitz", "Hauptquartier des KRS, Groß-Berlin")],
      "gefuege": ["Dem KRS sind durch den Senat weitreichende Kompetenzen zugesprochen worden."]},
     {"id": "reichsbehoerden", "ebene": "Reich", "art": "Verwaltung", "name": "Die Reichsbehörden",
-     "bild": "i416b7a1e6d04b155", "link": "informationen/die-reichsbehoerden/",
+     "bild": "i416b7a1e6d04b155", "link": "/regierung/",
      "text": "Die Reichsbehörden sind alle Instanzen, die im gesamten Reichsgebiet tätig sind. Ihr Wirken erstreckt sich über das ganze Imperium Germanicum.",
      "fakten": [("Leitung", "Der Kanzler"), ("Gliederung", "Kanzlei, Reichsbehörden, Reichsvertretung")],
      "gefuege": ["Der Kanzler ist Bindeglied zwischen dem Souverän und der Verwaltung."]},
@@ -1047,7 +1047,7 @@ def page_404():
 
 # Seiten der Hauptseite, die mit neuem Rahmen übernommen werden (Inhalt unverändert)
 UEBERNOMMEN = ["page_charta", "page_etikette", "page_hand", "page_senat", "page_reichstag", "page_reichsgerichtshof",
-               "page_stabschefs", "page_krs", "page_reichsbehoerden", "page_kanzler", "page_regelwerk", "page_kontakt",
+               "page_stabschefs", "page_krs", "page_kanzler", "page_regelwerk", "page_kontakt",
                "page_sitemap", "page_impressum", "page_datenschutz", "page_gewaehrleistung", "page_widerruf"]
 
 

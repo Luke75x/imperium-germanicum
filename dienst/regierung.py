@@ -692,7 +692,7 @@ async def meldung(request):
                   krumen=[("Aktuelles", PFAD + "aktuelles/"), (m["titel"], None)])
 
 
-# ---------------------------------------------------------------- Organigramm der Reichsverwaltung (steht auf der Website, /organisation/ verweist nur darauf)
+# ---------------------------------------------------------------- Organigramm der Reichsverwaltung (wiedergegeben aus organigramme.py, kein Absprung zur Hauptseite)
 
 ORG_CSS = """<style>
 .rgo-tab-rahmen{overflow-x:auto;margin:6px 0 26px}
@@ -776,10 +776,70 @@ def _amtsbezeichnungen(con):
             'Zuschläge kommen zum Grundgehalt hinzu.</p>')
 
 
+RANG_CSS = """<style>
+.rgr-matrix{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}
+.rgr-matrix th,.rgr-matrix td{padding:8px 10px;border-bottom:1px solid var(--linie);text-align:left;vertical-align:top}
+.rgr-matrix thead th{font-size:13px;color:var(--grau);font-weight:600;border-bottom:1px solid var(--ink)}
+.rgr-matrix tbody th{font-variant-numeric:tabular-nums;color:var(--grau);font-weight:600;white-space:nowrap}
+.rgr-matrix td span{display:block}.rgr-matrix td.leer{color:#b9c0cb}
+.rgr-matrix tr.krone td{text-align:center;background:#f5f6f8}
+.rgr-matrix tr.krone small{display:block;color:var(--grau);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.rgr-matrix tr.leit td,.rgr-matrix tr.leit th{font-weight:650;color:var(--ink)}
+.rgr-matrix tr.band th{padding-top:18px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#1f2f45;border-bottom:2px solid #1f2f45}
+.rgr-mz{color:var(--grau);font-size:12px}
+.rg-hinweis-kasten{border-left:3px solid #f2c94c;background:#fffdf5;padding:12px 16px;border-radius:6px;margin:6px 0 24px}
+</style>"""
+
+
+def _rang_matrix(rb):
+    """Rangübersicht der Reichsbehörden (Daten aus reichsbehoerden.py: RANG_SPALTEN, RANG_LEITUNG, RANG_LAUFBAHNEN)."""
+    spalten, leitung, laufbahnen = getattr(rb, "RANG_SPALTEN", []), getattr(rb, "RANG_LEITUNG", []), getattr(rb, "RANG_LAUFBAHNEN", [])
+    if not spalten:
+        return ""
+
+    def zelle(namen):
+        if not namen:
+            return '<td class="leer">–</td>'
+        return "<td>" + "".join(f'<span>{esc(x[3:])} <abbr class="rgr-mz" title="mit Zulage">m. Z.</abbr></span>' if x.startswith("mZ:")
+                                else f"<span>{esc(x)}</span>" for x in namen) + "</td>"
+    n = len(spalten) + 1
+    zeilen = [f'<tr class="krone"><td colspan="{n}"><small>Souverän</small><b>Seine Majestät der Kaiser</b></td></tr>',
+              f'<tr class="krone"><td colspan="{n}"><small>Privatsekretär des Souveräns</small><b>Der Kronkanzler</b></td></tr>',
+              '<tr class="leit"><th scope="row">Leitung</th>' + "".join(f"<td>{esc(x)}</td>" for x in leitung) + "</tr>"]
+    for gruppe, ebenen in laufbahnen:
+        zeilen.append(f'<tr class="band"><th colspan="{n}" scope="colgroup">{esc(gruppe)}</th></tr>')
+        for code, zellen in ebenen:
+            zeilen.append(f'<tr><th scope="row">{esc(code)}</th>{"".join(zelle(z) for z in zellen)}</tr>')
+    kopf_ = "<tr><th>Ebene</th>" + "".join(f"<th>{esc(x)}</th>" for x in spalten) + "</tr>"
+    return (f'<div class="rgo-tab-rahmen"><table class="rgr-matrix"><thead>{kopf_}</thead><tbody>{"".join(zeilen)}</tbody></table></div>'
+            '<p class="rgo-hinweis">Gleiche Ebene bedeutet gleichen Rang. Das Kaiserliche Reichssicherheitsamt führt die Dienstgrade der Streitkräfte. '
+            '<abbr title="mit Zulage">m. Z.</abbr> = mit Zulage.</p>')
+
+
+def _verwaltung_texte(rb):
+    """Abschnitte, die bis 28.11.2026 auf /informationen/die-reichsbehoerden/ standen: Rangübersicht, Ränge, Teilstaaten, interne Ansicht."""
+    teile = [f'<section class="rg-abschnitt" id="rangübersicht"><h2>Rangübersicht der Reichsbehörden</h2>{_rang_matrix(rb)}</section>']
+    raenge = getattr(rb, "RAENGE", [])
+    if raenge:
+        teile.append('<section class="rg-abschnitt" id="raenge"><h2>Die Ränge der Reichsverwaltung</h2><div class="rgo-tab-rahmen"><table class="rgo-tab">'
+                     '<thead><tr><th>Rang</th><th>Verwendung</th></tr></thead><tbody>'
+                     + "".join(f'<tr><th scope="row">{esc(a)}</th><td>{esc(t)}</td></tr>' for a, t in raenge) + "</tbody></table></div></section>")
+    ts = getattr(rb, "TEILSTAATEN", [])
+    if ts:
+        teile.append('<section class="rg-abschnitt rg-text" id="teilstaaten"><h2>Reichsbehörden und Teilstaaten</h2>'
+                     + "".join(f"<p>{esc(t)}</p>" for t in ts) + "</section>")
+    teile.append('<section class="rg-abschnitt rg-text" id="intern"><h2>Für Angehörige der Reichsbehörden</h2>'
+                 '<p>Die Angehörigen der Reichsbehörden melden sich mit ihrem Discord-Konto an und sehen ihre Dienststelle: Personalverzeichnis, Haftregister '
+                 'und die Statistik des Zollwesens. Jede Behörde sieht nur ihre eigene Dienststelle, der Kronkanzler sieht alle.</p>'
+                 f'<div class="rg-knoepfe"><a class="btn" href="/informationen/die-reichsbehoerden/intern/">{ic("arrow-right")}Zur internen Ansicht</a></div></section>')
+    return "".join(teile)
+
+
 async def organisation(request):
-    """Organisation der Reichsverwaltung: Verweis aufs Organigramm der Website, Aufbau in Säulen, Amtsbezeichnungen."""
+    """Organisation der Reichsverwaltung (seit 28.11.2026 statt der Website-Seite der Reichsbehörden): Einleitung, Organigramm, Aufbau, Amtsbezeichnungen, Rangübersicht, Ränge, Teilstaaten."""
     k = await anmeldung.konto(request)
     alle, _ = ressorts()
+    rb = _RB["mod"]
     vt = next((b for b in alle if b["gruppe"] == "vertretung"), None)
     saeulen = [
         ("Der Souverän", "Seine Majestät", "Steht an der Spitze des Reiches. Ihm unterstehen unmittelbar das Kronkanzleramt und das Reichsamt für die Kronstatthalterschaft."),
@@ -791,15 +851,17 @@ async def organisation(request):
                         f'{vt["name"]}: Vertretung des Souveräns in Teilstaaten und Städten ohne eigenen Regenten. Untersteht unmittelbar dem Souverän.'))
     tab = ('<div class="rgo-tab-rahmen"><table class="rgo-tab"><thead><tr><th>Säule</th><th>Leitung</th><th>Aufgabe</th></tr></thead><tbody>'
            + "".join(f'<tr><th scope="row">{esc(n)}</th><td>{esc(l)}</td><td>{esc(t)}</td></tr>' for n, l, t in saeulen) + "</tbody></table></div>")
-    inhalt = (ORG_CSS + kopf("Organisation der Reichsverwaltung",
-                             "Der Aufbau der Reichsverwaltung und die Amtsbezeichnungen. "
+    einl = "".join(f"<p>{esc(t)}</p>" for t in getattr(rb, "EINLEITUNG", []))
+    inhalt = (ORG_CSS + RANG_CSS + kopf("Organisation der Reichsverwaltung",
+                             "Alle Ämter und Behörden der Reichsverwaltung mit ihren gegenwärtigen Amtsträgern, ihr Aufbau, die Ränge und die Amtsbezeichnungen. "
                              "An der Spitze steht der Souverän; ihm unterstehen das Kronkanzleramt mit den Reichsbehörden und das Reichsamt für die Kronstatthalterschaft.")
-              # Das Organigramm steht auf der Website (Reichsbehörden-Seite + eigene Seite), hier nur der Verweis – keine Doppelung
-              + '<section class="rg-abschnitt" id="organigramm"><h2>Organigramm</h2><p class="rgo-hinweis" style="margin:0 0 14px">Das interaktive Organigramm '
-              'mit allen Ämtern und ihren Amtsträgern steht auf imperiumgermanicum.de.</p>'
-              f'<div class="rg-knoepfe"><a class="btn" href="/informationen/die-reichsbehoerden/organigramm/">{ic("arrow-right")}Zum Organigramm</a></div></section>'
+              + (f'<section class="rg-abschnitt rg-text" id="reichsbehoerden"><h2>Die Reichsbehörden</h2>{einl}</section>' if einl else "")
+              + '<section class="rg-abschnitt" id="organigramm"><h2>Organigramm</h2><p class="rgo-hinweis" style="margin:0 0 14px">Zoomen und durchsuchen; '
+              'ein Klick auf ein Amt nennt Amtsträger, Aufgaben und alle Beziehungen.</p>'
+              f'{organigramme.einbettung(request, "verwaltung", k)}</section>'
               f'<section class="rg-abschnitt" id="aufbau"><h2>Aufbau der Reichsverwaltung</h2>{tab}</section>'
-              f'<section class="rg-abschnitt" id="amtsbezeichnungen"><h2>Amtsbezeichnungen</h2>{_amtsbezeichnungen(request.app['db'])}</section>')
+              f'<section class="rg-abschnitt" id="amtsbezeichnungen"><h2>Amtsbezeichnungen</h2>{_amtsbezeichnungen(request.app['db'])}</section>'
+              + _verwaltung_texte(rb))
     return rahmen(request, k, "Organisation", "r-organisation", inhalt)
 
 
@@ -1125,9 +1187,16 @@ async def ministerium_aufgaben(request):
         daten.append(("Zusammenarbeit", ", ".join(b["zusammen"])))
     dl = '<dl class="rg-daten" id="leitung">' + "".join(f"<dt>{esc(a)}</dt><dd>{esc(w)}</dd>" for a, w in daten) + "</dl>"
     aufgaben = ("<h2>Aufgaben</h2><ul class='rg-text'>" + "".join(f"<li>{esc(a)}</li>" for a in b.get("aufgaben", [])) + "</ul>") if b.get("aufgaben") else ""
+    rb = _RB["mod"]
+    vertretung = b["gruppe"] == "vertretung"
+    if vertretung and getattr(rb, "REICHSVERTRETUNG", None):
+        aufgaben = ('<h2 id="reichsvertretung">Die Reichsvertretung</h2><div class="rg-text">'
+                    + "".join(f"<p>{esc(t)}</p>" for t in rb.REICHSVERTRETUNG) + "</div>" + aufgaben)
     if b.get("aemter"):
-        aufgaben += (ORG_CSS + '<h2 id="aemter">Die Ämter</h2><div class="rgo-tab-rahmen"><table class="rgo-tab"><thead><tr><th>Amt</th><th>Zuständigkeit</th><th>Anrede</th></tr></thead><tbody>'
+        aufgaben += (RANG_CSS if vertretung else "") + (ORG_CSS + '<h2 id="aemter">Die Ämter</h2><div class="rgo-tab-rahmen"><table class="rgo-tab"><thead><tr><th>Amt</th><th>Zuständigkeit</th><th>Anrede</th></tr></thead><tbody>'
                      + "".join(f'<tr><th scope="row">{esc(a)}</th><td>{esc(z)}</td><td>{esc(r)}</td></tr>' for a, z, r in b["aemter"]) + "</tbody></table></div>")
+        if vertretung and getattr(rb, "REICHSVERTRETUNG_RANG", ""):
+            aufgaben += f'<p class="rg-hinweis-kasten">{esc(rb.REICHSVERTRETUNG_RANG)} <a href="/informationen/etiketten-guide/">Zur Rangordnung</a></p>'
     web_link = f'<p><a class="btn zweit" href="/{b["seite"].lstrip("/")}">{ic("external-link")}Auch auf imperiumgermanicum.de</a></p>' if b.get("seite") else ""
     return rahmen(request, k, "Aufgaben", "m-aufgaben", kopf("Aufgaben und Organisation", esc(b.get("lead", "")), b.get("kurz") or b["name"]) + dl + aufgaben + web_link,
                   portal=portal_ministerium(b, k))

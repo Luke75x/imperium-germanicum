@@ -70,7 +70,9 @@ class Ctx:
 
 
 def u(path):
-    """Relativer Link zu einem Seitenpfad (z. B. 'kontakt/')."""
+    """Relativer Link zu einem Seitenpfad (z. B. 'kontakt/'); absolute Pfade ('/regierung/', Dienst) bleiben unverändert."""
+    if path.startswith("/"):
+        return path
     return (Ctx.prefix + path) or "./"
 
 
@@ -137,15 +139,6 @@ def reichskarte():
             f'<span class="sr-only"> – Karte vergrößern</span></a><figcaption>{esc(caption)}</figcaption></figure>')
 
 
-def organigramm_verwaltung():
-    """Reichsbehörden-Seite: stets aktuelles Organigramm der Reichsverwaltung (gerendert vom Webdienst), führt zum interaktiven Organigramm."""
-    caption = "Organigramm der Reichsverwaltung"
-    alt = "Organigramm der Reichsverwaltung: Souverän und Kronkanzlei an der Spitze, darunter Crown Estates, die Reichsbehörden mit ihren Ämtern und die Reichsvertretung"
-    return (f'<figure class="figure"><a class="zoom frame" href="{u("informationen/die-reichsbehoerden/organigramm/")}"><img src="{u("informationen/die-reichsbehoerden/organigramm/organigramm.png")}" '
-            f'width="8196" height="3432" alt="{esc(alt)}" loading="lazy" decoding="async"><span class="zoom-hint">{icon("zoom")}</span>'
-            f'<span class="sr-only"> – Organigramm öffnen</span></a><figcaption>{esc(caption)}</figcaption></figure>')
-
-
 def organigramm():
     """Startseite: stets aktuelles Organigramm (gerendert vom Webdienst, Modul staatsaufbau.py, mit den heutigen Amtsträgern),
     führt zum interaktiven Organigramm. Ersetzt das frühere Schaubild i7e284b3dc2b8cebd."""
@@ -184,14 +177,14 @@ INSTITUTIONEN = [
     ("informationen/reichssicherheitsamt/", "Reichssicherheitsamt", "Kaiserliches Reichssicherheitsamt",
      "Erfahre mehr über das KRS als gemeinsamen übergeordneten Nachrichten- und Sicherheitsdienst der Teilstaaten des Reiches",
      "idf73bcf2259c33f2"),
-    ("informationen/die-reichsbehoerden/", "Die Reichsbehörden", "Die Reichsbehörden",
-     "Erfahre mehr über die Reichsbehörden des Imperium Germanicum", "i416b7a1e6d04b155"),
+    ("/regierung/", "Die Reichsregierung", "Die Reichsregierung",
+     "Der Kronkanzler, die Ministerien und die Reichsbehörden des Imperium Germanicum", "i416b7a1e6d04b155"),
     ("informationen/die-teilstaaten/", "Die Teilstaaten", "Die Teilstaaten",
      "Wähle einen Teilstaat und sieh dir Wappen, Regent, Bevölkerung und Wirtschaft an", "i416b7a1e6d04b155"),
 ]
 
 # Einträge, die im Untermenü und in der Übersicht zwei Spalten einnehmen
-INSTITUTIONEN_BREIT = {"informationen/die-reichsbehoerden/"}
+INSTITUTIONEN_BREIT = {"/regierung/"}
 
 NAV = [
     ("informationen/", "Staatsaufbau"),
@@ -1038,151 +1031,15 @@ def weiterleitung(path, ziel, titel):
             fh.write(doc)
 
 
-def page_reichsbehoerden():
-    raenge = [
-        ("Generaldirektor", "Leitet eine Behörde für Sicherheit und Ordnung und gehört dem Führungsstab an."),
-        ("Staatssekretär", "Leitet ein Reichsamt und ist dem Kronkanzler unmittelbar verantwortlich."),
-        ("Ministerialdirektor", "Leitet eine Abteilung eines Reichsamts und vertritt den Staatssekretär."),
-        ("Ministerialrat", "Leitet ein Referat innerhalb einer Abteilung."),
-        ("Direktor", "Leitet eine nachgeordnete Dienststelle eines Reichsamts."),
-        ("Inspektor", "Prüft und beaufsichtigt die Dienststellen und den ordnungsgemäßen Geschäftsgang."),
-        ("Amtsrat", "Bearbeitet als erfahrener Beamter ein Sachgebiet selbstständig."),
-        ("Amtsmann", "Erster Rang der Reichsverwaltung; bearbeitet die laufenden Geschäfte."),
-    ]
-    raenge_rows = "".join(f'<tr><th scope="row">{n}</th><td>{t}</td></tr>' for n, t in raenge)
-
-    # Rangübersicht: Ebene → Dienstgrade je Behörde (KRS, Polizei, Zoll, KKS, Reichsämter); "mZ:" = mit Zulage
-    spalten = ["KRS", "Polizei", "Zoll", "KKS", "Reichsämter"]
-    leitung = ["Generaldirektor des KRS", "Generaldirektor der Polizei", "Generaldirektor des Zolls", "Generaldirektor des KKS", "Staatssekretär"]
-    laufbahnen = [
-        ("Höherer Dienst", [
-            ("OF-10", [["Generalfeldmarschall"], [], [], [], []]),
-            ("OF-9", [["Generaloberst"], ["Leitender Polizeidirektor"], ["Leitender Regierungsdirektor"], ["Leitender Schutzdirektor"], ["Ministerialdirektor"]]),
-            ("OF-8", [["General der Waffengattung"], ["Polizeidirektor"], ["Regierungsdirektor"], ["Schutzdirektor"], ["Ministerialrat"]]),
-            ("OF-7", [["Generalleutnant"], ["Polizeioberrat"], ["Oberregierungsrat"], ["Oberschutzrat"], ["Direktor"]]),
-            ("OF-6", [["Generalmajor"], ["Polizeirat"], ["Regierungsrat"], ["Schutzrat"], []]),
-        ]),
-        ("Gehobener Dienst", [
-            ("OF-5", [["Brigadeoberst", "Oberst"], ["mZ:Erster Polizeihauptkommissar"], ["mZ:Zolloberamtsrat"], [], []]),
-            ("OF-4", [["Oberstleutnant"], ["Erster Polizeihauptkommissar"], ["Zolloberamtsrat"], ["Schutzoberamtsrat"], ["Inspektor"]]),
-            ("OF-3", [["Major"], ["mZ:Polizeihauptkommissar"], ["Zollamtsrat"], ["Schutzamtsrat"], ["Amtsrat"]]),
-            ("OF-2", [["Hauptmann"], ["Polizeihauptkommissar"], ["Zollamtmann"], ["Schutzamtmann"], ["Amtsmann"]]),
-            ("OF-1", [["Oberleutnant", "Leutnant"], ["Polizeioberkommissar", "Polizeikommissar"], ["Zolloberinspektor", "Zollinspektor"], ["Schutzoberinspektor", "Schutzinspektor"], []]),
-        ]),
-        ("Mittlerer Dienst", [
-            ("OR-9", [["Stabsfeldwebel"], [], ["mZ:Zollamtsinspektor"], [], []]),
-            ("OR-8", [["Oberfeldwebel"], ["mZ:Polizeihauptmeister"], ["Zollamtsinspektor"], ["mZ:Hauptschutzmeister"], []]),
-            ("OR-7", [["Feldwebel"], ["Polizeihauptmeister"], ["Zollhauptsekretär"], ["Hauptschutzmeister Gf."], []]),
-            ("OR-6", [["Unterfeldwebel"], ["Polizeiobermeister"], ["Zollobersekretär"], ["Oberschutzmeister Gf."], []]),
-            ("OR-5", [["Unteroffizier"], ["Polizeimeister"], ["Zollsekretär"], ["Schutzmeister Gf."], []]),
-        ]),
-        ("Einfacher Dienst", [
-            ("OR-4", [["Oberstabsgefreiter", "Stabsgefreiter"], ["mZ:Erster Polizeihauptwachtmeister"], ["mZ:Erster Zollhauptwachtmeister"], ["Hauptschutzmeister"], []]),
-            ("OR-3", [["Obergefreiter"], ["Erster Polizeihauptwachtmeister"], ["Erster Zollhauptwachtmeister"], ["Oberschutzmeister"], []]),
-            ("OR-2", [["Gefreiter"], ["Polizeihauptwachtmeister"], ["Zollhauptwachtmeister"], ["Schutzmeister"], []]),
-            ("OR-1", [["Obersoldat", "Soldat"], ["Polizeioberwachtmeister", "Polizeiwachtmeister"], ["Zolloberwachtmeister", "Zollwachtmeister"], ["Oberschutzmann", "Schutzmann"], []]),
-        ]),
-    ]
-
-    def zelle(namen):
-        if not namen:
-            return '<td class="is-empty">–</td>'
-        teile = [f'<span class="mz">{n[3:]} <abbr title="mit Zulage">m. Z.</abbr></span>' if n.startswith("mZ:") else f"<span>{n}</span>"
-                 for n in namen]
-        return f'<td>{"".join(teile)}</td>'
-
-    n = len(spalten) + 1
-    koerper = [
-        f'<tr class="is-crown"><td colspan="{n}"><span class="eyebrow">Souverän</span><strong>Seine Majestät der Kaiser</strong></td></tr>',
-        f'<tr class="is-crown is-second"><td colspan="{n}"><span class="eyebrow">Privatsekretär des Souveräns</span><strong>Der Kronkanzler</strong></td></tr>',
-        '<tr class="is-lead"><th scope="row">Leitung</th>' + "".join(f"<td><span>{x}</span></td>" for x in leitung) + "</tr>",
-    ]
-    for gruppe, ebenen in laufbahnen:
-        koerper.append(f'<tr class="is-band"><th colspan="{n}" scope="colgroup">{gruppe}</th></tr>')
-        for code, zellen in ebenen:
-            koerper.append(f'<tr><th scope="row">{code}</th>{"".join(zelle(z) for z in zellen)}</tr>')
-    kopf = "<tr><th>Ebene</th>" + "".join(f"<th>{x}</th>" for x in spalten) + "</tr>"
-    rang_matrix = f"""
-<details class="disclosure">
-  <summary><span class="disclosure-title">Rangübersicht der Reichsbehörden</span><span class="disclosure-hint"><span class="when-closed">Aufklappen</span><span class="when-open">Zuklappen</span></span></summary>
-  <div class="disclosure-body">
-    <div class="table-scroll"><table class="rank-matrix"><thead>{kopf}</thead><tbody>{"".join(koerper)}</tbody></table></div>
-    <p class="rank-note">Gleiche Ebene bedeutet gleichen Rang. Das Kaiserliche Reichssicherheitsamt führt die Dienstgrade der Streitkräfte. <abbr title="mit Zulage">m. Z.</abbr> = mit Zulage.</p>
-  </div>
-</details>"""
-
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("i416b7a1e6d04b155", "Siegel der Reichsbehörden", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Die Reichsbehörden sind alle Instanzen, die im gesamten Reichsgebiet tätig sind. Ihr Wirken erstreckt sich über das ganze Imperium Germanicum.",
-      "Sie dienen dem Reich und seinen Untertanen gleichermaßen: Sie schützen Grenzen und Handel, wahren Sicherheit und Ordnung und leisten Hilfe, wo Not und Gefahr drohen.",
-      "Gemeinsam mit der Kanzlei und der Reichsvertretung bilden sie die Reichsverwaltung, an deren Spitze der Kronkanzler als Privatsekretär des Souveräns steht.",
-    )}
-  </div>
-</div>
-<section class="seat">
-  <span class="eyebrow">Die Reichsregierung</span>
-  <h2>Die Ministerien und Behörden</h2>
-  <div class="prose">{paras(
-    "Unter dem Kronkanzleramt arbeiten die Crown Estates und die Reichsbehörden: die Behörden für Sicherheit und Ordnung, deren Generaldirektoren dem Führungsstab angehören, und die Reichsämter, die von Staatssekretären geleitet werden.",
-    "Jede Behörde stellt sich auf der Seite der Reichsregierung selbst vor, mit Aufgaben, Leitung, Dienstsitz und eigenen Meldungen. Dort steht auch der Aufbau der Reichsverwaltung mit den Amtsbezeichnungen.",
-  )}</div>
-  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="/regierung/ministerien/">Alle Ministerien {icon("arrow")}</a>
-  <a class="btn btn-line" href="/regierung/kanzlei/">Das Kronkanzleramt {icon("arrow")}</a>
-  <a class="btn btn-line" href="/regierung/organisation/#aufbau">Aufbau der Reichsverwaltung {icon("arrow")}</a></div>
-</section>
-<section class="seat">
-  <span class="eyebrow">Interaktiv</span>
-  <h2>Das Organigramm</h2>
-  <div class="prose"><p>Das Organigramm zeigt alle Ämter und Behörden der Reichsverwaltung mit ihren gegenwärtigen Amtsträgern. Es lässt sich zoomen und durchsuchen; ein Klick auf ein Amt nennt Leitung, Amtsträger und Aufgaben.</p></div>
-  {organigramm_verwaltung()}
-  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/die-reichsbehoerden/organigramm/")}">Zum Organigramm {icon("arrow")}</a></div>
-</section>
-<section class="seat">
-  <span class="eyebrow">Für Angehörige der Reichsbehörden</span>
-  <h2>Interne Ansicht</h2>
-  <div class="prose"><p>Die Angehörigen der Reichsbehörden melden sich mit ihrem Discord-Konto an und sehen ihre Dienststelle: Personalverzeichnis, Haftregister und die Statistik des Zollwesens. Jede Behörde sieht nur ihre eigene Dienststelle, der Kronkanzler sieht alle.</p></div>
-  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/die-reichsbehoerden/intern/")}">Zur internen Ansicht {icon("arrow")}</a></div>
-</section>
-{rang_matrix}
-<h2 id="reichsvertretung">Die Reichsvertretung</h2>
-<div class="prose">
-  {paras(
-    "Die Reichsvertretung vertritt den Souverän in den Teilstaaten, die keinen eigenen Regenten haben. Ihre Amtsträger verwalten diese Gebiete wie Regenten, ohne selbst Regenten zu sein: Sie handeln allein im Namen und Auftrag der Krone.",
-    "Die vizeköniglichen Vertreter sind Beamte, welche vom Souverän direkt mit der Verwaltung eines Gebietes betraut sind.",
-    "Innerhalb ihres Territoriums vertreten sie den Souverän direkt und übernehmen in dessen Namen seine Aufgaben.",
-    "Erhält ein Teilstaat wieder einen Regenten, so endet dort das Amt des Reichsvertreters und die Hoheit geht auf den Landesherrn über.",
-  )}
-</div>
-<p><a class="link-arrow" href="/regierung/kronstatthalterschaft/aufgaben/#aemter">Die Ämter der Reichsvertretung beim Reichsamt für die Kronstatthalterschaft {icon("arrow")}</a></p>
-<p class="callout">Vizekönige, Generalgouverneure und Gouverneure stehen in der <a href="{u("informationen/etiketten-guide/")}">Rangordnung des Reiches</a> unmittelbar nach den militärischen Ämtern und genießen in Abwesenheit des Souveräns die Würde der Krone.</p>
-<h2>Die Ränge der Reichsverwaltung</h2>
-<div class="table-scroll"><table class="styles-table"><thead><tr><th>Rang</th><th>Verwendung</th></tr></thead><tbody>{raenge_rows}</tbody></table></div>
-<h2>Reichsbehörden und Teilstaaten</h2>
-<div class="prose">
-  {paras(
-    "Innerhalb der Teilstaaten nimmt die Autorität der Reichsbehörden ab, denn diese werden von ihren Landesherren verwaltet: von Königen, Fürsten und den übrigen Oberhäuptern der Gliederstaaten.",
-    "Dort wirken die Reichsbehörden vor allem, wo Belange des gesamten Reiches berührt sind, und achten die Hoheit des jeweiligen Landesherrn über sein Gebiet.",
-  )}
-</div>"""
-    institution_page("informationen/die-reichsbehoerden/", "Die Reichsbehörden", "Die Reichsbehörden",
-                     "Die Reichsverwaltung",
-                     "Die Reichsverwaltung des Imperium Germanicum: der Kronkanzler, die Reichsbehörden und die Reichsvertretung in den Teilstaaten ohne eigenen Regenten.",
-                     article)
-
-
 def page_kanzler():
     # Links erst beim Aufbau erzeugen (u() braucht das Pfadpräfix dieser Seite)
     def zeilen():
         bereiche = [
-            (f'<a href="{u("informationen/die-reichsbehoerden/")}">Reichsbehörden</a>',
+            ('<a href="/regierung/ministerien/">Reichsbehörden</a>',
              "Der Kronkanzler steht allen Reichsbehörden als oberster Vorsteher vor, von den Behörden für Sicherheit und Ordnung bis zu den Reichsämtern, und trägt Sorge dafür, dass sie in Ordnung, Treue und Pflichterfüllung ihren Dienst versehen."),
             ("Konsulate",
              "Die Konsulate vertreten das Reich und seine Untertanen in der Fremde. Der Kronkanzler verwaltet sie im Namen des Souveräns, der die Konsule des Reiches ernennt und entlässt."),
-            (f'<a href="{u("informationen/die-reichsbehoerden/")}#reichsvertretung">Reichsvertretung</a>',
+            ('<a href="/regierung/kronstatthalterschaft/">Reichsvertretung</a>',
              "Vizekönige, Generalgouverneure, Gouverneure, Magistrate und Bürgermeister vertreten den Souverän in den Teilstaaten ohne eigenen Regenten. Der Kronkanzler leitet ihre Arbeit an und hält die Verbindung zwischen ihnen und dem Souverän."),
             ("Kronbesitz und Schatzkammer",
              "Der Kronkanzler verwaltet den kaiserlichen Kronbesitz sowie die Schatzkammer seiner Majestät."),
@@ -1208,7 +1065,7 @@ def page_kanzler():
 <div class="prose">
   {paras(
     "Der Kronkanzler steht dem Kronkanzleramt vor, das ihm als Zentrale der Reichsverwaltung dient: Es bereitet seine Entscheidungen vor, koordiniert die Reichsämter und führt die Aufsicht über das Reichssicherheitsamt.",
-    f'Das Kronkanzleramt hat seinen Sitz im <b>Kronkanzleramt</b> in der Reichshauptstadt Groß-Berlin (<a href="{kartenlink("kanzlei")}">auf der Reichskarte zeigen</a>). Die übrigen <a href="{u("informationen/die-reichsbehoerden/")}">Reichsbehörden</a> und Reichsämter haben ihre eigenen Seiten.',
+    f'Das Kronkanzleramt hat seinen Sitz im <b>Kronkanzleramt</b> in der Reichshauptstadt Groß-Berlin (<a href="{kartenlink("kanzlei")}">auf der Reichskarte zeigen</a>). Die übrigen <a href="/regierung/ministerien/">Reichsbehörden</a> und Reichsämter haben ihre eigenen Seiten.',
   )}
 </div>
 <h2>Stellung und Anrede</h2>
@@ -1255,7 +1112,7 @@ def page_kanzler():
     institution_page("informationen/die-reichsbehoerden/der-kanzler/", "Der Kronkanzler", "Der Kronkanzler",
                      "Privatsekretär des Souveräns",
                      "Der Kronkanzler ist Privatsekretär des Souveräns und Vorsteher der Reichsbehörden, Konsulate und Reichsvertreter des Imperium Germanicum.",
-                     article, parent=("informationen/die-reichsbehoerden/", "Die Reichsbehörden"))
+                     article, parent=("/regierung/", "Die Reichsregierung"))
 
 
 CH_PART = re.compile(r"^([IVX]+)\.\s+(.+)$")
@@ -1989,7 +1846,7 @@ def main():
     page_reichsgerichtshof()
     page_stabschefs()
     page_krs()
-    page_reichsbehoerden()
+    weiterleitung("informationen/die-reichsbehoerden/", "/regierung/", "Die Reichsregierung")   # Inhalte seit 28.11.2026 nur auf /regierung/
     for _b in RB.BEHOERDEN:     # Behördenseiten stehen auf /regierung/<schl>/ (Dienst), hier nur Weiterleitung der alten Adressen
         if not _b.get("seite"):
             weiterleitung(f"informationen/die-reichsbehoerden/{_b['schl']}/", regierung_url(_b), _b["name"])

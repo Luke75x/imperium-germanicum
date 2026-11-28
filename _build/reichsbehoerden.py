@@ -53,7 +53,6 @@ BEHOERDEN = [{'schl': 'crownestates',
              ['Gouverneur', 'Verwaltet ein einzelnes Gebiet ohne Regenten, etwa ein Herzogtum, eine Grafschaft oder eine Provinz eines Generalgouvernements.', 'Eure Exzellenz'],
              ['Magistrat', 'Führt im Namen des Souveräns die Regierung einer Reichsstadt, die keinem Landesherrn untersteht.', '–'],
              ['Bürgermeister', 'Steht einer Stadt oder Gemeinde in einem reichsvertretenen Gebiet vor und untersteht dem zuständigen Magistrat oder Gouverneur.', '–']],
-  'seite': 'informationen/die-reichsbehoerden/',
   'bestand': 'Berliner Schloss',
   'nachgeordnet': ['Vizekönige', 'Generalgouverneure', 'Gouverneure', 'Magistrate', 'Bürgermeister'],
   'zusammen': ['Das Kronkanzleramt', 'Reichsbehörde für Innere Angelegenheiten']},
@@ -261,6 +260,70 @@ BESTAND_TYPEN = {
     "Hauptquartier des KRS": "krs", "Berliner Schloss": "krone", "Schloss Charlottenburg": "krone", "Schloss Mannheim": "sonstiges", "Jesuitenkirche Mannheim": "sonstiges",
 }
 BESTAND_SEITEN = {"reichstag": "informationen/der-reichstag/", "senat": "informationen/der-senat/", "reichsgerichtshof": "informationen/der-reichsgerichtshof/"}
+
+
+# ---------------------------------------------------------------- Texte der Reichsverwaltung (seit 28.11.2026 nur auf /regierung/, nicht mehr auf der Website)
+EINLEITUNG = [
+    "Die Reichsbehörden sind alle Instanzen, die im gesamten Reichsgebiet tätig sind. Ihr Wirken erstreckt sich über das ganze Imperium Germanicum.",
+    "Sie dienen dem Reich und seinen Untertanen gleichermaßen: Sie schützen Grenzen und Handel, wahren Sicherheit und Ordnung und leisten Hilfe, wo Not und Gefahr drohen.",
+    "Gemeinsam mit der Kanzlei und der Reichsvertretung bilden sie die Reichsverwaltung, an deren Spitze der Kronkanzler als Privatsekretär des Souveräns steht.",
+]
+REICHSVERTRETUNG = [
+    "Die Reichsvertretung vertritt den Souverän in den Teilstaaten, die keinen eigenen Regenten haben. Ihre Amtsträger verwalten diese Gebiete wie Regenten, ohne selbst Regenten zu sein: Sie handeln allein im Namen und Auftrag der Krone.",
+    "Die vizeköniglichen Vertreter sind Beamte, welche vom Souverän direkt mit der Verwaltung eines Gebietes betraut sind.",
+    "Innerhalb ihres Territoriums vertreten sie den Souverän direkt und übernehmen in dessen Namen seine Aufgaben.",
+    "Erhält ein Teilstaat wieder einen Regenten, so endet dort das Amt des Reichsvertreters und die Hoheit geht auf den Landesherrn über.",
+]
+REICHSVERTRETUNG_RANG = "Vizekönige, Generalgouverneure und Gouverneure stehen in der Rangordnung des Reiches unmittelbar nach den militärischen Ämtern und genießen in Abwesenheit des Souveräns die Würde der Krone."
+TEILSTAATEN = [
+    "Innerhalb der Teilstaaten nimmt die Autorität der Reichsbehörden ab, denn diese werden von ihren Landesherren verwaltet: von Königen, Fürsten und den übrigen Oberhäuptern der Gliederstaaten.",
+    "Dort wirken die Reichsbehörden vor allem, wo Belange des gesamten Reiches berührt sind, und achten die Hoheit des jeweiligen Landesherrn über sein Gebiet.",
+]
+
+# Ränge der Reichsverwaltung (Rang, Verwendung)
+RAENGE = [
+    ("Generaldirektor", "Leitet eine Behörde für Sicherheit und Ordnung und gehört dem Führungsstab an."),
+    ("Staatssekretär", "Leitet ein Reichsamt und ist dem Kronkanzler unmittelbar verantwortlich."),
+    ("Ministerialdirektor", "Leitet eine Abteilung eines Reichsamts und vertritt den Staatssekretär."),
+    ("Ministerialrat", "Leitet ein Referat innerhalb einer Abteilung."),
+    ("Direktor", "Leitet eine nachgeordnete Dienststelle eines Reichsamts."),
+    ("Inspektor", "Prüft und beaufsichtigt die Dienststellen und den ordnungsgemäßen Geschäftsgang."),
+    ("Amtsrat", "Bearbeitet als erfahrener Beamter ein Sachgebiet selbstständig."),
+    ("Amtsmann", "Erster Rang der Reichsverwaltung; bearbeitet die laufenden Geschäfte."),
+]
+
+# Rangübersicht: Ebene → Dienstgrade je Behörde; "mZ:" = mit Zulage
+RANG_SPALTEN = ["KRS", "Polizei", "Zoll", "KKS", "Reichsämter"]
+RANG_LEITUNG = ["Generaldirektor des KRS", "Generaldirektor der Polizei", "Generaldirektor des Zolls", "Generaldirektor des KKS", "Staatssekretär"]
+RANG_LAUFBAHNEN = [
+    ("Höherer Dienst", [
+        ("OF-10", [["Generalfeldmarschall"], [], [], [], []]),
+        ("OF-9", [["Generaloberst"], ["Leitender Polizeidirektor"], ["Leitender Regierungsdirektor"], ["Leitender Schutzdirektor"], ["Ministerialdirektor"]]),
+        ("OF-8", [["General der Waffengattung"], ["Polizeidirektor"], ["Regierungsdirektor"], ["Schutzdirektor"], ["Ministerialrat"]]),
+        ("OF-7", [["Generalleutnant"], ["Polizeioberrat"], ["Oberregierungsrat"], ["Oberschutzrat"], ["Direktor"]]),
+        ("OF-6", [["Generalmajor"], ["Polizeirat"], ["Regierungsrat"], ["Schutzrat"], []]),
+    ]),
+    ("Gehobener Dienst", [
+        ("OF-5", [["Brigadeoberst", "Oberst"], ["mZ:Erster Polizeihauptkommissar"], ["mZ:Zolloberamtsrat"], [], []]),
+        ("OF-4", [["Oberstleutnant"], ["Erster Polizeihauptkommissar"], ["Zolloberamtsrat"], ["Schutzoberamtsrat"], ["Inspektor"]]),
+        ("OF-3", [["Major"], ["mZ:Polizeihauptkommissar"], ["Zollamtsrat"], ["Schutzamtsrat"], ["Amtsrat"]]),
+        ("OF-2", [["Hauptmann"], ["Polizeihauptkommissar"], ["Zollamtmann"], ["Schutzamtmann"], ["Amtsmann"]]),
+        ("OF-1", [["Oberleutnant", "Leutnant"], ["Polizeioberkommissar", "Polizeikommissar"], ["Zolloberinspektor", "Zollinspektor"], ["Schutzoberinspektor", "Schutzinspektor"], []]),
+    ]),
+    ("Mittlerer Dienst", [
+        ("OR-9", [["Stabsfeldwebel"], [], ["mZ:Zollamtsinspektor"], [], []]),
+        ("OR-8", [["Oberfeldwebel"], ["mZ:Polizeihauptmeister"], ["Zollamtsinspektor"], ["mZ:Hauptschutzmeister"], []]),
+        ("OR-7", [["Feldwebel"], ["Polizeihauptmeister"], ["Zollhauptsekretär"], ["Hauptschutzmeister Gf."], []]),
+        ("OR-6", [["Unterfeldwebel"], ["Polizeiobermeister"], ["Zollobersekretär"], ["Oberschutzmeister Gf."], []]),
+        ("OR-5", [["Unteroffizier"], ["Polizeimeister"], ["Zollsekretär"], ["Schutzmeister Gf."], []]),
+    ]),
+    ("Einfacher Dienst", [
+        ("OR-4", [["Oberstabsgefreiter", "Stabsgefreiter"], ["mZ:Erster Polizeihauptwachtmeister"], ["mZ:Erster Zollhauptwachtmeister"], ["Hauptschutzmeister"], []]),
+        ("OR-3", [["Obergefreiter"], ["Erster Polizeihauptwachtmeister"], ["Erster Zollhauptwachtmeister"], ["Oberschutzmeister"], []]),
+        ("OR-2", [["Gefreiter"], ["Polizeihauptwachtmeister"], ["Zollhauptwachtmeister"], ["Schutzmeister"], []]),
+        ("OR-1", [["Obersoldat", "Soldat"], ["Polizeioberwachtmeister", "Polizeiwachtmeister"], ["Zolloberwachtmeister", "Zollwachtmeister"], ["Oberschutzmann", "Schutzmann"], []]),
+    ]),
+]
 
 
 def alle():
