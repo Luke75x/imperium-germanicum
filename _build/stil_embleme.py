@@ -18,7 +18,7 @@ QUELLEN = {
     "reichsgerichtshof": ("/root/imperium-dienst/werkzeuge/logo_grundlage/gebaeude-reichsgerichtshof.webp", (0, 0, 1, .865), "blau"),   # Gebäudelogo des Nutzers
     "stabschefs": ("i95c5a2d03728088a", (.04, .26, .96, .662), "scheibe"),
     "krs": ("idf73bcf2259c33f2", (.2, .16, .8, .84), "farbe"),
-    "regierung": ("i416b7a1e6d04b155", (.06, .26, .94, .662), "scheibe"),
+    # "regierung" (Kronkanzleramt) ist eine eigene Zeichnung: kanzleramt_emblem.py
     "teilstaaten": ("i05f85b1d8736e0f0", (0, 0, 1, 1), "frei"),
 }
 

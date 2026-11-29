@@ -1221,7 +1221,7 @@ async def _kanzlei_start(request, k, b, con):
             + '<div><h2>Der Amtssitz in Groß-Berlin</h2><p>Im Kronkanzleramt in der Reichshauptstadt Groß-Berlin laufen die Fäden zwischen dem Souverän und allen Reichsbehörden zusammen. '
             'Von hier aus leitet der Kronkanzler die Arbeit der Reichsregierung.</p>'
             f'<div class="rg-knoepfe"><a class="btn zweit" href="/karte/?typ=kanzlei">{ic("map-pin")}Auf der Reichskarte</a></div></div></section>')
-    residenz = ('<section class="ks-teil um">' + _kfoto("ibruehlaugustusb01", "Schlösser Brühl", "Schlösser Brühl (Foto: CEphoto, Uwe Aranas, CC BY-SA 3.0)")
+    residenz = ('<section class="ks-teil um">' + _kfoto("ibruehlaugustusb01", "Schlösser Brühl")
                 + '<div><h2>Die Privatresidenz</h2><p>Die Privatresidenz des Kronkanzlers sind die Schlösser Brühl.</p>'
                 f'<div class="rg-knoepfe"><a class="btn zweit" href="{basis}das-amt/#amtssitz">{ic("landmark")}Amtssitz und Privatresidenz</a></div></div></section>')
     symb = ["file-text", "users", "shield-check", "wallet"]
@@ -1337,7 +1337,7 @@ async def kanzlei_amt(request):
               + _absaetze(f'Der Amtssitz des Kronkanzlers ist das Kronkanzleramt in der Reichshauptstadt Groß-Berlin (<a href="{karte}">auf der Reichskarte zeigen</a>).',
                           "Die Privatresidenz des Kronkanzlers sind die Schlösser Brühl.")
               + '</div><div class="ka-bilder">' + _web_bild("ikanzleramtamtssitz", "Kronkanzleramt in Groß-Berlin")
-              + _web_bild("ibruehlaugustusb01", "Schlösser Brühl (Foto: CEphoto, Uwe Aranas, CC BY-SA 3.0)") + "</div></section>"
+              + _web_bild("ibruehlaugustusb01", "Schlösser Brühl") + "</div></section>"
               + '<section class="rg-abschnitt" id="standarte"><h2>Standarte und Amtswappen</h2><div class="ka-bilder">'
               + _web_bild("i5a9f8040f8005417", "Standarte des Kronkanzlers") + _web_bild("i0315259ab08a3c08", "Amtswappen des Kronkanzlers", klein=True)
               + '</div><div class="rg-text">'

@@ -576,7 +576,7 @@ def page_home():
                 f'<div class="tile-text">{eb}<strong class="tile-title">{titel}</strong>{tx}{c}</div></a>')
 
     # Bilderkarussell der ersten Kachel: alle Regierungsgebäude und Schlösser (site.js wechselt alle 2 Sekunden)
-    gebaeude = [("ibruehlaugustusb01", "Schlösser Brühl", "center 45%"), ("i1230b12d712ff174", "Reichstagsgebäude", "center 50%"),
+    gebaeude = [("ibruehlaugustusb01", "Schlösser Brühl", "center 58%"), ("i1230b12d712ff174", "Reichstagsgebäude", "center 50%"),
                 ("ikanzleramtamtssitz", "Kronkanzleramt", "center 60%"), ("i020a6de4455d21a6", "Berliner Schloss", "center 50%"),
                 ("ifaa30c71d018e2fa", "Herrenhausgebäude", "center 50%"), ("if3da36451cad23de", "Schloss Charlottenburg", "center 50%"),
                 ("i6f65a8b46410acd8", "Kammergerichtsgebäude", "center 50%"), ("ie5894868af0372d8", "Schloss Mannheim", "center 60%"),
