@@ -359,7 +359,7 @@ def _portal(request, k, aktiv):
     weiter = []
     if k["mitglied"]:
         weiter.append(("post", "mail", "Postfach", amt.BASIS + "postfach/"))
-    weiter += [("rt-info", "landmark", "Der Reichstag (Website)", "/informationen/der-reichstag/"), ("profil", "users", "Mein Profil", "/profil/")]
+    weiter += [("rt-info", "landmark", "Der Reichstag (Website)", "/reichstag/"), ("profil", "users", "Mein Profil", "/profil/")]
     gruppen.append(("Weiteres", weiter))
     return {"basis": b, "gruppen": gruppen, "haupt": haupt, "logo": LOGO, "name": "Reichstag"}
 

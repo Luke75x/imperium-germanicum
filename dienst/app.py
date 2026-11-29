@@ -124,10 +124,12 @@ def erstellen():
     import regierung
     import generalkonsulat
     import regierung_galerie
+    import organe
     regierung.registrieren(app)
     generalkonsulat.registrieren(app)
     regierung_galerie.registrieren(app)
     regierung.registrieren_ministerien(app)
+    organe.registrieren(app)   # /reichstag/ /senat/ /reichsgerichtshof/ /stabschefs/
     return app
 
 

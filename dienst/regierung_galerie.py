@@ -103,8 +103,8 @@ def leitungs_ressorts(k):
     """Ministerien, für die k Bilder einstellen darf ('' = Reichsregierung, nur Redaktion)."""
     alle, _ = R.ressorts()
     if R.ist_redaktion(k):
-        return [""] + [b["schl"] for b in alle]
-    return [b["schl"] for b in alle if R.darf_schreiben(k, b["schl"])]
+        return [""] + [b["schl"] for b in alle] + list(R.ORGANE)
+    return [s for s in [b["schl"] for b in alle] + list(R.ORGANE) if R.darf_schreiben(k, s)]
 
 
 def darf_hochladen(k):
@@ -134,7 +134,7 @@ def _bild(con, bid):
 
 def _ressort_namen():
     alle, _ = R.ressorts()
-    return {"": "Die Reichsregierung", **{b["schl"]: b["name"] for b in alle}}
+    return {"": "Die Reichsregierung", **{b["schl"]: b["name"] for b in alle}, **{s: o["name"] for s, o in R.ORGANE.items()}}
 
 
 def suchen(con, f, mit_versteckten=False):

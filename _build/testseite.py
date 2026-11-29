@@ -53,6 +53,8 @@ EXTERN = ("karte/", "vorschlaege/", "api/", "anmelden", "informationen/organigra
 
 
 def u(path):
+    if path.startswith("/"):
+        return path
     if path.startswith(EXTERN):
         return "/" + path
     return (Ctx.prefix + path) or "./"
@@ -134,18 +136,18 @@ STRUKTUR = [
      "gefuege": ["Ernennt und entlässt die Beamten und Richter sowie Konsule des Reiches.",
                  "Unterzeichnet die vom Senat bewilligten Gesetze."]},
     {"id": "senat", "ebene": "Gewalten", "art": "Exekutive", "name": "Der kaiserliche Senat",
-     "bild": "i0ed2170b7ed819f2", "link": "informationen/der-senat/",
+     "bild": "i0ed2170b7ed819f2", "link": "/senat/",
      "text": "Der kaiserliche Senat ist der exekutive Arm des Imperium Germanicum, er setzt sich zusammen aus den 9 Kurfürsten des Reiches welche zusammen mit seiner Majestät dem Kaiser das Reich führen.",
      "fakten": [("Mitglieder", "Die 9 Kurfürsten des Reiches"), ("Sitz", "Herrenhausgebäude, Groß-Berlin")],
      "gefuege": ["Wählt den Kaiser aus den Reihen der Kurfürsten.",
                  "Stimmt nochmals über die im Reichstag entschiedenen Gesetze ab."]},
     {"id": "reichstag", "ebene": "Gewalten", "art": "Legislative", "name": "Der Reichstag",
-     "bild": "i9aaec4e5a4cd55cd", "link": "informationen/der-reichstag/",
+     "bild": "i9aaec4e5a4cd55cd", "link": "/reichstag/",
      "text": "Der Reichstag des Imperium Germanicum ist die legislative Versammlung aller Oberhäupter der Teilstaaten oder ihrer Abgesandten.",
      "fakten": [("Vorsitz", "Der Präsident, das Amt rotiert alle 3 Monate"), ("Sitz", "Reichstagsgebäude, Groß-Berlin")],
      "gefuege": ["Stimmt über potenzielle Gesetze und Regelungen ab und sendet seine Beschlüsse weiter an den Senat."]},
     {"id": "reichsgerichtshof", "ebene": "Gewalten", "art": "Judikative", "name": "Der Reichsgerichtshof",
-     "bild": "id9019adce22b0976", "link": "informationen/der-reichsgerichtshof/",
+     "bild": "id9019adce22b0976", "link": "/reichsgerichtshof/",
      "text": "Der Reichsgerichtshof ist das oberste Organ der Justiz des Imperium Germanicum und entscheidet über Fragen der Auslegung der imperialen Charta und über Angelegenheiten der ordentlichen Gerichtsbarkeit.",
      "fakten": [("Mitglieder", "5 Reichsrichter, Vorsitz: Oberster Reichsrichter"), ("Sitz", "Kammergerichtsgebäude, Groß-Berlin")],
      "gefuege": ["Seine Entscheidungen können die aller anderen Gerichte innerhalb des Imperium Germanicum aufheben."]},
@@ -155,12 +157,12 @@ STRUKTUR = [
      "fakten": [("Amtsinhaber", "Seine Majestät Ernst August VI."), ("Arbeitssitz", "Berliner Schloss")],
      "gefuege": ["Steht dem Arbeitssitz der Senatsverwaltung der Regierung seiner Majestät vor."]},
     {"id": "stabschefs", "ebene": "Reich", "art": "Oberkommando", "name": "Die gemeinsamen Stabschefs",
-     "bild": "iac7a254e9f22265b", "link": "informationen/die-stabschefs/",
+     "bild": "iac7a254e9f22265b", "link": "/stabschefs/",
      "text": "Die gemeinsamen Stabschefs sind ein administratives Führungsgremium welches direkt von seiner Majestät mit der gesamten Führung und Organisation aller militärischen Kräfte innerhalb des Reiches betraut ist.",
      "fakten": [("Oberbefehlshaber", "Seine Majestät Kaiser Alexander IX."), ("Sitz", "Bendlerblock, Groß-Berlin")],
      "gefuege": ["Seine Majestät erwählt zusammen mit dem Senat die fähigsten Stabsoffiziere im Generalsrang."]},
     {"id": "krs", "ebene": "Reich", "art": "Nachrichtendienst", "name": "Kaiserliches Reichssicherheitsamt",
-     "bild": "i4dd5fb31eadc1d24", "link": "informationen/reichssicherheitsamt/",
+     "bild": "i4dd5fb31eadc1d24", "link": "/regierung/krs/",
      "text": "Das kaiserliche Reichssicherheitsamt kurz KRS ist der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.",
      "fakten": [("Generaldirektor", "Generalfeldmarschall Ritter von Bielicki"), ("Sitz", "Hauptquartier des KRS, Groß-Berlin")],
      "gefuege": ["Dem KRS sind durch den Senat weitreichende Kompetenzen zugesprochen worden."]},
@@ -1046,8 +1048,7 @@ def page_404():
 
 
 # Seiten der Hauptseite, die mit neuem Rahmen übernommen werden (Inhalt unverändert)
-UEBERNOMMEN = ["page_charta", "page_etikette", "page_hand", "page_senat", "page_reichstag", "page_reichsgerichtshof",
-               "page_stabschefs", "page_krs", "page_regelwerk", "page_kontakt",
+UEBERNOMMEN = ["page_charta", "page_etikette", "page_hand", "page_regelwerk", "page_kontakt",
                "page_sitemap", "page_impressum", "page_datenschutz", "page_gewaehrleistung", "page_widerruf"]
 
 

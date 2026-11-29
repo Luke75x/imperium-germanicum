@@ -36,7 +36,7 @@
    "name": "Kaiserliches Reichssicherheitsamt",
    "gruppe": "sicherheit",
    "farbe": 1,
-   "seite": "/informationen/reichssicherheitsamt/"
+   "seite": "/regierung/krs/"
   },
   {
    "id": "polizei",
@@ -148,21 +148,21 @@
    "name": "Der Reichstag",
    "gruppe": "organ",
    "farbe": 2,
-   "seite": "/informationen/der-reichstag/"
+   "seite": "/reichstag/"
   },
   {
    "id": "senat",
    "name": "Der Senat",
    "gruppe": "organ",
    "farbe": 2,
-   "seite": "/informationen/der-senat/"
+   "seite": "/senat/"
   },
   {
    "id": "reichsgerichtshof",
    "name": "Der Reichsgerichtshof",
    "gruppe": "organ",
    "farbe": 2,
-   "seite": "/informationen/der-reichsgerichtshof/"
+   "seite": "/reichsgerichtshof/"
   },
   {
    "id": "krone",
@@ -308,8 +308,8 @@
   "Jesuitenkirche Mannheim": "sonstiges"
  },
  "bestand_seiten": {
-  "reichstag": "/informationen/der-reichstag/",
-  "senat": "/informationen/der-senat/",
-  "reichsgerichtshof": "/informationen/der-reichsgerichtshof/"
+  "reichstag": "/reichstag/",
+  "senat": "/senat/",
+  "reichsgerichtshof": "/reichsgerichtshof/"
  }
 }

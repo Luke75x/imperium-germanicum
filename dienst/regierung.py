@@ -62,6 +62,7 @@ BILD_ENDUNGEN = (".png", ".webp", ".jpg", ".jpeg")
 QUELLEN = []    # fn(con) -> [{titel, kurz, art, zeit, url, quelle}]
 HINWEISE = []   # fn(con) -> HTML für die Startseite
 SUCHE = []      # fn(con, q) -> [(Art, Titel, URL)]
+ORGANE = {}     # Schlüssel -> {name, basis, rollen}: Reichsorgane mit eigenem Webauftritt (organe.py), teilen sich Meldungen und Galerie
 GALERIE = None  # fn(con, ressort) -> HTML „Bilder“ für die Startseite eines Ministeriums (regierung_galerie.py)
 
 amt.ICONS.setdefault("globe", '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>')
@@ -410,7 +411,8 @@ def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", sta
         if an and len(kinder) > 1:
             unter = ('<div class="rw-unter"><div class="rw-wrap"><nav aria-label="Unterbereich">' + "".join(
                 f'<a href="{ziel(u)}" class="{"aktiv" if s == aktiv else ""}">{esc(t)}</a>' for s, t, u in kinder) + "</nav></div></div>")
-    unterseite = basis != PFAD
+    eigen = bool(p.get("eigen"))      # eigener Webauftritt außerhalb der Reichsregierung (organe.py): eigener Fuß, kein Rückweg zur Regierung
+    unterseite = basis != PFAD and not eigen
     kr = ([("Die Reichsregierung", PFAD)] if unterseite else []) + [(p["start"], basis)] + list(
         krumen if krumen is not None else ([] if aktiv.endswith("start") else [(titel, None)]))
     krumen_html = "" if (aktiv.endswith("start") and not krumen and not unterseite) else (
@@ -419,7 +421,7 @@ def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", sta
     if p.get("logo") and p["logo"] in RUNDE_LOGOS:
         marke = f'<a class="rw-name rw-rund" href="{basis}"><img src="{PFAD}logo/{p["logo"]}-kopf.png" alt=""><b>{esc(p["name"])}</b></a>'
     elif p.get("logo"):
-        marke = f'<a class="rw-logo" href="{basis}" title="{esc(p["name"])}"><img src="{PFAD}logo/{p["logo"]}-kopf.png" alt="{esc(p["name"])}"></a>'
+        marke = f'<a class="rw-logo" href="{basis}" title="{esc(p["name"])}"><img class="{p.get("logo_klasse", "")}" src="{PFAD}logo/{p["logo"]}-kopf.png" alt="{esc(p["name"])}"></a>'
     else:
         marke = f'<a class="rw-name" href="{basis}"><img src="{PFAD}logo/regierung-kurz.png" alt=""><b>{esc(p["name"])}</b></a>'
     such_url = p.get("suche_url", PFAD + "suche/")
@@ -442,9 +444,14 @@ def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", sta
             '<p style="margin:0">Der Kronkanzler und die Reichsbehörden des Imperium Germanicum.</p></div>'
             f'<div><h3>Ministerien</h3><ul class="rw-min">{minis}</ul></div>'
             f'<div><h3>Service</h3><ul><li><a href="{PFAD}aktuelles/">Aktuelles</a></li><li><a href="{PFAD}reichsregierung/">Die Reichsregierung</a></li>'
-            f'<li><a href="{PFAD}suche/">Suche</a></li><li><a href="/">imperiumgermanicum.de</a></li><li><a href="/kontakt/">Kontakt</a></li></ul></div></div>'
+            f'<li><a href="{PFAD}suche/">Suche</a></li>'
+            + "".join(f'<li><a href="{o["basis"]}">{esc(o["name"])}</a></li>' for o in ORGANE.values()) +
+            f'<li><a href="/">imperiumgermanicum.de</a></li><li><a href="/kontakt/">Kontakt</a></li></ul></div></div>'
             '<div class="rw-wrap rw-unten"><span>© Imperium Germanicum – Die Reichsregierung</span><a href="/impressum/">Impressum</a>'
             '<a href="/datenschutz/">Datenschutz</a></div></footer>')
+    fuss = p.get("fuss") or fuss
+    icon = p.get("icon") or f"{PFAD}logo/regierungsicon.png?v={_icon_v()}"
+    apfel = p.get("icon") or f"{PFAD}logo/regierungsapple.png?v={_icon_v()}"
     m, f = request.query.get("m"), request.query.get("f")
     note = (f'<div class="rg-ok">{esc(m)}</div>' if m else "") + (f'<div class="rg-ok fehler">{esc(f)}</div>' if f else "")
     import rp_glas
@@ -454,7 +461,7 @@ def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", sta
         glas += profil_sa.darstellung_css(request.app["db"], k)
     seite = f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f2f45"><title>{esc(titel)} – {esc(p["name"])}</title><link rel="icon" type="image/png" sizes="256x256" href="{PFAD}logo/regierungsicon.png?v={_icon_v()}"><link rel="apple-touch-icon" href="{PFAD}logo/regierungsapple.png?v={_icon_v()}"><style>{amt.CSS}</style>{glas}{CSS}{RAHMEN_CSS}{MODAL_CSS}</head>
+<meta name="theme-color" content="#1f2f45"><title>{esc(titel)} – {esc(p["name"])}</title><link rel="icon" type="image/png" sizes="256x256" href="{icon}"><link rel="apple-touch-icon" href="{apfel}"><style>{amt.CSS}</style>{glas}{CSS}{RAHMEN_CSS}{MODAL_CSS}</head>
 <body>{meta}{kopf_html}{nav}{unter}{krumen_html}
 <main class="rw-main" id="inhalt">{note}{inhalt}</main>{fuss}{RAHMEN_JS}</body></html>"""
     return web.Response(status=status, text=seite, content_type="text/html", headers={"Cache-Control": cache})
@@ -520,6 +527,8 @@ def _eigene(con):
     out = []
     for m in con.execute("SELECT * FROM regierung_meldungen WHERE status='veroeffentlicht' ORDER BY veroeffentlicht DESC LIMIT 300"):
         r = m["ressort"] or ""
+        if r in ORGANE:      # Meldungen der Reichsorgane stehen nur auf deren eigenem Webauftritt
+            continue
         out.append({"titel": m["titel"], "kurz": m["kurz"], "art": MELDUNGSARTEN.get(m["art"], "Meldung"), "zeit": m["veroeffentlicht"],
                     "url": f"{PFAD}{r}/meldungen/{m['id']}/" if r else f"{PFAD}aktuelles/{m['id']}/", "quelle": namen.get(r, "Reichsregierung") if r else "Reichsregierung",
                     "schl": m["art"], "ressort": r})
@@ -688,6 +697,8 @@ async def meldung(request):
     m = request.app["db"].execute("SELECT * FROM regierung_meldungen WHERE id=?", (request.match_info["id"],)).fetchone()
     if not m or (m["status"] != "veroeffentlicht" and not ist_redaktion(k)):
         raise web.HTTPNotFound(text="Meldung nicht gefunden.")
+    if m["ressort"] in ORGANE:
+        umleiten(f'{ORGANE[m["ressort"]]["basis"]}aktuelles/{m["id"]}/')
     if m["ressort"]:
         umleiten(f'{PFAD}{m["ressort"]}/meldungen/{m["id"]}/')
     return rahmen(request, k, m["titel"], "r-aktuelles", _meldung_html(m, k, f'{PFAD}intern/{m["id"]}/' if ist_redaktion(k) else ""),
@@ -1051,7 +1062,7 @@ def darf_schreiben(k, ressort):
     """Redaktion eines Ministeriums: Kaiser, Kronkanzler, OOC-Admins und die Leitung des Ministeriums."""
     if ist_redaktion(k):
         return True
-    return bool(k) and bool(k["mitglied"]) and bool(ressort) and bool(set(LEITUNG_ROLLEN.get(ressort, [])) & set(k["rollen"]))
+    return bool(k) and bool(k["mitglied"]) and bool(ressort) and bool(set(ORGANE[ressort]["rollen"] if ressort in ORGANE else LEITUNG_ROLLEN.get(ressort, [])) & set(k["rollen"]))
 
 
 def _ministerium(request):
@@ -1066,7 +1077,7 @@ def portal_ministerium(b, k):
     s = b["schl"]
     nav = [("Übersicht", "", [("m-start", "Übersicht", "")]), ("Aufgaben", "aufgaben/", [("m-aufgaben", "Aufgaben", "aufgaben/")]),
            ("Meldungen", "meldungen/", [("m-meldungen", "Meldungen", "meldungen/")])]
-    if s == "kanzlei":
+    if s in ("kanzlei", "krs"):
         nav.insert(1, ("Das Amt", "das-amt/", [("m-amt", "Das Amt", "das-amt/")]))
     if darf_schreiben(k, s):
         nav.append(("Redaktion", "redaktion/", [("m-redaktion", "Redaktion", "redaktion/")]))
@@ -1258,6 +1269,37 @@ async def kanzlei_amt(request):
     return rahmen(request, k, "Das Amt", "m-amt", inhalt, portal=portal_ministerium(b, k))
 
 
+async def krs_amt(request):
+    """Das Amt des KRS (bis 29.11.2026 /informationen/reichssicherheitsamt/ der Website)."""
+    k = await anmeldung.konto(request)
+    alle, _ = ressorts()
+    b = next((x for x in alle if x["schl"] == "krs"), None)
+    if not b:
+        raise web.HTTPNotFound()
+    namen = await namen_mit_rollen(request, LEITUNG_ROLLEN.get("krs", []))
+    portraet = bild_url("krs")
+    inhalt = (KANZLER_AMT_CSS
+              + kopf("Das Kaiserliche Reichssicherheitsamt", "Der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.")
+              + '<div class="ka-intro"><img src="/assets/img/i4dd5fb31eadc1d24-640.webp" alt="Logo des KRS" loading="lazy"><div class="rg-text">'
+              + _absaetze("Das kaiserliche Reichssicherheitsamt kurz KRS ist der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.",
+                          "Das KRS ist für den Erhalt der inneren und äußeren Sicherheit verantwortlich und sorgt dafür, dass Probleme direkt an der Wurzel "
+                          "angepackt werden oder erst gar nicht entstehen.",
+                          "Um seine Fähigkeiten ordentlich auszuführen sind dem KRS durch den Senat weitreichende Kompetenzen zugesprochen worden, welche in erster "
+                          "Linie der Informationsbeschaffung und Auswertung dienen.")
+              + "</div></div>"
+              + '<section class="rg-abschnitt" id="leitung"><h2>Der Generaldirektor</h2><div class="ka-intro">'
+              + (f'<img src="{portraet}" alt="Porträt des Generaldirektors">' if portraet else SILHOUETTE) + '<div class="rg-text">'
+              + _absaetze(f'<b>{esc(", ".join(namen) or "Zurzeit unbesetzt")}</b>',
+                          "Generaldirektor des kaiserlichen Reichssicherheitsamts und Vorsitzender des Rates der Geheimdienst-Chefs.",
+                          'Als Stabschef der kaiserlichen Nachrichtendienste gehört er dem Gremium der <a href="/stabschefs/">gemeinsamen Stabschefs</a> an.')
+              + "</div></div></section>"
+              + '<section class="rg-abschnitt" id="sitz"><h2>Sitz der Institution</h2><div class="rg-text">'
+              + _absaetze("Das Kaiserliche Reichssicherheitsamt hat seinen Sitz in der Reichshauptstadt Groß-Berlin im Gebäude des Hauptquartiers des KRS, "
+                          'von dort aus werden die Missionen und Operationen des KRS koordiniert (<a href="/karte/?typ=krs">auf der Reichskarte zeigen</a>).')
+              + '</div><div class="ka-bilder">' + _web_bild("id95204a0ee5b49e1", "Hauptquartier des KRS") + "</div></section>")
+    return rahmen(request, k, "Das Amt", "m-amt", inhalt, portal=portal_ministerium(b, k))
+
+
 async def ministerium_aufgaben(request):
     k = await anmeldung.konto(request)
     b, gruppen = _ministerium(request)
@@ -1322,20 +1364,20 @@ async def ministerium_meldung(request):
 
 # ---------------------------------------------------------------- Redaktion (Reichsregierung: /intern/, Ministerium: /<schl>/redaktion/)
 
-def _redaktion_liste(ms, basis):
+def _redaktion_liste(ms, basis, arten=MELDUNGSARTEN):
     if not ms:
         return '<p class="leer">Noch keine Meldungen.</p>'
     return ('<table class="rg-tab"><thead><tr><th>Titel</th><th>Art</th><th>Stand</th><th>Datum</th></tr></thead><tbody>' + "".join(
-        f'<tr><td><a href="{basis}{m["id"]}/">{esc(m["titel"])}</a></td><td>{esc(MELDUNGSARTEN.get(m["art"], ""))}</td>'
+        f'<tr><td><a href="{basis}{m["id"]}/">{esc(m["titel"])}</a></td><td>{esc(arten.get(m["art"], ""))}</td>'
         f'<td>{"<span class=\'status s-ok\'>Veröffentlicht</span>" if m["status"] == "veroeffentlicht" else "<span class=\'status s-neutral\'>Entwurf</span>"}</td>'
         f'<td>{datum(m["veroeffentlicht"] or m["erstellt"])}</td></tr>' for m in ms) + "</tbody></table>")
 
 
-def _redaktion_form(request, m, aktion, loeschen):
+def _redaktion_form(request, m, aktion, loeschen, arten=MELDUNGSARTEN):
     w = lambda f, d="": (m[f] if m else d)
     form = (f'<form class="rg-form" method="post" action="{aktion}">{csrf_feld(request)}'
             f'<label>Titel<input name="titel" maxlength="160" required value="{esc(w("titel"))}"></label>'
-            f'<label>Art<select name="art">{opt(MELDUNGSARTEN.items(), w("art", "pressemitteilung"))}</select></label>'
+            f'<label>Art<select name="art">{opt(arten.items(), w("art", "pressemitteilung"))}</select></label>'
             f'<label>Kurztext (Teaser)<input name="kurz" maxlength="300" value="{esc(w("kurz"))}"></label>'
             f'<label>Text (Absätze mit Leerzeile trennen)<textarea name="text" style="min-height:300px" maxlength="20000">{esc(w("text"))}</textarea></label>'
             '<div class="rg-knoepfe"><button class="btn" name="aktion" value="veroeffentlichen" type="submit">Veröffentlichen</button>'
@@ -1346,11 +1388,11 @@ def _redaktion_form(request, m, aktion, loeschen):
     return form
 
 
-def _speichern(con, k, form, m, ressort):
+def _speichern(con, k, form, m, ressort, arten=MELDUNGSARTEN):
     titel = (form.get("titel") or "").strip()[:160]
     if not titel:
         return None
-    art = form.get("art") if form.get("art") in MELDUNGSARTEN else "pressemitteilung"
+    art = form.get("art") if form.get("art") in arten else "pressemitteilung"
     werte = (titel, art, (form.get("kurz") or "").strip()[:300], (form.get("text") or "").strip()[:20000])
     jetzt = int(time.time())
     if m:
@@ -1746,6 +1788,7 @@ def registrieren_ministerien(app):
     r.add_get(s, ministerium_start)
     r.add_get(s + "aufgaben/", ministerium_aufgaben)
     r.add_get(PFAD + "kanzlei/das-amt/", kanzlei_amt)
+    r.add_get(PFAD + "krs/das-amt/", krs_amt)
     r.add_get(s + "meldungen/", ministerium_meldungen)
     r.add_get(s + "meldungen/{id:\\d+}/", ministerium_meldung)
     r.add_get(s + "redaktion/", m_redaktion)

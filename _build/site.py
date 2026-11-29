@@ -165,16 +165,16 @@ INSTITUTIONEN = [
      "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "i1ed8e9913dc91849"),
     ("informationen/hand-des-kaisers/", "Hand des Kaisers", "Die Hand des Kaisers",
      "Erfahre mehr über den zweiten Mann im Staat", "i87afe1585055e89f"),
-    ("informationen/der-senat/", "Der Senat", "Der kaiserliche Senat",
+    ("/senat/", "Der Senat", "Der kaiserliche Senat",
      "Erfahre mehr über das höchste exekutive Gremium im Reich", "i14d08011977ebcfa"),
-    ("informationen/der-reichstag/", "Der Reichstag", "Der Reichstag",
+    ("/reichstag/", "Der Reichstag", "Der Reichstag",
      "Erfahre mehr über die legislative Versammlung aller Teilstaaten des Imperium Germanicum", "ifc5f3f77d4236032"),
-    ("informationen/der-reichsgerichtshof/", "Der Reichsgerichtshof", "Der Reichsgerichtshof",
+    ("/reichsgerichtshof/", "Der Reichsgerichtshof", "Der Reichsgerichtshof",
      "Erfahre mehr über das höchste Gericht des Imperium Germanicums", "i0d34f4c1f760e0b3"),
-    ("informationen/die-stabschefs/", "Die Stabschefs", "Die Stabschefs der kaiserlichen Streitkräfte",
+    ("/stabschefs/", "Die Stabschefs", "Die Stabschefs der kaiserlichen Streitkräfte",
      "Erfahre mehr über die gemeinsamen Stabschefs der Teilstaaten über das Militär des Imperium Germanicum",
      "i95c5a2d03728088a"),
-    ("informationen/reichssicherheitsamt/", "Reichssicherheitsamt", "Kaiserliches Reichssicherheitsamt",
+    ("/regierung/krs/", "Reichssicherheitsamt", "Kaiserliches Reichssicherheitsamt",
      "Erfahre mehr über das KRS als gemeinsamen übergeordneten Nachrichten- und Sicherheitsdienst der Teilstaaten des Reiches",
      "idf73bcf2259c33f2"),
     ("/regierung/", "Die Reichsregierung", "Die Reichsregierung",
@@ -199,6 +199,10 @@ NAV = [
 # „Websites des Reiches“ (Ausklappliste oben rechts, wie „Royal websites“ auf royal.uk); absolute Pfade, gelten auch auf /en/
 WEBSITES = [
     ("/regierung/", "Reichsregierung"),
+    ("/reichstag/", "Reichstag"),
+    ("/senat/", "Senat"),
+    ("/reichsgerichtshof/", "Reichsgerichtshof"),
+    ("/stabschefs/", "Stabschefs"),
     ("/schatzamt/", "Schatzamt"),
     ("/informationen/die-reichsbehoerden/intern/", "Amtsseite der Reichsbehörden"),
     ("/informationen/die-teilstaaten/", "Die Teilstaaten"),
@@ -558,7 +562,7 @@ def page_home():
          "Guide lesen"),
         ("informationen/hand-des-kaisers/", "Die Hand des Kaisers", "Erfahre mehr über den zweiten Mann im Staat",
          "id00b4acc3f5d8ad8", "Kartei lesen"),
-        ("informationen/der-senat/", "Der kaiserliche Senat",
+        ("/senat/", "Der kaiserliche Senat",
          "Erfahre mehr über das höchste exekutive Gremium im Reich", "i921660718e056bad", "Kartei lesen"),
     ]
     cards = "".join(card(p, t, d, e, c) for p, t, d, e, c in overview)
@@ -731,83 +735,9 @@ def seat(eyebrow_txt, text, figs):
 </section>"""
 
 
-def page_reichsgerichtshof():
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("id9019adce22b0976", "Siegel des Reichsgerichtshofs", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Der Reichsgerichtshof ist das oberste Organ der Justiz des Imperium Germanicum und entscheidet über Fragen der Auslegung der imperialen Charta und über Angelegenheiten der ordentlichen Gerichtsbarkeit.",
-      "Der Reichsgerichtshof besteht aus insgesamt 5 Reichsrichtern von denen einer als Oberster Reichsrichter den Vorsitz über die Institution hat.",
-      "Die Entscheidungen des Gerichtshofs können die aller anderen Gerichte innerhalb des Imperium Germanicum aufheben und sind generell von keiner anderen Institution anfechtbar, lediglich das Gericht selbst kann seine Entscheidungen rückgängig machen.",
-    )}
-  </div>
-</div>
-<section class="seat">
-  <span class="eyebrow">Sitz der Institution</span>
-  <div class="split wide-right">
-    {figure("i6f65a8b46410acd8", "Kammergerichtsgebäude")}
-    <div class="prose"><p>Der Reichsgerichtshof hat seinen Sitz im Kammergerichtsgebäude in der Reichshauptstadt Groß-Berlin.</p></div>
-  </div>
-</section>"""
-    institution_page("informationen/der-reichsgerichtshof/", "Der Reichsgerichtshof", "Der Reichsgerichtshof",
-                     "Judikative des Reiches",
-                     "Der Reichsgerichtshof ist das oberste Organ der Justiz des Imperium Germanicum mit Sitz im Kammergerichtsgebäude in Groß-Berlin.",
-                     article)
-
-
 # Sitzordnung vorerst versteckt: kein Hinweis auf der Reichstag-Seite, nicht in der Sitemap, noindex; den Zugriff (nur Kaiser und
 # Kronkanzler) regelt nginx per auth_request (Dienst: reichstag.pruefen_sitzordnung). Zum Freigeben: False setzen und die nginx-Blöcke entfernen.
 SITZORDNUNG_VERSTECKT = True
-
-
-def sitzordnung_teaser():
-    return f"""<section class="seat">
-  <span class="eyebrow">Im Plenarsaal</span>
-  <h2>Die Sitzordnung</h2>
-  <div class="prose"><p>Im Plenarsaal des Reichstagsgebäudes führt jeder Landesherr eine Delegation von sechs Sitzen. Auf der Sitzordnung sind der Thron, das Präsidium, die Reichsverwaltungsbank, die Senatsbank und alle Delegationen der Teilstaaten verzeichnet.</p></div>
-  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/der-reichstag/sitzordnung/")}">Zur Sitzordnung {icon("arrow")}</a></div>
-</section>
-"""
-
-
-def page_reichstag():
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("i9aaec4e5a4cd55cd", "", "Emblem des Reichstags", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Der Reichstag des Imperium Germanicum ist die legislative Versammlung aller Oberhäupter der Teilstaaten oder ihrer Abgesandten.",
-      "Der Reichstag stimmt über potenzielle Gesetze und Regelungen ab und sendet seine Beschlüsse weiter an den Senat, der dann ebenfalls erneut über den Antrag abstimmt.",
-      "Den Vorsitz im Reichstag führt der Präsident, welcher die Sitzungen einberuft, leitet und beendet, außerdem bestimmt er den Termin der nächsten Sitzung.",
-      "Das Amt des Präsidenten rotiert unter den Abgeordneten alle 3 Monate.",
-    )}
-  </div>
-</div>
-<h2>Der Vorsitzende des Reichstags</h2>
-<div class="people lead-person">
-  {person("i9d0229d8e970308f", "Der Vorsitzende des Reichstags", "Seine (königliche) Majestät Ernst August VI.",
-          "König und Kurfürst von Hannover und Braunschweig-Lüneburg", horizontal=True)}
-</div>
-{"" if SITZORDNUNG_VERSTECKT else sitzordnung_teaser()}
-<section class="seat">
-  <span class="eyebrow">Für Mitglieder des Reichstages</span>
-  <h2>Interne Sitzungen</h2>
-  <div class="prose"><p>Der Präsident, die Abgeordneten und die Landesherren melden sich mit ihrem Discord-Konto an. Im internen Bereich werden Sitzungen terminiert, Anträge eingebracht und der Tagesordnung einer Sitzung zugesprochen.</p></div>
-  <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/der-reichstag/intern/")}">Interne Sitzungen {icon("arrow")}</a></div>
-</section>
-<section class="seat">
-  <span class="eyebrow">Sitz der Institution</span>
-  <div class="split wide-right">
-    {figure("i1230b12d712ff174", "Reichstagsgebäude")}
-    <div class="prose"><p>Das Reichstagsgebäude in der Reichshauptstadt Groß-Berlin ist Sitz der Institution und beherbergt unter anderem auch die Büros des Vorsitzenden und seines Stabes.</p></div>
-  </div>
-</section>"""
-    institution_page("informationen/der-reichstag/", "Der Reichstag", "Der Reichstag", "Legislative des Reiches",
-                     "Der Reichstag ist die legislative Versammlung aller Oberhäupter der Teilstaaten des Imperium Germanicum.",
-                     article)
 
 
 def page_sitzordnung():
@@ -857,89 +787,12 @@ def page_sitzordnung():
     "Der Plenarsaal ist so groß wie der des Bundestags, der Reichstag braucht aber nur einen Teil davon. Die übrigen Plätze bleiben frei: für Gäste und Beobachter und für die Delegationen künftiger Teilstaaten.",
   )}
 </div>
-<p><a class="link-arrow" href="{u("informationen/der-reichstag/")}">Zurück zum Reichstag {icon("arrow")}</a></p>
+<p><a class="link-arrow" href="{u("/reichstag/")}">Zurück zum Reichstag {icon("arrow")}</a></p>
 <script src="{asset("js/sitzordnung.js")}?v={_hash("js/sitzordnung.js")}" defer></script>"""
     institution_page("informationen/der-reichstag/sitzordnung/", "Sitzordnung", "Die Sitzordnung des Reichstags", "Plenarsaal",
                      "Die Sitzordnung im Plenarsaal des Reichstags: Thron, Präsidium, Reichsverwaltungsbank, Senatsbank und die Delegationen der Landesherren.",
-                     article, parent=("informationen/der-reichstag/", "Der Reichstag"),
+                     article, parent=("/reichstag/", "Der Reichstag"),
                      **({"robots": "noindex,nofollow", "in_sitemap": False} if SITZORDNUNG_VERSTECKT else {}))
-
-
-def page_senat():
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("i0ed2170b7ed819f2", "", "Emblem des kaiserlichen Senats", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Der kaiserliche Senat ist der exekutive Arm des Imperium Germanicum, er setzt sich zusammen aus den 9 Kurfürsten des Reiches welche zusammen mit seiner Majestät dem Kaiser das Reich führen.",
-      "Der Senat berät ähnlich wie eine legislative Kammer über Gesetze ist aber auch für deren Ausführung verantwortlich, zusätzlich stimmt er nochmals über die im Reichstag entschiedenen Gesetze ab.",
-      "Alle vom Senat bewilligten Gesetze benötigen zu ihrer Gültigkeit die Unterschrift von seiner Majestät dem Kaiser.",
-    )}
-  </div>
-</div>
-<h2>Der gegenwärtige Senat</h2>
-<div class="people">
-  {person("i58014e5ae3821616", "Westerwälder Union", "Alexander IX. König der Westerwälder Union",
-          "Amtierender Kaiser des Imperium Germanicum",
-          ("https://www.instagram.com/westwood.union?igsh=MTd2MHZ2YW8ybXh3cQ==", "Westerwälder Union"))}
-  {person("i84112a7b91aca791", "Erzherzogtum Kurpfalz", "Karl V. Erzherzog von der Pfalz",
-          "Amtierende Hand des Kaisers",
-          ("https://www.instagram.com/kurfurstvonderpfalz?igsh=MWljYWx3eHd3amdhMA==", "Erzherzogtum Kurpfalz"))}
-  {person("if31e3be67eeb014f", "Königreich Hannover", "Ernst August VI. König von Hannover und Braunschweig-Lüneburg",
-          "Vorsitzender des Reichstags",
-          ("https://www.instagram.com/zelastprussian?igsh=MWE5M3VwdXFvN3hxOA==", "Königreich Hannover"), anker="kf-hannover")}
-</div>
-<div class="prose" style="margin-top:32px">{paras(
-  "Das Kurfürstentum der Pfalz besteht seit dem 15.10.2026 als Erzherzogtum Kurpfalz fort. Das Amt des Erzherzogs ist vakant, die Regentschaft führt ein Regierungsrat aus den Herren Feldmarschällen und dem Herrn Großadmiral.")}</div>
-<section class="seat">
-  <span class="eyebrow">Sitz der Institution</span>
-  <div class="split wide-right">
-    {figure("ifaa30c71d018e2fa", "Herrenhausgebäude")}
-    <div class="prose">{paras("Der Senat versammelt sich für seine Sitzungen im Herrenhausgebäude in der Reichshauptstadt Groß-Berlin.", "Hier unterhalten auch alle Kurfürsten ein kleines Arbeitsbüro.")}</div>
-  </div>
-</section>"""
-    institution_page("informationen/der-senat/", "Der Senat", "Der kaiserliche Senat", "Exekutive des Reiches",
-                     "Der kaiserliche Senat ist der exekutive Arm des Imperium Germanicum und besteht aus den 9 Kurfürsten des Reiches.",
-                     article)
-
-
-def page_stabschefs():
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("iac7a254e9f22265b", "", "Emblem der gemeinsamen Stabschefs", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Die gemeinsamen Stabschefs sind ein administratives Führungsgremium welches direkt von seiner Majestät mit der gesamten Führung und Organisation aller militärischen Kräfte innerhalb des Reiches betraut ist.",
-      "Seine Majestät erwählt zusammen mit dem Senat die fähigsten Stabsoffiziere im Generalsrang unabhängig aus welchem Gliederstaat des Reiches sie kommen.",
-      "So wird gewährleistet, dass jeder Staat die Möglichkeit hat an der gesamten militärischen Führung des Reiches mitzuwirken.",
-    )}
-  </div>
-</div>
-<div class="figure-row" style="margin-top:48px">
-  {figure("i2b32d4cb098dab2c", "Flagge der Streitkräfte seiner Majestät", group="stab")}
-  {figure("i11aaca30dcc486be", "Siegel der Streitkräfte seiner Majestät", group="stab")}
-</div>
-<h2>Das gegenwärtige Oberkommando</h2>
-<div class="people">
-  {person("i8245accc77cfed2f", "Oberbefehlshaber der kaiserlichen Streitkräfte", "Seine Majestät Kaiser Alexander IX.")}
-  {person("i4579c94137db377a", "Stabschef der kaiserlichen Armee", "Generalfeldmarschall Graf von Dalberg")}
-  {person("i9fc0edcf27633997", "Stabschef der kaiserlichen Marine", "Großadmiral Stahmer")}
-  {person("i5fe69306faeb9ee2", "Stabschef der kaiserlichen Luftwaffe", "Generalfeldmarschall Graf von Baden")}
-  {person("ic006686fc0a537eb", "Stabschef der kaiserlichen Nachrichtendienste", "Generalfeldmarschall Ritter von Bielicki")}
-</div>
-<section class="seat">
-  <span class="eyebrow">Sitz des Oberkommandos</span>
-  <div class="split wide-right">
-    {figure("i1761387adfe28b04", "Bendlerblock")}
-    <div class="prose"><p>Der Bendlerblock in der Reichshauptstadt Groß-Berlin ist Sitz des kaiserlichen Oberkommandos und operatives Verwaltungszentrum für alle militärischen Angelegenheiten des Imperium Germanicum.</p></div>
-  </div>
-</section>"""
-    institution_page("informationen/die-stabschefs/", "Die Stabschefs", "Die gemeinsamen Stabschefs",
-                     "Gremium der führenden Generale und Admirale aus allen Gliederstaaten",
-                     "Die gemeinsamen Stabschefs führen und organisieren alle militärischen Kräfte des Imperium Germanicum – Sitz im Bendlerblock, Groß-Berlin.",
-                     article)
 
 
 def page_hand():
@@ -975,37 +828,6 @@ def page_hand():
 </section>"""
     institution_page("informationen/hand-des-kaisers/", "Hand des Kaisers", "Die Hand des Kaisers", "Reichsombudsmann",
                      "Karl V. ist Hand des Kaisers und Reichsombudsmann und damit der zweithöchste Amtsträger des Imperium Germanicum.",
-                     article)
-
-
-def page_krs():
-    def article():
-        return f"""
-<div class="intro-grid">
-  {emblem("i4dd5fb31eadc1d24", "Logo des KRS", sizes="260px")}
-  <div class="prose">
-    {paras(
-      "Das kaiserliche Reichssicherheitsamt kurz KRS ist der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.",
-      "Das KRS ist für den Erhalt der inneren und äußeren Sicherheit verantwortlich und sorgt dafür, dass Probleme direkt an der Wurzel angepackt werden oder erst gar nicht entstehen.",
-      "Um seine Fähigkeiten ordentlich auszuführen sind dem KRS durch den Senat weitreichende Kompetenzen zugesprochen worden, welche in erster Linie der Informationsbeschaffung und Auswertung dienen.",
-    )}
-  </div>
-</div>
-<h2>Leiter der Reichsbehörde ist:</h2>
-<div class="people lead-person">
-  {person("iabde83341bd4fd94", "Generaldirektor", "Generalfeldmarschall Ritter von Bielicki",
-          "Generaldirektor des kaiserlichen Reichssicherheitsamts und Vorsitzender des Rates der Geheimdienst-Chefs", horizontal=True)}
-</div>
-<section class="seat">
-  <span class="eyebrow">Sitz der Institution</span>
-  <div class="split wide-right">
-    {figure("id95204a0ee5b49e1", "Hauptquartier des KRS")}
-    <div class="prose"><p>Das Kaiserliche Reichssicherheitsamt hat seinen Sitz in der Reichshauptstadt Groß-Berlin im Gebäude des Hauptquartiers des KRS, von dort aus werden die Missionen und Operationen des KRS koordiniert.</p></div>
-  </div>
-</section>"""
-    institution_page("informationen/reichssicherheitsamt/", "Reichssicherheitsamt", "Kaiserliches Reichssicherheitsamt",
-                     "Nachrichtendienst des Imperium Germanicum",
-                     "Das Kaiserliche Reichssicherheitsamt (KRS) ist der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.",
                      article)
 
 
@@ -1756,12 +1578,13 @@ def main():
     page_charta()
     page_etikette()
     page_hand()
-    page_senat()
-    page_reichstag()
     page_sitzordnung()
-    page_reichsgerichtshof()
-    page_stabschefs()
-    page_krs()
+    # seit 29.11.2026 eigene Webauftritte der Reichsorgane (Dienst, organe.py); das KRS steht auf /regierung/krs/
+    for _alt, _neu, _t in (("der-senat", "/senat/", "Der kaiserliche Senat"), ("der-reichstag", "/reichstag/", "Der Reichstag"),
+                           ("der-reichsgerichtshof", "/reichsgerichtshof/", "Der Reichsgerichtshof"),
+                           ("die-stabschefs", "/stabschefs/", "Die gemeinsamen Stabschefs"),
+                           ("reichssicherheitsamt", "/regierung/krs/", "Kaiserliches Reichssicherheitsamt")):
+        weiterleitung(f"informationen/{_alt}/", _neu, _t)
     weiterleitung("informationen/die-reichsbehoerden/", "/regierung/", "Die Reichsregierung")   # Inhalte seit 28.11.2026 nur auf /regierung/
     for _b in RB.BEHOERDEN:     # Behördenseiten stehen auf /regierung/<schl>/ (Dienst), hier nur Weiterleitung der alten Adressen
         if not _b.get("seite"):

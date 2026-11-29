@@ -61,7 +61,6 @@ BEHOERDEN = [{'schl': 'crownestates',
   'kurz': 'KRS',
   'gruppe': 'sicherheit',
   'leitung': 'Generaldirektor des KRS',
-  'seite': 'informationen/reichssicherheitsamt/',
   'amt': 'krs',
   'lead': 'Der reichsweite und übergeordnete Nachrichtendienst, verantwortlich für den Erhalt der inneren und äußeren Sicherheit.',
   'aufgaben': ['Beschafft und wertet Informationen aus und warnt Krone, Senat und Behörden vor Gefahren, ehe sie entstehen.'],
@@ -259,7 +258,7 @@ BESTAND_TYPEN = {
     "Reichstagsgebäude": "reichstag", "Herrenhausgebäude": "senat", "Kammergerichtsgebäude": "reichsgerichtshof", "Bendlerblock": "sonstiges",
     "Hauptquartier des KRS": "krs", "Berliner Schloss": "krone", "Schloss Charlottenburg": "krone", "Schloss Mannheim": "sonstiges", "Jesuitenkirche Mannheim": "sonstiges",
 }
-BESTAND_SEITEN = {"reichstag": "informationen/der-reichstag/", "senat": "informationen/der-senat/", "reichsgerichtshof": "informationen/der-reichsgerichtshof/"}
+BESTAND_SEITEN = {"reichstag": "reichstag/", "senat": "senat/", "reichsgerichtshof": "reichsgerichtshof/"}
 
 
 # ---------------------------------------------------------------- Texte der Reichsverwaltung (seit 28.11.2026 nur auf /regierung/, nicht mehr auf der Website)

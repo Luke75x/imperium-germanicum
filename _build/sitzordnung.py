@@ -72,11 +72,11 @@ VERWALTUNG_REIHEN = [
 KURFUERSTEN_SITZE = [
     ("Alexander IX.", "König der Westerwälder Union, amtierender Kaiser", "der-souveraen/"),
     ("Karl V.", "Erzherzog von der Pfalz, Hand des Kaisers", "informationen/hand-des-kaisers/"),
-    ("Ernst August VI.", "König von Hannover und Braunschweig-Lüneburg", "informationen/der-senat/#kf-hannover"),
-] + [("", "", "informationen/der-senat/")] * 6
+    ("Ernst August VI.", "König von Hannover und Braunschweig-Lüneburg", "/senat/kurfuersten/"),
+] + [("", "", "/senat/kurfuersten/")] * 6
 SENAT_WEG = 1                  # so viele vordere Reihen der Bundesratsbank werden nicht gezeichnet
 SEITE_KAISER = "der-souveraen/"
-SEITE_PRAESIDENT = "informationen/der-reichstag/"
+SEITE_PRAESIDENT = "/reichstag/"
 
 
 def _behoerde(schl):
