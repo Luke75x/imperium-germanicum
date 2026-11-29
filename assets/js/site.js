@@ -426,6 +426,27 @@
     });
   });
 
+  /* Bilderkarussell: alle 2 Sekunden das nächste Bild. Pause bei Maus/Fokus auf der Kachel, im Hintergrund-Tab und bei reduzierter Bewegung. */
+  document.querySelectorAll("[data-karussell]").forEach(function (box) {
+    var slides = box.querySelectorAll(".slide"), nr = 0, halt = false, tile = box.closest(".tile");
+    if (slides.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    slides.forEach(function (s) { s.querySelector("img").loading = "eager"; });
+    ["mouseenter", "focusin"].forEach(function (e) { tile.addEventListener(e, function (ev) { if (e !== "focusin" || ev.target.matches(":focus-visible")) halt = true; }); });
+    ["mouseleave", "focusout"].forEach(function (e) { tile.addEventListener(e, function () { halt = false; }); });
+    setInterval(function () {
+      if (halt || document.hidden) return;
+      for (var i = 1; i < slides.length; i++) {           /* nur fertig geladene Bilder zeigen */
+        var n = (nr + i) % slides.length, b = slides[n].querySelector("img");
+        if (b.complete && b.naturalWidth) {
+          slides[nr].classList.remove("an");
+          slides[n].classList.add("an");
+          nr = n;
+          return;
+        }
+      }
+    }, 2000);
+  });
+
   var params = new URLSearchParams(window.location.search);
   if (params.has("fehler")) {
     var st = $("[data-ajax-form] .form-status");

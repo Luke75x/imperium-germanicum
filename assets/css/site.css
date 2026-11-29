@@ -496,6 +496,11 @@ button.link-arrow { background: none; border: 0; padding: 0; cursor: pointer; }
 .tile { position: relative; overflow: hidden; display: flex; align-items: flex-end; text-decoration: none; color: #fff; background: var(--navy-900); margin: 0; }
 .tile:hover { color: #fff; }
 .tile-media { position: absolute; inset: 0; }
+/* Bilderkarussell (Startseite, site.js): weiche Überblendung */
+[data-karussell] { isolation: isolate; }
+.slide { position: absolute; inset: 0; opacity: 0; transition: opacity 0s .7s; }              /* altes Bild bleibt darunter stehen, bis das neue ganz da ist */
+.slide.an { opacity: 1; z-index: 1; transition: opacity .7s ease; }
+.slide-name { position: absolute; right: 18px; top: 18px; z-index: 2; padding: 6px 12px; font: 600 .8125rem/1.2 var(--sans); color: #fff; background: rgba(0, 16, 34, .6); }
 .tile-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--ease); }
 .tile:hover .tile-media img { transform: scale(1.04); }
 .tile.has-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0, 16, 34, .78) 0%, rgba(0, 16, 34, .25) 38%, rgba(0, 16, 34, 0) 62%); }

@@ -556,19 +556,19 @@ def page_home():
     Ctx.prefix = ""
     overview = [
         ("informationen/imperiale-charta/", "Die Imperiale Charta", "Die Verfassung des Imperium Germanicum",
-         "ib9634bff3a382755", "Verfassung lesen"),
+         "ibeaf46b6d63d94cd", "Verfassung lesen"),
         ("informationen/etiketten-guide/", "Der Etiketten-Guide",
-         "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "idc5356a6b49c7ad5",
+         "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "stiletikette",
          "Guide lesen"),
         ("informationen/hand-des-kaisers/", "Die Hand des Kaisers", "Erfahre mehr über den zweiten Mann im Staat",
-         "id00b4acc3f5d8ad8", "Kartei lesen"),
+         "stilhand", "Kartei lesen"),
         ("/senat/", "Der kaiserliche Senat",
-         "Erfahre mehr über das höchste exekutive Gremium im Reich", "i921660718e056bad", "Kartei lesen"),
+         "Erfahre mehr über das höchste exekutive Gremium im Reich", "stilsenat", "Kartei lesen"),
     ]
     cards = "".join(card(p, t, d, e, c) for p, t, d, e, c in overview)
 
-    def kachel(cls, href, eyebrow, titel, bild=None, pos="center", text="", cta="", sizes="(min-width: 1000px) 66vw, 100vw", eager=False):
-        media = (f'<div class="tile-media">{img(bild, "", sizes, eager=eager, extra=f" style=\"object-position:{pos}\"")}</div>'
+    def kachel(cls, href, eyebrow, titel, bild=None, pos="center", text="", cta="", sizes="(min-width: 1000px) 66vw, 100vw", eager=False, media=None):
+        media = media or (f'<div class="tile-media">{img(bild, "", sizes, eager=eager, extra=f" style=\"object-position:{pos}\"")}</div>'
                  if bild else "")
         eb = f'<span class="eyebrow">{eyebrow}</span>' if eyebrow else ""
         tx = f"<p>{text}</p>" if text else ""
@@ -576,9 +576,20 @@ def page_home():
         return (f'<a class="tile {cls}{" has-photo" if bild else ""}" href="{u(href)}">{media}'
                 f'<div class="tile-text">{eb}<strong class="tile-title">{titel}</strong>{tx}{c}</div></a>')
 
+    # Bilderkarussell der ersten Kachel: alle Regierungsgebäude und Schlösser (site.js wechselt alle 2 Sekunden)
+    gebaeude = [("ibruehlaugustusb01", "Schlösser Brühl", "center 45%"), ("i1230b12d712ff174", "Reichstagsgebäude", "center 50%"),
+                ("ikanzleramtamtssitz", "Kronkanzleramt", "center 60%"), ("i020a6de4455d21a6", "Berliner Schloss", "center 50%"),
+                ("ifaa30c71d018e2fa", "Herrenhausgebäude", "center 50%"), ("if3da36451cad23de", "Schloss Charlottenburg", "center 50%"),
+                ("i6f65a8b46410acd8", "Kammergerichtsgebäude", "center 50%"), ("ie5894868af0372d8", "Schloss Mannheim", "center 60%"),
+                ("i1761387adfe28b04", "Bendlerblock", "center 45%"), ("id95204a0ee5b49e1", "Hauptquartier des KRS", "center 50%")]
+    karussell = '<div class="tile-media" data-karussell>' + "".join(
+        f'<div class="slide{" an" if i == 0 else ""}">'
+        + img(b, "", "(min-width: 1000px) 66vw, 100vw", eager=i == 0, extra=f' style="object-position:{pos}"')
+        + f'<span class="slide-name">{name}</span></div>' for i, (b, name, pos) in enumerate(gebaeude)) + "</div>"
+
     mosaik = "".join([
         kachel("t-a", "informationen/", "Über", "Das Imperium Germanicum", "ibruehlaugustusb01", "center 45%",
-               "Ein fiktiver Staatenbund in Europa – das interaktive Rollenspiel", eager=True),
+               "Ein fiktiver Staatenbund in Europa – das interaktive Rollenspiel", media=karussell),
         kachel("t-b", "der-souveraen/", "Staatsoberhaupt", "Der Souverän", "i50101bc1effeb76a", "center 18%",
                sizes="(min-width: 1000px) 33vw, 100vw", eager=True),
         kachel("t-c", "die-bildergalerie/", "Einblicke", "Die Bildergalerie", "i2033223ba41d9585", "center 30%"),
