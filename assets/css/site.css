@@ -583,7 +583,7 @@ a.zoom:hover .zoom-hint, a.zoom:focus-visible .zoom-hint { opacity: 1; }
 }
 .card-media img { position: absolute; inset: 14%; width: 72%; height: 72%; object-fit: contain; transition: transform .6s var(--ease); }
 /* breite Gebäude füllen die Karte stärker */
-.card-media img:is([src*="stilhand"], [src*="stilsenat"], [src*="stilreichstag"], [src*="stilreichsgerichtshof"], [src*="stilstabschefs"]) { inset: 5%; width: 90%; height: 90%; }
+.card-media img:is([src*="stilhand"], [src*="stilsenat"], [src*="stilreichstag"], [src*="stilreichsgerichtshof"], [src*="stilstabschefs"], .section.paper [src*="stilregierung"]) { inset: 5%; width: 90%; height: 90%; }
 .card:hover .card-media { background: var(--navy-100); }
 .card:hover .card-media img { transform: scale(1.05); }
 .card-body { padding: 22px 0 0; display: flex; flex-direction: column; flex: 1; }

@@ -555,15 +555,14 @@ def page_home():
     }
     Ctx.prefix = ""
     overview = [
-        ("informationen/imperiale-charta/", "Die Imperiale Charta", "Die Verfassung des Imperium Germanicum",
-         "ibeaf46b6d63d94cd", "Verfassung lesen"),
-        ("informationen/etiketten-guide/", "Der Etiketten-Guide",
-         "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "stiletikette",
-         "Guide lesen"),
-        ("informationen/hand-des-kaisers/", "Die Hand des Kaisers", "Erfahre mehr über den zweiten Mann im Staat",
-         "stilhand", "Kartei lesen"),
+        ("/regierung/", "Die Reichsregierung",
+         "Der Kronkanzler, die Ministerien und die Reichsbehörden des Imperium Germanicum", "stilregierung", "Mehr erfahren"),
+        ("/reichstag/", "Der Reichstag",
+         "Erfahre mehr über die legislative Versammlung aller Teilstaaten des Imperium Germanicum", "stilreichstag", "Mehr erfahren"),
         ("/senat/", "Der kaiserliche Senat",
-         "Erfahre mehr über das höchste exekutive Gremium im Reich", "stilsenat", "Kartei lesen"),
+         "Erfahre mehr über das höchste exekutive Gremium im Reich", "stilsenat", "Mehr erfahren"),
+        ("/reichsgerichtshof/", "Der Reichsgerichtshof",
+         "Erfahre mehr über das höchste Gericht des Imperium Germanicums", "stilreichsgerichtshof", "Mehr erfahren"),
     ]
     cards = "".join(card(p, t, d, e, c) for p, t, d, e, c in overview)
 
@@ -636,9 +635,9 @@ def page_home():
   <div class="wrap">
     <div class="section-head row">
       <div>
-        <span class="eyebrow">Institutionen &amp; Verfassung</span>
+        <span class="eyebrow">Institutionen des Reiches</span>
         <h2 id="ueberblick-titel">Ein kleiner Überblick</h2>
-        <p class="lead">Ein kleiner Vorgeschmack auf einige unserer zahlreichen Institutionen und die Verfassung des Reiches</p>
+        <p class="lead">Ein kleiner Vorgeschmack auf die wichtigsten Institutionen des Reiches</p>
       </div>
       <a class="link-arrow" href="{u("informationen/")}">Alle Institutionen {icon("arrow")}</a>
     </div>
