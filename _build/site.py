@@ -157,30 +157,30 @@ def emblem(iid, caption="", alt=None, sizes="(min-width: 900px) 360px, 70vw"):
 # Navigation
 # ---------------------------------------------------------------------------
 
-INSTITUTIONEN = [
+INSTITUTIONEN = [   # Embleme stilisiert in Navy: _build/stil_embleme.py
     # pfad, kurzname, titel, beschreibung, emblem
     ("informationen/imperiale-charta/", "Imperiale Charta", "Imperiale Charta",
-     "Die Verfassung des Imperium Germanicum", "i2e330402e5d67b0a"),
+     "Die Verfassung des Imperium Germanicum", "ibeaf46b6d63d94cd"),
     ("informationen/etiketten-guide/", "Etiketten-Guide", "Der Etiketten-Guide",
-     "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "i1ed8e9913dc91849"),
+     "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "stiletikette"),
     ("informationen/hand-des-kaisers/", "Hand des Kaisers", "Die Hand des Kaisers",
-     "Erfahre mehr über den zweiten Mann im Staat", "i87afe1585055e89f"),
+     "Erfahre mehr über den zweiten Mann im Staat", "stilhand"),
     ("/senat/", "Der Senat", "Der kaiserliche Senat",
-     "Erfahre mehr über das höchste exekutive Gremium im Reich", "i14d08011977ebcfa"),
+     "Erfahre mehr über das höchste exekutive Gremium im Reich", "stilsenat"),
     ("/reichstag/", "Der Reichstag", "Der Reichstag",
-     "Erfahre mehr über die legislative Versammlung aller Teilstaaten des Imperium Germanicum", "ifc5f3f77d4236032"),
+     "Erfahre mehr über die legislative Versammlung aller Teilstaaten des Imperium Germanicum", "stilreichstag"),
     ("/reichsgerichtshof/", "Der Reichsgerichtshof", "Der Reichsgerichtshof",
-     "Erfahre mehr über das höchste Gericht des Imperium Germanicums", "i0d34f4c1f760e0b3"),
+     "Erfahre mehr über das höchste Gericht des Imperium Germanicums", "stilreichsgerichtshof"),
     ("/stabschefs/", "Die Stabschefs", "Die Stabschefs der kaiserlichen Streitkräfte",
      "Erfahre mehr über die gemeinsamen Stabschefs der Teilstaaten über das Militär des Imperium Germanicum",
-     "i95c5a2d03728088a"),
+     "stilstabschefs"),
     ("/regierung/krs/", "Reichssicherheitsamt", "Kaiserliches Reichssicherheitsamt",
      "Erfahre mehr über das KRS als gemeinsamen übergeordneten Nachrichten- und Sicherheitsdienst der Teilstaaten des Reiches",
-     "idf73bcf2259c33f2"),
+     "stilkrs"),
     ("/regierung/", "Die Reichsregierung", "Die Reichsregierung",
-     "Der Kronkanzler, die Ministerien und die Reichsbehörden des Imperium Germanicum", "i416b7a1e6d04b155"),
+     "Der Kronkanzler, die Ministerien und die Reichsbehörden des Imperium Germanicum", "stilregierung"),
     ("informationen/die-teilstaaten/", "Die Teilstaaten", "Die Teilstaaten",
-     "Wähle einen Teilstaat und sieh dir Wappen, Regent, Bevölkerung und Wirtschaft an", "i416b7a1e6d04b155"),
+     "Wähle einen Teilstaat und sieh dir Wappen, Regent, Bevölkerung und Wirtschaft an", "stilteilstaaten"),
 ]
 
 # Einträge, die im Untermenü und in der Übersicht zwei Spalten einnehmen

@@ -126,6 +126,10 @@
 :root[data-theme="dark"] .brand img, :root[data-theme="dark"] .footer-crest img, :root[data-theme="dark"] .facts-crest img,
 :root[data-theme="dark"] .notfound img, :root[data-theme="dark"] .b-kontakt .ph-side img { filter: brightness(0) invert(1); }
 
+/* Stilisierte Embleme (_build/stil_embleme.py) und Reichswappen: Navy auf Transparenz, im Dunkelmodus weiß */
+:root[data-theme="dark"] .card-media img[src*="img/stil"], :root[data-theme="dark"] .card-media img[src*="ibeaf46b6d63d94cd"],
+:root[data-theme="dark"] .subnav li a img[src*="img/"], :root[data-theme="dark"] .ph-side img[src*="img/stil"] { filter: brightness(0) invert(1); }
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 28px; }
@@ -573,6 +577,8 @@ a.zoom:hover .zoom-hint, a.zoom:focus-visible .zoom-hint { opacity: 1; }
   background: var(--paper); overflow: hidden; transition: background-color .35s var(--ease);
 }
 .card-media img { position: absolute; inset: 14%; width: 72%; height: 72%; object-fit: contain; transition: transform .6s var(--ease); }
+/* breite Gebäude füllen die Karte stärker */
+.card-media img:is([src*="stilhand"], [src*="stilsenat"], [src*="stilreichstag"], [src*="stilreichsgerichtshof"], [src*="stilstabschefs"]) { inset: 5%; width: 90%; height: 90%; }
 .card:hover .card-media { background: var(--navy-100); }
 .card:hover .card-media img { transform: scale(1.05); }
 .card-body { padding: 22px 0 0; display: flex; flex-direction: column; flex: 1; }

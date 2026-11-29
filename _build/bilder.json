@@ -548,5 +548,50 @@
   "file": "ikanzleramtamtssitz.jpg",
   "w": 2000,
   "h": 1334
+ },
+ "stiletikette": {
+  "file": "stiletikette.png",
+  "w": 1120,
+  "h": 1280
+ },
+ "stilhand": {
+  "file": "stilhand.png",
+  "w": 1280,
+  "h": 415
+ },
+ "stilsenat": {
+  "file": "stilsenat.png",
+  "w": 1280,
+  "h": 405
+ },
+ "stilreichstag": {
+  "file": "stilreichstag.png",
+  "w": 1280,
+  "h": 496
+ },
+ "stilreichsgerichtshof": {
+  "file": "stilreichsgerichtshof.png",
+  "w": 1280,
+  "h": 486
+ },
+ "stilstabschefs": {
+  "file": "stilstabschefs.png",
+  "w": 1280,
+  "h": 567
+ },
+ "stilkrs": {
+  "file": "stilkrs.png",
+  "w": 1044,
+  "h": 1280
+ },
+ "stilregierung": {
+  "file": "stilregierung.png",
+  "w": 1280,
+  "h": 561
+ },
+ "stilteilstaaten": {
+  "file": "stilteilstaaten.png",
+  "w": 1280,
+  "h": 1155
  }
 }
