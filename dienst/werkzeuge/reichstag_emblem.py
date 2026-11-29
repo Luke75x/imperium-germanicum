@@ -3,7 +3,7 @@
 """
 import os
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 LOGOS = os.path.join(os.path.dirname(HIER), "amt_logos")
@@ -15,8 +15,15 @@ schrift = Image.new("RGBA", deck.size, (255, 255, 255, 0))
 schrift.putalpha(deck)
 em = im.copy()
 em.paste(schrift, (0, T))
+em = em.resize((em.width * 2, em.height * 2), Image.LANCZOS)
+# feine weiße Kontur nur um den Adler (Schrift bleibt fein)
+adler_a = Image.new("L", em.size)
+adler_a.paste(em.getchannel("A").crop((0, 0, em.width, 2 * T)), (0, 0))
+kontur = Image.new("RGBA", em.size, (255, 255, 255, 0))
+kontur.putalpha(adler_a.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(.7)))
+em = Image.alpha_composite(kontur, em)
 em = em.crop(em.getchannel("A").getbbox())
-em.resize((em.width * 2, em.height * 2), Image.LANCZOS).save(os.path.join(LOGOS, "emblemreichstag.png"), optimize=True)
+em.save(os.path.join(LOGOS, "emblemreichstag.png"), optimize=True)
 ad = im.crop((0, 0, im.width, T))
 ad = ad.crop(ad.getchannel("A").getbbox())
 ad.thumbnail((256, 256), Image.LANCZOS)

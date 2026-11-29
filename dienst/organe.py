@@ -153,8 +153,8 @@ CSS = """<style>
 .or-einleitung{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin:0 0 40px}
 .or-einleitung figure{margin:0}.or-einleitung img{display:block;width:100%;height:auto;border-radius:var(--r)}.or-einleitung figcaption{font-size:13px;color:var(--grau);margin-top:6px}
 @media(max-width:760px){.or-einleitung{grid-template-columns:1fr}}
-.rg-held .rg-held-bild img.or-emblem[src*=emblemreichstag]{height:auto;width:min(100%,300px);filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
-.rw-fuss img.or-fuss[src*=emblemreichstag]{height:96px;filter:drop-shadow(.6px 0 0 #fff) drop-shadow(-.6px 0 0 #fff) drop-shadow(0 .6px 0 #fff) drop-shadow(0 -.6px 0 #fff)}
+.rg-held .rg-held-bild img.or-emblem[src*=emblemreichstag]{height:auto;width:min(100%,300px);filter:none}
+.rw-fuss img.or-fuss[src*=emblemreichstag]{height:96px}
 .or-baum{--kl:#aeb6c2;margin:22px 0 30px}
 .or-baum .or-spitze{display:flex;justify-content:center;gap:18px}.or-baum .or-spitze .kb-karte{width:min(100%,270px)}
 .or-baum .or-stamm{width:2px;height:32px;margin:0 auto;background:var(--kl)}
@@ -211,7 +211,7 @@ def portal(o, k):
 
 def _icon_v(o):
     try:
-        return int(os.path.getmtime(os.path.join(R.LOGO_ORDNER, f'icon{o["schl"]}.png')))
+        return int(os.path.getmtime(os.path.join(R.LOGO_ORDNER, f'emblem{o["schl"]}.png')))
     except OSError:
         return 0
 
