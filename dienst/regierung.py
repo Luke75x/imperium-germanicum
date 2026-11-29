@@ -1147,6 +1147,47 @@ async def ministerium_start(request):
     return rahmen(request, k, b["name"], "m-start", held + leitung + aufgaben + meld + bilder, portal=portal_ministerium(b, k), krumen=[])
 
 
+KRONKANZLERAMT_CSS = """<style>
+.ks-held{position:relative;min-height:clamp(400px,44vw,540px);border-radius:calc(var(--r) + 4px);overflow:hidden;margin:0 0 30px;color:#fff;display:grid;
+ grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px;padding:clamp(22px,4vw,48px);box-sizing:border-box;box-shadow:0 12px 34px -18px rgba(16,24,40,.55);background:var(--kopf)}
+.ks-held>.ks-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 62%}
+.ks-held::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(18,30,52,.88),rgba(18,30,52,.5) 46%,rgba(18,30,52,.05) 78%),linear-gradient(0deg,rgba(18,30,52,.65),transparent 60%)}
+.ks-held>div,.ks-held>.ks-wappen{position:relative;z-index:2}
+html:root main .ks-held h2{border:0;margin:0 0 10px;padding:0;color:#fff;font-size:clamp(28px,4.4vw,46px);line-height:1.1;font-weight:650;letter-spacing:-.02em;text-transform:none;display:block}
+.ks-held p{margin:0 0 20px;max-width:560px;font-size:clamp(15.5px,1.5vw,17.5px);line-height:1.5;color:rgba(255,255,255,.92)}
+.ks-wappen{height:clamp(150px,20vw,240px);width:auto;filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))}
+html:root .ks-held .btn{background:#fff;color:var(--kopf);border-color:#fff}
+html:root .ks-held .btn.zweit{background:rgba(18,30,52,.42);color:#fff;border-color:rgba(255,255,255,.55);box-shadow:none}
+.ks-teil{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(22px,4vw,56px);align-items:center;margin:0 0 56px}
+.ks-teil.um>figure{order:2}.ks-teil.um{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.ks-teil figure{margin:0}.ks-teil figure img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:calc(var(--r) + 2px);box-shadow:0 18px 40px -26px rgba(16,24,40,.6)}
+.ks-teil figcaption{font-size:12.5px;color:var(--grau);margin-top:8px}
+html:root main .ks-teil h2{border:0;padding:0;margin:0 0 12px;font-size:clamp(22px,2.6vw,30px);font-weight:600;text-transform:none;letter-spacing:-.01em;color:var(--ink);display:block}
+.ks-teil p{margin:0 0 12px;font-size:16px;line-height:1.6}
+.ks-gitter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.ks-kachel{border:1px solid var(--linie);border-radius:var(--r);background:#fff;padding:20px;font-size:15px;line-height:1.5}
+.ks-kachel .icon{width:26px;height:26px;color:var(--akzent);margin-bottom:10px;display:block}
+.ks-symbole{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 4px}
+.ks-symbole figure{margin:0;border:1px solid var(--linie);border-radius:var(--r);background:#fff;padding:24px 18px 18px;text-align:center}
+.ks-symbole img{display:block;height:clamp(150px,19vw,230px);width:auto;max-width:100%;object-fit:contain;margin:0 auto 14px}
+.ks-symbole b{display:block;font-size:16px}.ks-symbole figcaption{font-size:14px;color:#50555d;line-height:1.45}
+.ks-flotte{position:relative;border-radius:calc(var(--r) + 2px);background:var(--kopf);color:#fff;padding:clamp(22px,4vw,40px);margin:0 0 52px}
+html:root main .ks-flotte h2{border:0;padding:0;margin:0 0 6px;color:#fff;font-size:clamp(21px,2.4vw,28px);font-weight:600;text-transform:none;letter-spacing:-.01em;display:block}
+.ks-flotte>p{margin:0 0 20px;color:rgba(255,255,255,.78)}
+.ks-flotte ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:10px}
+.ks-flotte li a{display:block;padding:13px 16px;border:1px solid rgba(255,255,255,.18);border-radius:12px;color:#fff;text-decoration:none;background:rgba(255,255,255,.05);transition:background .15s}
+.ks-flotte li a:hover{background:rgba(255,255,255,.14)}.ks-flotte b{display:block;font-size:15.5px}.ks-flotte small{color:rgba(255,255,255,.7);font-size:13px}
+@media(max-width:760px){.ks-held{grid-template-columns:1fr;min-height:520px}.ks-wappen{height:110px;order:-1;align-self:end}
+ .ks-held::before{background:linear-gradient(0deg,rgba(18,30,52,.94) 35%,rgba(18,30,52,.2))}.ks-teil,.ks-teil.um{grid-template-columns:1fr}.ks-teil.um>figure{order:0}
+ .ks-symbole{grid-template-columns:1fr}.ks-symbole img{height:170px}}
+</style>"""
+
+
+def _kfoto(iid, text, unter=""):
+    return (f'<figure><img src="/assets/img/{iid}-1280.webp" srcset="/assets/img/{iid}-640.webp 640w, /assets/img/{iid}-1280.webp 1280w" '
+            f'sizes="(min-width:760px) 55vw, 100vw" alt="{esc(text)}" loading="lazy" decoding="async"><figcaption>{esc(unter or text)}</figcaption></figure>')
+
+
 KANZLEI_CSS = """<style>
 .kz-held{position:relative;overflow:hidden}
 .kz-held::after{content:"";position:absolute;inset:auto -60px -80px auto;width:340px;height:340px;border-radius:50%;
@@ -1170,11 +1211,32 @@ async def _kanzlei_start(request, k, b, con):
     kanzler = await namen_mit_rollen(request, [amt.ROLLE_KANZLER])
     kanzler_ids = [i for i, _ in await mitglieder_mit_rollen(request, [amt.ROLLE_KANZLER])]
     vize = await vizekanzler(request)
-    held = (f'<div class="rg-held kz-held"><div class="rg-held-text"><h2>{esc(b["name"])}</h2><p>{esc(b.get("lead", ""))}</p>'
+    held = ('<section class="ks-held"><img class="ks-foto" src="/assets/img/ikanzleramtamtssitz-1280.webp" alt="Das Kronkanzleramt in Groß-Berlin" fetchpriority="high">'
+            f'<div><h2>{esc(b["name"])}</h2><p>{esc(b.get("lead", ""))}</p>'
             f'<div class="rg-knoepfe"><a class="btn" href="{PFAD}reichsregierung/">{ic("users")}Das Reichskabinett</a>'
             f'<a class="btn zweit" href="{basis}das-amt/">{ic("landmark")}Das Amt des Kronkanzlers</a>'
             f'<a class="btn zweit" href="{PFAD}fahrzeuge/kanzlei/">{ic("flag")}Flugbereitschaft und Fahrdienst</a></div></div>'
-            f'<div class="rg-held-bild"><img src="{PFAD}logo/kanzler-kurz.png" alt=""></div></div>')
+            '<img class="ks-wappen" src="/assets/img/i0315259ab08a3c08-640.webp" alt="Amtswappen des Kronkanzlers"></section>')
+    sitz = ('<section class="ks-teil">' + _kfoto("ikanzleramtberlin02", "Kronkanzleramt in Groß-Berlin")
+            + '<div><h2>Der Amtssitz in Groß-Berlin</h2><p>Im Kronkanzleramt in der Reichshauptstadt Groß-Berlin laufen die Fäden zwischen dem Souverän und allen Reichsbehörden zusammen. '
+            'Von hier aus leitet der Kronkanzler die Arbeit der Reichsregierung.</p>'
+            f'<div class="rg-knoepfe"><a class="btn zweit" href="/karte/?typ=kanzlei">{ic("map-pin")}Auf der Reichskarte</a></div></div></section>')
+    residenz = ('<section class="ks-teil um">' + _kfoto("ibruehlaugustusb01", "Schlösser Brühl", "Schlösser Brühl (Foto: CEphoto, Uwe Aranas, CC BY-SA 3.0)")
+                + '<div><h2>Die Privatresidenz</h2><p>Die Privatresidenz des Kronkanzlers sind die Schlösser Brühl.</p>'
+                f'<div class="rg-knoepfe"><a class="btn zweit" href="{basis}das-amt/#amtssitz">{ic("landmark")}Amtssitz und Privatresidenz</a></div></div></section>')
+    symb = ["file-text", "users", "shield-check", "wallet"]
+    auf = (f'<section class="rg-abschnitt"><h2>Aufgaben <a href="{basis}aufgaben/">Mehr erfahren</a></h2><div class="ks-gitter">'
+           + "".join(f'<div class="ks-kachel">{ic(symb[i % 4])}{esc(a)}</div>' for i, a in enumerate(b.get("aufgaben", []))) + "</div></section>")
+    symbole = (f'<section class="rg-abschnitt"><h2>Siegel, Standarte und Wappen <a href="{basis}das-amt/#standarte">Mehr erfahren</a></h2><div class="ks-symbole">' + "".join(
+        f'<figure><img src="/assets/img/{i}-640.webp" alt="{esc(n)}" loading="lazy"><figcaption><b>{esc(n)}</b>{esc(x)}</figcaption></figure>' for i, n, x in (
+            ("icf5ad018407fe134", "Siegel des Kronkanzlers", "Zeigt das Kronkanzleramt in Groß-Berlin."),
+            ("i5a9f8040f8005417", "Standarte des Kronkanzlers", "Weht dort, wo der Kronkanzler im Namen des Souveräns zugegen ist."),
+            ("i0315259ab08a3c08", "Amtswappen", "Der Doppeladler auf goldenem Schild, überhöht von der Krone des Reiches."))) + "</div></section>")
+    fz = con.execute("SELECT * FROM regierung_fahrzeuge WHERE ressort='kanzlei' ORDER BY id").fetchall()
+    fz = sorted(fz, key=lambda f: list(KATALOG).index(f["typ"]) if f["typ"] in KATALOG else 99)
+    flotte = ('<section class="ks-flotte"><h2>Flugbereitschaft und Fahrdienst</h2><p>Die Flugzeuge und Wagen des Kronkanzlers, jedes in 3D zu sehen.</p><ul>' + "".join(
+        f'<li><a href="{PFAD}fahrzeuge/kanzlei/?fz={f["id"]}"><b>{esc(f["name"] or KATALOG[f["typ"]][0])}</b>'
+        f'<small>{esc((KATALOG[f["typ"]][0] + " · ") if f["name"] else "")}{esc(f["kennung"])}</small></a></li>' for f in fz if f["typ"] in KATALOG) + "</ul></section>") if fz else ""
     k_links = ([("Lebenslauf", f"{PFAD}reichsregierung/{kanzler_ids[0]}/#lebenslauf")] if kanzler_ids else []) + [
         ("Reden", basis + "meldungen/?art=rede"), ("Pressemitteilungen", basis + "meldungen/?art=pressemitteilung"),
         ("Kabinettsbeschlüsse", PFAD + "aktuelles/?art=kabinett")]
@@ -1202,7 +1264,7 @@ async def _kanzlei_start(request, k, b, con):
     meld = (f'<section class="rg-abschnitt"><h2>Aktuelles aus dem Kronkanzleramt <a href="{basis}meldungen/">Alle Meldungen</a></h2>'
             + (f'<div class="rg-karten">{"".join(_mkarte(b, m) for m in ms)}</div>' if ms else '<p class="leer">Noch keine Meldungen.</p>') + "</section>")
     bilder = GALERIE(con, "kanzlei") if GALERIE else ""
-    return rahmen(request, k, b["name"], "m-start", KANZLEI_CSS + held + leitung + band + zitat + gb + meld + bilder,
+    return rahmen(request, k, b["name"], "m-start", KANZLEI_CSS + KRONKANZLERAMT_CSS + held + band + leitung + sitz + auf + zitat + residenz + symbole + flotte + gb + meld + bilder,
                   portal=portal_ministerium(b, k), krumen=[])
 
 
