@@ -175,6 +175,12 @@ setze(n.querySelector("a.aktiv"),true);n.querySelectorAll("a").forEach(function(
 addEventListener("resize",function(){setze(n.querySelector("a.aktiv"),true)})})})();</script>"""
 
 
+def ohne_glas():
+    """Die Bausteine (Kacheln, Sheets, Chips, Segmente) ohne Glas – für das themenbasierte Design (themen.py gibt allen Flächen ihr Material)."""
+    import re
+    return re.sub(r"(-webkit-)?backdrop-filter:[^;}]*;?", "", CSS.split("@supports not")[0] + "</style>")
+
+
 def ooc_pille():
     import amt
     return f'<span class="rp-ooc" title="{amt.esc("Du siehst diese Seite als Serveradministrator mit vollem Zugriff. Dieser Zugriff ist rein OOC und verleiht kein Amt im Spiel.")}">OOC</span>'

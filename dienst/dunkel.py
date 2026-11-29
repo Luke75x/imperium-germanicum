@@ -5,8 +5,8 @@ Einstellung: Mein Profil → Darstellung → „Erscheinungsbild“ (Schlüssel 
 Farben nach iOS: Hintergrund #000 (systemBackground), Flächen #1C1C1E / #2C2C2E / #3A3A3C (secondary/tertiary), Trennlinien rgba(84,84,88,.6),
 Text #FFF / rgba(235,235,245,.6), Blau #0A84FF, Grün #30D158, Rot #FF453A, Orange #FF9F0A, Segmente rgba(118,118,128,.24) mit Pille #636366.
 Glas (rp_glas-Variablen) wird zu dunklem Material.
-Themen (themen.py): Marmor wird im Dunkeln schwarzer Marmor (statisch/marmor_dunkel.jpg, invertierte Textur); die übrigen Themen sind
-„echte Materialien“ und bleiben, wie sie sind – auf deren Seiten gilt der Dunkelmodus nicht (schatzamt.ant).
+Themen (themen.py): die Räume in themen.DUNKEL_RAEUME bekommen zusätzlich dunkles Papier mit Goldschrift (themen.dunkel_css; Schalterhalle:
+schwarzer Marmor). Die übrigen Räume (Plantisch, Leitwarte …) behalten ihr Material, dort brennt nur die Lampe (Abendlicht).
 Eingebunden in schatzamt.ant (nach rp_glas, themen und der persönlichen Darstellung). Rückfall: AKTIV = False + Neustart.
 """
 AKTIV = True
@@ -133,29 +133,6 @@ html:root .pf-links a{{background:{FLAECHE2};border-color:transparent;color:#fff
 html:root .pf-hinter{{background:repeating-linear-gradient(135deg,{FLAECHE2} 0 14px,{FLAECHE} 14px 28px)}}
 """
 
-# Schwarzer Marmor für das Thema „marmor“ (Geld & Bank), wenn dunkel
-MARMOR_DUNKEL = """
-§{--th-tisch:radial-gradient(ellipse at 50% 40%,transparent 50%,rgba(0,0,0,.5)),MARMOR_D 0 0/1200px 1200px,#050505;
- --th-blatt:linear-gradient(rgba(10,10,10,.84),rgba(10,10,10,.84)),MARMOR_D 300px 200px/900px 900px,#0a0a0a;
- --th-blatt-rand:1px solid rgba(255,255,255,.55);--th-blatt-schatten:0 0 0 5px rgba(10,10,10,.95),0 0 0 6px rgba(255,255,255,.28),0 34px 80px rgba(0,0,0,.7);
- --th-titel-farbe:#fff;--th-zahl-farbe:#fff;--th-tab-linie:1.5px solid rgba(255,255,255,.7);
- --th-karte:#141414;--th-karte-hover:#1c1c1e;--th-karte-rand:1px solid rgba(255,255,255,.1);--th-karte-schatten:inset 0 2px 0 rgba(255,255,255,.85),0 8px 24px rgba(0,0,0,.5);
- --th-reiter:rgba(118,118,128,.24);--th-reiter-aktiv:#fff;--th-reiter-aktiv-text:#000;--th-knopf:#fff;--th-knopf-text:#000;--th-feld:#1c1c1e;--th-sheet:#141414;
- --th-marke-farbe:#fff;--th-marke-rand:1px solid rgba(255,255,255,.7);--th-marke-bg:rgba(10,10,10,.85);
- --th-nav:linear-gradient(rgba(12,12,12,.82),rgba(12,12,12,.82)),MARMOR_D 0 0/700px 700px,#0a0a0a;--th-nav-rand:1px solid rgba(255,255,255,.5);
- --th-nav-schatten:0 0 0 4px rgba(10,10,10,.92),0 0 0 5px rgba(255,255,255,.22),0 18px 44px rgba(0,0,0,.6);
- --th-nav-text:#fff;--th-nav-icon:rgba(235,235,245,.6);--th-nav-titel:rgba(235,235,245,.75);--th-nav-hover:rgba(255,255,255,.07);--th-nav-linie:rgba(255,255,255,.2)}
-§ #inhalt{--ink:#fff;--grau:rgba(235,235,245,.6);--linie:rgba(84,84,88,.6);--akzent:#fff;--ok:#30d158;--rot:#ff453a}
-§ #inhalt h2,§ #inhalt th{color:#fff;border-color:rgba(255,255,255,.7)}
-§ #inhalt .sa-saldo,§ #inhalt .sa-saldo .sa-plus{color:#fff}
-§ #inhalt a:not([class]){color:#fff}
-§ #inhalt .status.s-ok{background:transparent;color:#fff;border-color:#fff}
-§ #inhalt td{border-color:rgba(84,84,88,.5)}
-§ #inhalt input[type=text],§ #inhalt input[type=search],§ #inhalt input[type=number],§ #inhalt select,§ #inhalt textarea{color:#fff}
-§ body .sa-modus a.aktiv,§ body .sa-modus a.aktiv:hover{color:#000}
-"""
-
-
 def _logo_js():
     """Definiert window.saLogo(dunkel): tauscht das Schatzamt-Logo (Seitenleiste, Kopf, Einführung) gegen die Fassung für dunklen Grund
     (statisch/schatzamt-*-dunkel.png: Schwarz und Weiß getauscht, Rot und Gold echt) – statt eines Farbfilters."""
@@ -181,26 +158,29 @@ def css(con, k, thema):
     m = modus(con, k)
     if m == "hell":
         return ""
-    if thema and thema != "marmor":
-        return ""          # Plantisch, Leitwarte … bleiben ihr Material
-    inhalt = CSS
-    if thema == "marmor":
-        import themen
-        inhalt = MARMOR_DUNKEL.replace("§", "html:root").replace("MARMOR_D", themen.MARMOR_DUNKEL_URL)
+    import themen
+    if thema and thema not in themen.DUNKEL_RAEUME:
+        return ""          # Plantisch, Leitwarte … behalten ihr Material, nur das Licht ist Abendlicht (themen.lampe_js)
+    inhalt = CSS + (themen.dunkel_css(thema) if thema else "")
     if m == "auto":
         inhalt = "@media (prefers-color-scheme:dark){" + inhalt + "}"
     bed = "matchMedia('(prefers-color-scheme: dark)').matches" if m == "auto" else "true"
-    farbe = ("<script>(function(){function setz(){var d=" + bed + ",m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#000000':'#ffffff';saLogo(d)}"
+    farbe = ("<script>(function(){function setz(){var d=" + bed + ",m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#000000':'#ffffff';saLogo(" + ("false" if thema else "d") + ")}"
              "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setz);else setz();"
              + ("matchMedia('(prefers-color-scheme: dark)').addEventListener('change',setz);" if m == "auto" else "") + "})();</script>")
     return f'<style id="sa-dunkel">{inhalt}</style>{_logo_js()}{farbe}'
 
 
-def vorschau_html(name):
+def _raum_css(thema):
+    import themen
+    return themen.dunkel_css(thema) if thema else ""
+
+
+def vorschau_html(name, thema=""):
     """Live-Umschaltung für ein Auswahlfeld/Radio-Gruppe `name` (hell/dunkel/auto): Vorschau-Style über media an/aus, gespeicherte Fassung (#sa-dunkel) aus."""
-    return (f'<style id="sa-dunkel-vorschau" media="not all">{CSS}</style>' + _logo_js() +
+    return (f'<style id="sa-dunkel-vorschau" media="not all">{CSS}{_raum_css(thema)}</style>' + _logo_js() +
             "<script>(function(){var v=document.getElementById('sa-dunkel-vorschau');"
             "function u(w){var alt=document.getElementById('sa-dunkel');if(alt)alt.media='not all';"
             "v.media=w==='dunkel'?'all':w==='auto'?'(prefers-color-scheme: dark)':'not all';"
-            "var m=document.querySelector('meta[name=theme-color]'),d=w==='dunkel'||(w==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(m)m.content=d?'#000000':'#ffffff';saLogo(d)}"
+            "var m=document.querySelector('meta[name=theme-color]'),d=w==='dunkel'||(w==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(m)m.content=d?'#000000':'#ffffff';saLogo(" + ("false" if thema else "d") + ")}"
             f"document.addEventListener('change',function(e){{if(e.target.name==='{name}')u(e.target.value)}})}})();</script>")

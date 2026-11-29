@@ -566,21 +566,22 @@ def ant(request, k, titel, aktiv, inhalt, status=200):
                                f'style="margin-right:8px;flex:none">{amt.ic("plus")}</a>') + portal["suche"]
     glas = glas_js = ""
     import rp_glas
-    if rp_glas.GLAS:   # Liquid-Glass-Gestaltung des ganzen Schatzamt-Portals (Staatl., Privat, RP)
-        glas, glas_js = rp_glas.CSS, rp_glas.JS + (rp_glas.sheets_js() if rp_glas.SHEETS else "")
+    import profil_sa
+    import themen
+    raum = themen.name_fuer(aktiv) if profil_sa.thema_an(request.app["db"], k) else ""   # themenbasiertes Design: Raum der Seite ('' = schlichtes Glas-Design)
+    if rp_glas.GLAS:   # Liquid-Glass-Gestaltung des ganzen Schatzamt-Portals (Staatl., Privat, RP); im themenbasierten Design nur die Bausteine, ohne Glas
+        glas, glas_js = rp_glas.ohne_glas() if raum else rp_glas.CSS, rp_glas.JS + (rp_glas.sheets_js() if rp_glas.SHEETS else "")
         if amt.ist_ooc_admin(k):
             portal["ooc"] = ""
             portal["suche"] = rp_glas.ooc_pille() + portal.get("suche", "")
-    import profil_sa
-    if profil_sa.thema_an(request.app["db"], k):   # themenbasiertes Design je Bereich (Plantisch, Leitwarte, Kontor …)
-        import themen
-        glas += themen.css(aktiv)
-        if k and profil_sa.wert(request.app["db"], k["id"], "sa_bewegung") != "ruhig":   # Umbau-Animation beim Seitenwechsel
-            portal["head"] = themen.umbau_kopf(aktiv)
-    glas += profil_sa.darstellung_css(request.app["db"], k)
     import dunkel   # Dunkelmodus (iOS-Stil), nach allem anderen
-    import themen as _th
-    glas += dunkel.css(request.app["db"], k, _th.name_fuer(aktiv) if profil_sa.thema_an(request.app["db"], k) else "")   # persönliche Darstellung (Transparenz, Unschärfe, Bewegung, Dichte)
+    if raum:   # themenbasiertes Design: jeder Bereich ein Raum des Bankhauses (themen.py)
+        glas += themen.css(aktiv)
+        portal["head"] = themen.lampe_js(dunkel.modus(request.app["db"], k))
+        if k and profil_sa.wert(request.app["db"], k["id"], "sa_bewegung") != "ruhig":   # Umbau-Animation beim Seitenwechsel
+            portal["head"] += themen.umbau_kopf(aktiv)
+    glas += profil_sa.darstellung_css(request.app["db"], k, bool(raum))   # persönliche Darstellung (Transparenz, Unschärfe, Bewegung, Dichte)
+    glas += dunkel.css(request.app["db"], k, raum)
     return web.Response(status=status, content_type="text/html", headers={"Cache-Control": "no-store"},
                         text=amt.rahmen(titel, nav_aktiv, CSS + glas + _kennzahlen_kurz(reiter + inhalt) + glas_js, k, request["csrf"], portal=portal))
 

@@ -132,11 +132,9 @@ html:root .ef h2{font-size:clamp(27px,5vw,34px)}
 .ef-wahl small{display:block;color:var(--grau);font-size:13px;line-height:1.4;margin:0 4px}
 .ef-mini{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;height:92px;border-radius:14px;overflow:hidden}
 .ef-mini div{position:relative;overflow:hidden}
-.ef-mini .pt{background:radial-gradient(circle at 50% 22%,#c0291c 0 3px,transparent 3.5px),linear-gradient(rgba(70,74,40,.2) 1px,transparent 1px) 0 0/10px 10px,linear-gradient(90deg,rgba(70,74,40,.2) 1px,transparent 1px) 0 0/10px 10px,#e6dcb8}
-.ef-mini .lw{background:linear-gradient(90deg,#c62828 0 33%,#1d7a3c 33% 66%,#1f4e8c 66%) left 6px bottom 9px/calc(100% - 12px) 3px no-repeat,#1a1f22}
-.ef-mini .lw::after{content:"60,6";position:absolute;left:7px;top:13px;font:700 15px/1 ui-monospace,Menlo,monospace;color:#ffb547;text-shadow:0 0 6px rgba(255,170,40,.6)}
-.ef-mini .ko{background:linear-gradient(90deg,transparent 8px,rgba(185,40,40,.5) 8px 9px,transparent 9px),repeating-linear-gradient(transparent 0 9px,rgba(60,100,170,.25) 9px 10px),#f6efdc}
-.ef-mini .tr{background:linear-gradient(160deg,#fcf1bd,#e6c35a 35%,#bf972f 60%,#f6e39a) center 60%/70% 34% no-repeat,repeating-linear-gradient(90deg,rgba(255,255,255,.3) 0 1px,transparent 1px 3px),#cfd4d9}
+.ef-mini div{background-size:auto 112%}.ef-mini .pt{background-image:url(/schatzamt/statisch/themen/k_schalterhalle_tag.webp);background-position:83% 55%}.ef-mini .lw{background-image:url(/schatzamt/statisch/themen/k_tresor_tag.webp);background-position:30% 55%}
+.ef-mini .ko{background-image:url(/schatzamt/statisch/themen/k_lesesaal_abend.webp);background-position:27% 55%}.ef-mini .tr{background-image:url(/schatzamt/statisch/themen/k_kontor_tag.webp);background-position:54% 55%}
+form:has([name=sa_thema][value=an]:checked) .ef-glas,form:has([name=sa_thema][value=an]:checked) .ef-zeile:has([name=sa_glas]){display:none}
 .ef-schlicht{height:92px;border-radius:14px;background:radial-gradient(circle at 20% 0,rgba(31,78,140,.14),transparent 60%),#eceff3;position:relative}
 .ef-schlicht::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:26%;border-radius:10px;background:rgba(255,255,255,.8);box-shadow:0 4px 12px rgba(16,24,40,.08)}
 .ef-schlicht::after{content:"";position:absolute;left:36%;right:8px;top:8px;height:40%;border-radius:10px;background:#fff;box-shadow:0 4px 12px rgba(16,24,40,.08)}
@@ -189,6 +187,9 @@ html:root .ef h2{font-size:clamp(27px,5vw,34px)}
 @media (prefers-reduced-motion:reduce){.ef-voll,.js .ef-schritt,.ef-buehne,.ef-fort i::after{animation:none!important;transition:none!important}
  .ef-schritt.aktiv .ef-haken,.ef-schritt.aktiv .ef-haken svg{animation:none;opacity:1;transform:none;stroke-dashoffset:0}}
 </style>"""
+import re as _re
+import themen as _themen
+CSS = _re.sub(r"/schatzamt/statisch/(themen/k_\w+\.webp)", lambda m: _themen.statisch_url(m[1]), CSS)   # Adressen mit ?v=
 
 JS = """<script>(function(){var f=document.getElementById('ef'),V=f.closest('.ef-voll');document.body.appendChild(V);   /* aus <main> lösen: dessen Animation (transform) würde position:fixed einsperren */
 var S=[].slice.call(f.querySelectorAll('.ef-schritt')),F=[].slice.call(f.querySelectorAll('.ef-fort i')),
@@ -207,7 +208,7 @@ function glas(){var t=r.value/100;o.textContent=r.value;g.style.background='rgba
 if(r){r.addEventListener('input',glas);glas()}
 function wert(name){var x=f.querySelector('[name='+name+']:checked');return x?x.value:''}
 function zusammen(){var l=[],t=wert('sa_thema')==='an';l.push(t?'Themenbasiertes Design – jeder Bereich im Look seines Arbeitsplatzes':'Schlichtes Glas-Design');
- l.push({hell:'Helles Erscheinungsbild',dunkel:'Dunkelmodus',auto:'Hell oder dunkel wie dein Gerät'}[wert('sa_hell')]||'Helles Erscheinungsbild');l.push('Glas-Transparenz '+r.value+' von 100');l.push(wert('sa_bewegung')==='ruhig'?'Ruhige Darstellung ohne Animationen':'Animationen an');
+ l.push({hell:'Helles Erscheinungsbild',dunkel:'Dunkelmodus',auto:'Hell oder dunkel wie dein Gerät'}[wert('sa_hell')]||'Helles Erscheinungsbild');if(!t)l.push('Glas-Transparenz '+r.value+' von 100');l.push(wert('sa_bewegung')==='ruhig'?'Ruhige Darstellung ohne Animationen':'Animationen an');
  l.push(wert('sa_dichte')==='kompakt'?'Kompakte Ansicht':'Normale Abstände');
  var d=f.querySelectorAll('.ef-dm input:checked').length,a=f.querySelectorAll('.ef-dm input').length;l.push(d?d+' von '+a+' Benachrichtigungen per Discord':'Keine Benachrichtigungen per Discord');
  f.querySelector('.ef-zusammen').innerHTML=l.map(function(x){return '<li>'+x.replace(/</g,'&lt;')+'</li>'}).join('')}
@@ -263,7 +264,7 @@ def seite_html(request, k):
         f'''<section class="ef-schritt aktiv"><div class="ef-person">{bild}<div><b>{esc(vorname)}</b><small>Willkommen im Schatzamt</small></div></div>
 <h1>Lass uns dein Erlebnis anpassen</h1>
 <p class="lead">Drei kurze Fragen{", danach legst du deine Bankkarte fest" if karte_fehlt else ", dann kann es losgehen"}. Alles lässt sich später unter <i>Mein Profil</i> ändern.</p>
-<div class="ef-block">{_punkt("palette", "#1f4e8c", "Aussehen", "Themenbasiert oder schlicht")}{_punkt("sliders-horizontal", "#16171a", "Glas, Bewegung und Dichte", "Wie durchsichtig, wie lebendig, wie dicht")}{_punkt("bell", "#1d6b34", "Benachrichtigungen", "Worüber dich der Bot auf Discord informiert")}{_punkt("credit-card", "#8a6d1f", "Deine Karte", "Design wählen" + ("" if hat_karte else " und Bank-PIN festlegen")) if karte_fehlt else ""}</div>
+<div class="ef-block">{_punkt("palette", "#1f4e8c", "Aussehen", "Themenbasiert oder schlicht")}{_punkt("sliders-horizontal", "#16171a", "Licht, Bewegung und Dichte", "Hell oder dunkel, wie lebendig, wie dicht")}{_punkt("bell", "#1d6b34", "Benachrichtigungen", "Worüber dich der Bot auf Discord informiert")}{_punkt("credit-card", "#8a6d1f", "Deine Karte", "Design wählen" + ("" if hat_karte else " und Bank-PIN festlegen")) if karte_fehlt else ""}</div>
 {_aktionen(zurueck=False, weiter="Los geht’s")}</section>''',
         # 2 Aussehen
         f'''<section class="ef-schritt"><span class="ef-augen">Schritt 1 von 3</span>
@@ -272,8 +273,8 @@ def seite_html(request, k):
 <div class="ef-wahl">
 <label><input type="radio" name="sa_thema" value="an"{" checked" if thema else ""}>
 <div class="ef-mini"><div class="pt"></div><div class="lw"></div><div class="ko"></div><div class="tr"></div></div>
-<div class="ef-namen"><span>Plantisch</span><span>Leitwarte</span><span>Kontor</span><span>Tresor</span></div>
-<b>Themenbasiert</b><small>Verteidigung als Plantisch, Energie als Leitwarte, Handel als Kontor … mit Umbau-Animation beim Wechsel.</small></label>
+<div class="ef-namen"><span>Schalterhalle</span><span>Tresor</span><span>Lesesaal</span><span>Kontor</span></div>
+<b>Themenbasiert</b><small>Das Schatzamt als Bankhaus: Schalterhalle, Direktion, Tresor, Lesesaal … mit Umbau-Animation beim Wechsel.</small></label>
 <label><input type="radio" name="sa_thema" value="aus"{"" if thema else " checked"}>
 <div class="ef-schlicht"></div><div class="ef-namen"><span>&nbsp;</span></div>
 <b>Schlicht</b><small>Überall das helle Glas-Design – ruhig und einheitlich.</small></label>
@@ -282,7 +283,7 @@ def seite_html(request, k):
         # 3 Glas & Bewegung
         f'''<section class="ef-schritt"><span class="ef-augen">Schritt 2 von 3</span>
 <h2>Hell oder dunkel?</h2>
-<p class="lead">Erscheinungsbild, Glas, Bewegung und Dichte – so, wie es dir angenehm ist.</p>
+<p class="lead">Erscheinungsbild, Bewegung und Dichte – so, wie es dir angenehm ist.</p>
 <div class="ef-glas"><div>Glasfläche</div></div>
 <div class="ef-block">
 {_zeile("Erscheinungsbild", "Hell, dunkel oder passend zum Gerät.", _seg("sa_hell", [("hell", "Hell"), ("dunkel", "Dunkel"), ("auto", "Auto")], w("sa_hell")))}

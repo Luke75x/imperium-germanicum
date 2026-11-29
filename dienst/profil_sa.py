@@ -56,7 +56,7 @@ KOMPAKT_CSS = ("html:root main{padding-top:18px}html:root th,html:root td{paddin
                "html:root .pf-zeile{padding:7px 0}")
 
 
-def darstellung_css(con, k):
+def darstellung_css(con, k, thema=False):
     """<style> mit den persönlichen Einstellungen (leer, wenn alles Standard ist)."""
     if not k:
         return ""
@@ -64,7 +64,7 @@ def darstellung_css(con, k):
     t = int(t) if t.isdigit() else 50
     blur, bew, dichte = wert(con, k["id"], "sa_blur"), wert(con, k["id"], "sa_bewegung"), wert(con, k["id"], "sa_dichte")
     css = []
-    if t != 50 or blur != "normal":
+    if (t != 50 or blur != "normal") and not thema:   # im themenbasierten Design gibt es kein Glas
         css.append(vars_css(t, blur))
     if bew == "ruhig":
         css.append(RUHIG_CSS)
@@ -183,18 +183,18 @@ def _darstellung(request, k, con):
     zeilen = [
         _zeile("Erscheinungsbild", "Hell, dunkel (wie der Dunkelmodus von iOS) oder automatisch passend zu deinem Gerät.",
                _select("sa_hell", [("hell", "Hell"), ("dunkel", "Dunkel"), ("auto", "Automatisch")], w("sa_hell"))),
-        _zeile("Transparenz der Glasflächen", "0 = deckend weiß, 100 = sehr durchsichtig. Gilt für Seitenleiste, Kopf, Leiste am Handy, Karten und Fenster.",
+        _zeile("Transparenz der Glasflächen", "0 = deckend weiß, 100 = sehr durchsichtig. Nur ohne themenbasiertes Design; gilt für Seitenleiste, Kopf, Leiste am Handy, Karten und Fenster.",
                f'<div class="pf-regler"><input type="range" name="sa_glas" id="pf-glas" min="0" max="100" step="5" value="{t}" aria-label="Transparenz">'
                f'<output id="pf-glas-wert">{t}</output></div>'),
-        _zeile("Unschärfe hinter Glas", "Wie stark der Inhalt hinter Glasflächen verschwimmt.",
+        _zeile("Unschärfe hinter Glas", "Wie stark der Inhalt hinter Glasflächen verschwimmt (nur ohne themenbasiertes Design).",
                _select("sa_blur", [("stark", "Stark"), ("normal", "Normal"), ("leicht", "Leicht"), ("aus", "Aus")], w("sa_blur"))),
         _zeile("Bewegung", "Federnde Animationen beim Öffnen von Fenstern und Wechseln von Reitern.",
                _select("sa_bewegung", [("normal", "Normal"), ("ruhig", "Ruhig")], w("sa_bewegung"))),
         _zeile("Dichte", "Kompakt zeigt mehr Zeilen auf einmal (kleinere Abstände).",
                _select("sa_dichte", [("normal", "Normal"), ("kompakt", "Kompakt")], w("sa_dichte"))),
-        _zeile("Themenbasiertes Design", "Jeder Bereich sieht aus wie sein Arbeitsplatz: Verteidigung als Plantisch mit Lagekarte, Energie als Leitwarte, "
-               "Handel als Kontor-Hauptbuch, Privatbesitz als Katalog, Goldreserven als Tresor, Krisen als Lagezentrum, Entwicklung als Planungstisch, "
-               "alles rund um Geld und Bank in schwarz-weißem Marmor.",
+        _zeile("Themenbasiertes Design", "Das Schatzamt als Bankhaus, jeder Bereich ein Raum: Schalterhalle in Marmor, Direktion, Lesesaal, Aktenkammer, Schließfachraum, Tresor, "
+               "Handelskontor, Auktionshaus, Leitwarte, Lageraum, Lagezentrum und Planungsbüro. Ein Klick auf die Lampe wechselt zwischen Tages- und Lampenlicht. "
+               "Glasflächen gibt es dann nicht.",
                f'<label class="pf-schalter"><input type="checkbox" name="sa_thema" value="an"{" checked" if w("sa_thema") != "aus" else ""} aria-label="Themenbasiertes Design"><i></i></label>'),
     ]
     if sa.hat_staat(con, k):
@@ -203,6 +203,8 @@ def _darstellung(request, k, con):
     vorschau = ('<div class="pf-hinter"><div class="pf-vorschau"><div class="v1">Seitenleiste &amp; Kopf</div><div class="v2">Karte</div></div></div>')
     # Live-Vorschau: jede Änderung (Regler, Unschärfe, Bewegung, Dichte) baut dasselbe CSS wie darstellung_css() und ersetzt die gespeicherte Fassung
     # auf der ganzen Seite (Seitenleiste, Kopf, Leiste am Handy, Karten, Fenster). Gespeichert wird erst mit „Speichern“.
+    nur_glas = ("<style>.pf-karte:has([name=sa_thema]:checked) .pf-zeile:has([name=sa_glas]),.pf-karte:has([name=sa_thema]:checked) .pf-zeile:has([name=sa_blur]),"
+                ".pf-karte:has([name=sa_thema]:checked) .pf-hinter{display:none}</style>")   # Glas-Einstellungen nur, wenn das themenbasierte Design aus ist
     js = ("<script>(function(){var r=document.getElementById('pf-glas'),o=document.getElementById('pf-glas-wert'),f=r&&r.form;if(!r)return;"
           "var M={glas:.62,'glas-kopf':.55,'glas-leiste':.6,'glas-blatt':.78,'glas-sheet':.9,'glas-dicht':.8},B=" + json.dumps(BLUR) + ","
           "RU=" + json.dumps(RUHIG_CSS) + ",KO=" + json.dumps(KOMPAKT_CSS) + ",s=null;"
@@ -213,11 +215,11 @@ def _darstellung(request, k, con):
           "if(!s){s=document.createElement('style');s.id='sa-persoenlich-live';document.body.appendChild(s)}s.textContent=c}"
           "r.addEventListener('input',u);['sa_blur','sa_bewegung','sa_dichte'].forEach(function(n){if(f[n])f[n].addEventListener('change',u)})})();</script>")
     return (f'<form class="pf-karte" method="post" action="{PFAD}speichern">{amt.csrf_feld(request)}<input type="hidden" name="teil" value="darstellung">'
-            f'<h3>{amt.ic("sliders-horizontal")}Darstellung</h3>{vorschau}{"".join(zeilen)}'
+            f'<h3>{amt.ic("sliders-horizontal")}Darstellung</h3>{nur_glas}{vorschau}{"".join(zeilen)}'
             f'<div class="aktionen"><button class="btn" type="submit">{amt.ic("check")}Speichern</button>'
             f'<button class="btn zweit" type="submit" name="zuruecksetzen" value="1">Standard wiederherstellen</button>'
             f'<a class="btn zweit" href="{sa.PFAD}willkommen/?weiter={PFAD}">{amt.ic("sparkles")}Einführung erneut ansehen</a></div></form>' + js
-            + __import__("dunkel").vorschau_html("sa_hell"))
+            + __import__("dunkel").vorschau_html("sa_hell", "schliessfach" if thema_an(con, k) else ""))
 
 
 def _benachrichtigungen(request, k, con):
