@@ -170,7 +170,7 @@ CSS = """<style>
 .or-weg b{display:block;font-size:16px;margin:0 0 4px}.or-weg b::before{content:counter(w) ". ";color:var(--grau);font-weight:500}.or-weg span{font-size:14px;color:#50555d}
 .or-weg a{color:inherit}
 .or-sitz{margin:0}.or-sitz img{display:block;width:100%;max-height:520px;object-fit:cover;border-radius:var(--r)}
-.rg-held .rg-held-bild .or-emblem{height:clamp(170px,22vw,250px);width:auto;max-width:100%;padding:16px 20px;object-fit:contain}
+.rg-held .rg-held-bild .or-emblem{height:clamp(170px,22vw,250px);width:auto;max-width:100%;padding:0;background:none;border-radius:0;box-shadow:none;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35));object-fit:contain}
 .rw-fuss img.or-fuss{filter:none;height:84px;opacity:1}
 .rw-logo img.or-reichstag,.rw-logo img.or-senat{height:57px}.rw-logo img.or-reichsgerichtshof,.rw-logo img.or-stabschefs{height:76px}
 .rw-logo img.or-gebaeude{height:104px;margin:8px 0}@media(max-width:860px){.rw-logo img.or-gebaeude{height:74px}}

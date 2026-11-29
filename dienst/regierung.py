@@ -398,6 +398,22 @@ def portal_regierung(k):
     return {"basis": PFAD, "logo": "regierung", "name": "Die Reichsregierung", "start": "Reichsregierung", "nav": _nav_regierung(k)}
 
 
+def wasserzeichen_css(p):
+    """Wasserzeichen wie auf der Hauptseite: links das halbe Reichswappen, rechts das halbe Logo der Institution (werkzeuge/wasserzeichen.py);
+    Institutionen ohne eigenes Logo zeigen den Adler der Reichsregierung. Nur bei breitem Fenster, wo neben dem Inhalt Platz ist."""
+    name = p.get("basis", PFAD).strip("/").split("/")[-1]
+    pfad = os.path.join(LOGO_ORDNER, f"wz{name}.png")
+    if not re.fullmatch(r"[a-z]+", name) or not os.path.isfile(pfad):
+        name, pfad = "regierung", os.path.join(LOGO_ORDNER, "wzregierung.png")
+    v = int(os.path.getmtime(pfad))
+    return ("<style>@media(min-width:1480px){html:root body{background-image:url(/assets/img/wappen-wz-hell.webp),"
+            f"url({PFAD}logo/wz{name}.png?v={v}),"
+            "radial-gradient(1100px 620px at 12% -8%,rgba(31,78,140,.07),transparent 60%),radial-gradient(900px 560px at 100% 0%,rgba(22,23,26,.05),transparent 55%),"
+            "radial-gradient(800px 600px at 50% 110%,rgba(31,78,140,.05),transparent 60%);background-repeat:no-repeat;"
+            "background-size:560px auto,560px auto,auto,auto,auto;background-position:left -280px top 300px,right -280px top 300px,0 0,0 0,0 0;"
+            "background-attachment:scroll,scroll,fixed,fixed,fixed}}</style>")
+
+
 def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", status=200, cache="no-store"):
     """Ganze Seite. portal: {basis, logo (Logoschlüssel oder None), name, start, nav: [(Text, URL, [(Schlüssel, Text, URL)])], suche_url};
     ohne portal → Startseite der Reichsregierung. Unterpunkte (zweite Ebene) erscheinen, wenn der aktive Hauptpunkt mehr als einen hat."""
@@ -461,7 +477,7 @@ def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", sta
         glas += profil_sa.darstellung_css(request.app["db"], k)
     seite = f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f2f45"><title>{esc(titel)} – {esc(p["name"])}</title><link rel="icon" type="image/png" sizes="256x256" href="{icon}"><link rel="apple-touch-icon" href="{apfel}"><style>{amt.CSS}</style>{glas}{CSS}{RAHMEN_CSS}{MODAL_CSS}</head>
+<meta name="theme-color" content="#1f2f45"><title>{esc(titel)} – {esc(p["name"])}</title><link rel="icon" type="image/png" sizes="256x256" href="{icon}"><link rel="apple-touch-icon" href="{apfel}"><style>{amt.CSS}</style>{glas}{CSS}{RAHMEN_CSS}{MODAL_CSS}{wasserzeichen_css(p)}</head>
 <body>{meta}{kopf_html}{nav}{unter}{krumen_html}
 <main class="rw-main" id="inhalt">{note}{inhalt}</main>{fuss}{RAHMEN_JS}</body></html>"""
     return web.Response(status=status, text=seite, content_type="text/html", headers={"Cache-Control": cache})
