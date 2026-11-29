@@ -204,7 +204,7 @@ def portal(o, k):
     if not os.path.isfile(os.path.join(R.LOGO_ORDNER, logo + "-kopf.png")):
         logo = "organ" + o["schl"]
     return {"basis": o["basis"], "logo": logo, "logo_klasse": "or-gebaeude" if logo.startswith("gebaeude") else "or-" + o["schl"], "name": o["name"], "start": o["name"], "suche_url": o["basis"] + "suche/",
-            "nav": [(t, u, [(s, t, u)]) for t, u, s in nav], "eigen": True, "icon": f'{R.PFAD}logo/icon{o["schl"]}.png?v={_icon_v(o)}', "fuss": _fuss(o)}
+            "nav": [(t, u, [(s, t, u)]) for t, u, s in nav], "eigen": True, "wz": "reich" if o["schl"] in ("reichstag", "senat") else "", "icon": f'{R.PFAD}logo/icon{o["schl"]}.png?v={_icon_v(o)}', "fuss": _fuss(o)}
 
 
 def _icon_v(o):

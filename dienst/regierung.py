@@ -398,6 +398,9 @@ def portal_regierung(k):
     return {"basis": PFAD, "logo": "regierung", "name": "Die Reichsregierung", "start": "Reichsregierung", "nav": _nav_regierung(k)}
 
 
+WZ_HOEHE = 481   # beide Wasserzeichen gleich hoch, senkrecht mittig im Fenster, beim Scrollen fest (Nutzervorgabe 29.11.2026)
+
+
 def wasserzeichen_css(p):
     """Wasserzeichen wie auf der Hauptseite: links das halbe Reichswappen, rechts das halbe Logo der Institution (werkzeuge/wasserzeichen.py);
     Institutionen ohne eigenes Logo zeigen den Adler der Reichsregierung. Nur bei breitem Fenster, wo neben dem Inhalt Platz ist."""
@@ -405,13 +408,18 @@ def wasserzeichen_css(p):
     pfad = os.path.join(LOGO_ORDNER, f"wz{name}.png")
     if not re.fullmatch(r"[a-z]+", name) or not os.path.isfile(pfad):
         name, pfad = "regierung", os.path.join(LOGO_ORDNER, "wzregierung.png")
-    v = int(os.path.getmtime(pfad))
+    rechts = f"{PFAD}logo/wz{name}.png?v={int(os.path.getmtime(pfad))}"
+    with open(pfad, "rb") as fh:
+        kopf_ = fh.read(24)
+    breite = round(WZ_HOEHE * int.from_bytes(kopf_[16:20], "big") / int.from_bytes(kopf_[20:24], "big"))
+    if p.get("wz") == "reich":      # Reichstag und Senat: Reichswappen auf beiden Seiten
+        rechts, breite = "/assets/img/wappen-wz-hell.webp", 560
     return ("<style>@media(min-width:1480px){html:root body{background-image:url(/assets/img/wappen-wz-hell.webp),"
-            f"url({PFAD}logo/wz{name}.png?v={v}),"
+            f"url({rechts}),"
             "radial-gradient(1100px 620px at 12% -8%,rgba(31,78,140,.07),transparent 60%),radial-gradient(900px 560px at 100% 0%,rgba(22,23,26,.05),transparent 55%),"
             "radial-gradient(800px 600px at 50% 110%,rgba(31,78,140,.05),transparent 60%);background-repeat:no-repeat;"
-            "background-size:560px auto,560px auto,auto,auto,auto;background-position:left -280px top 300px,right -280px top 300px,0 0,0 0,0 0;"
-            "background-attachment:scroll,scroll,fixed,fixed,fixed}}</style>")
+            f"background-size:560px {WZ_HOEHE}px,{breite}px {WZ_HOEHE}px,auto,auto,auto;"
+            f"background-position:left -280px top 50%,right -{breite // 2}px top 50%,0 0,0 0,0 0;background-attachment:fixed}}}}</style>")
 
 
 def rahmen(request, k, titel, aktiv, inhalt, portal=None, krumen=None, q="", status=200, cache="no-store"):

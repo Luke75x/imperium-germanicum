@@ -8,16 +8,13 @@ from PIL import Image
 HIER = os.path.dirname(os.path.abspath(__file__))
 LOGOS = os.path.join(os.path.dirname(HIER), "amt_logos")
 WEB = "/var/www/imperium/assets/img/"
-QUELLEN = {"reichstag": f"{LOGOS}/gebaeudereichstag-kopf.png", "senat": f"{LOGOS}/gebaeudesenat-kopf.png",
-           "reichsgerichtshof": f"{HIER}/logo_grundlage/reichsgerichtshof.webp", "stabschefs": f"{HIER}/logo_grundlage/streitkraefte.webp",
+QUELLEN = {"reichsgerichtshof": f"{HIER}/logo_grundlage/reichsgerichtshof.webp", "stabschefs": f"{HIER}/logo_grundlage/streitkraefte.webp",
            "regierung": f"{HIER}/logo_grundlage/adler.png", "krs": WEB + "i4dd5fb31eadc1d24-1280.webp", "kanzlei": WEB + "icf5ad018407fe134-1280.webp",
            "crownestates": WEB + "i6b2e0c7d41a95f38-1280.webp", "kronstatthalterschaft": WEB + "i3c7a91e5d20b84f6-1280.webp"}
 DECKUNG = 17      # höchste Deckkraft (von 255)
 for name, p in QUELLEN.items():
     im = Image.open(p).convert("RGBA")
     im = im.crop(im.getchannel("A").getbbox())
-    if name in ("reichstag", "senat"):      # nur das Gebäude, ohne Schriftzug
-        im = im.crop((0, 0, im.width, round(im.height * (.82 if name == "reichstag" else .86))))
     im = im.resize((640, round(im.height * 640 / im.width)), Image.LANCZOS)
     grau, a = im.convert("L"), im.getchannel("A")
     grund = 0 if a.getextrema()[0] == 255 or name == "regierung" else .12      # Vorlagen mit weißem Hintergrund: kein Kasten
