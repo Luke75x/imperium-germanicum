@@ -348,7 +348,7 @@
       b.addEventListener("click", function () {
         var f = b.getAttribute("data-doc-filter");
         docTabs.forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        docs.forEach(function (d) { d.hidden = f !== "alle" && d.getAttribute("data-issuer") !== f; });
+        docs.forEach(function (d) { d.hidden = f !== "alle" && d.getAttribute("data-issuer").split("|").indexOf(f) < 0; });
       });
     });
   }

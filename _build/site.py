@@ -1287,26 +1287,45 @@ ERLASSE = [
 ]
 
 
-# Neue Einträge aus dem Reichsgesetzblatt (Discord-Forum), vom Bot nach Bestätigung des Kaisers aufgenommen (gesetzblatt.py)
+# Neue Einträge aus dem Reichsgesetzblatt (Discord-Forum), vom Bot nach Bestätigung per DM aufgenommen (gesetzblatt.py)
 GESETZBLATT_FILE = os.path.join(HERE, "gesetzblatt.json")
 GESETZBLATT = json.load(open(GESETZBLATT_FILE, encoding="utf-8")) if os.path.exists(GESETZBLATT_FILE) else []
 
 
+def gesetzblatt_tags(e):
+    return e.get("tags") or [e["art"]]
+
+
 def gesetzblatt_card(n, e):
-    href = asset(e["dateien"][0]) if e["dateien"] else e["links"][0] if e["links"] else ""
-    cap = f"{e['art']} – {e['titel']}"
+    """Karte wie bei den älteren Erlassen: erste Seite in der Lightbox, weitere Seiten unsichtbar dahinter; Tags aus Discord."""
+    tags = gesetzblatt_tags(e)
+    cap = f"{' · '.join(tags)} – {e['titel']}"
+    filt = esc("|".join(tags))
+    seiten = e.get("seiten") or []
     sheet = (f'<span class="sheet">{img(e["vorschau"], cap, "(min-width: 1000px) 25vw, (min-width: 520px) 50vw, 100vw")}</span>'
              if e["vorschau"] else f'<span class="sheet contain">{img(LOGO, "")}</span>')
-    inner = (f'{sheet}<span class="meta"><strong>{esc(e["art"])}</strong><span>Nr. {n:02d}</span></span>'
+    inner = (f'{sheet}<span class="meta"><span class="tags">{"".join(f"<strong>{esc(t)}</strong>" for t in tags)}</span>'
+             f'<span class="nr">Nr. {n:02d}</span></span>'
              f'<span style="display:block;font:500 1.125rem/1.3 var(--serif);margin-top:6px">{esc(e["titel"])}</span>')
+
+    def lightbox(s, nr):
+        zusatz = f" ({nr}/{len(seiten)})" if len(seiten) > 1 else ""
+        return (f'href="{esc(asset(s["datei"]))}" data-lightbox data-full="{asset(f"img/{s['bild']}-1280.webp")}" '
+                f'data-caption="{esc(cap + zusatz)}" data-gallery="erlasse" data-issuer="{filt}"')
+
+    if seiten:
+        weitere = "".join(f'<a class="sr-only" tabindex="-1" aria-hidden="true" {lightbox(s, nr)}></a>'
+                          for nr, s in enumerate(seiten[1:], 2))
+        return f'<a class="doc-card reveal" {lightbox(seiten[0], 1)}>{inner}</a>{weitere}'
+    href = asset(e["dateien"][0]) if e["dateien"] else e["links"][0] if e["links"] else ""
     tag = f'a href="{esc(href)}" target="_blank" rel="noopener"' if href else "div"
-    return f'<{tag} class="doc-card reveal" title="{esc(e["text"])}" data-issuer="{esc(e["art"])}">{inner}</{tag.split()[0]}>'
+    return f'<{tag} class="doc-card reveal" data-issuer="{filt}">{inner}</{tag.split()[0]}>'
 
 
 def page_erlasse():
     Ctx.prefix = "../"
     issuers = []
-    for iss in [e["art"] for e in reversed(GESETZBLATT)] + [iss for _, iss, _ in ERLASSE]:
+    for iss in [t for e in reversed(GESETZBLATT) for t in gesetzblatt_tags(e)] + [iss for _, iss, _ in ERLASSE]:
         if iss not in issuers:
             issuers.append(iss)
     btns = '<button type="button" data-doc-filter="alle" aria-pressed="true">Alle</button>' + "".join(

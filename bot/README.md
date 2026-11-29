@@ -6,8 +6,8 @@ Discord-Bot des Imperium Germanicum (discord.py). Wiederhergestellt am 02.11.202
 ## Module
 - `info_kanal.py`: `/info-kanal` (Admins) schreibt „Richtlinien des Servers“ und „Zu welchem Zeitpunkt gilt die Rolle?“
   in den Informationskanal und übernimmt das Regelwerk danach auf die Website (`regelwerk_holen.py` + `deploy.sh`).
-- `gesetzblatt.py`: neuer Beitrag im Reichsgesetzblatt-Forum → DM an den Kaiser → nach Bestätigung auf die Website.
-  Erst aktiv, wenn `GESETZBLATT_FORUM` und `KAISER_ID` in `config.py` gesetzt sind.
+- `gesetzblatt.py`: Träger der Rolle Imperator Rex postet im Reichsgesetzblatt-Forum → DM-Frage an ihn → nach Bestätigung
+  mit Tags und allen Dokumentseiten auf die Website (`/neue-erlasse-und-gesetze/`). Stand: `gesetzblatt_stand.json`.
 - `zollamt.py`: Kaiserliches Zollamt. Beitritt → Visum-Embed in Thread „Erteilte Aufenthaltsvisen“, Austritt → „Aufenthaltvisum
   abgelaufen“ in Thread „Abgelaufene Aufenthaltsvisen“, `/einbürgern @Person` (nur Rolle Zollverwaltung) → Modal mit IC-Name →
   6 Rollen, Umbenennung, Embed in Thread „Erfolgreiche Einbürgerungen“. IDs in `config.py`. Braucht den Members-Intent.

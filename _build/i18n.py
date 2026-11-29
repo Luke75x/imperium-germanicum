@@ -120,7 +120,7 @@ def to_english(doc, path, depth, site_url):
                 el[a] = _tr_plain(el[a])
         for a in FILTER_ATTRS:
             if el.has_attr(a) and el[a] != "alle":
-                el[a] = _tr_plain(el[a])
+                el[a] = "|".join(_tr_plain(t) for t in el[a].split("|"))  # mehrere Tags je Erlass
         if el.name == "meta" and el.get("name") in ("description", "twitter:title") or \
                 (el.name == "meta" and el.get("property") in ("og:title", "og:description")):
             el["content"] = _tr_plain(el["content"])

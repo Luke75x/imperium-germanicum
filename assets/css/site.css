@@ -808,6 +808,10 @@ a.zoom:hover .zoom-hint, a.zoom:focus-visible .zoom-hint { opacity: 1; }
 .doc-card .meta { padding: 16px 2px 0; display: flex; justify-content: space-between; gap: 10px; font-size: .8125rem; color: var(--muted); }
 .doc-card .meta strong { font: 600 .6875rem/1.7 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--navy-800); }
 
+.doc-card .meta .tags { display: flex; flex-wrap: wrap; column-gap: .6em; }
+.doc-card .meta .tags strong:not(:last-child)::after { content: "·"; margin-left: .6em; letter-spacing: 0; }
+.doc-card .meta .nr { white-space: nowrap; }
+
 /* ---------- Lightbox ---------- */
 
 .lightbox { position: fixed; inset: 0; z-index: 200; background: rgba(5, 10, 26, .97); display: grid; grid-template-rows: auto 1fr auto; color: #fff; }

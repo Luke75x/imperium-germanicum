@@ -4,9 +4,11 @@ import os
 GUILD_ID = 1522685223014371479
 INFO_KANAL = 1523117025952661597
 
-# Reichsgesetzblatt (Discord-Forum) und der Kaiser, der neue Einträge per DM bestätigt.
+# Reichsgesetzblatt (Discord-Forum): postet ein Träger der Rolle Imperator Rex, wird er per DM gefragt (gesetzblatt.py).
 # Solange einer der Werte None ist, ist das Modul Gesetzblatt abgeschaltet.
 GESETZBLATT_FORUM = 1561866155273228359  # 📜｜reichsgesetzblatt
+IMPERATOR_REX_ROLLE = 1522685953054081054
+ERLASSE_URL = "https://imperiumgermanicum.de/neue-erlasse-und-gesetze/"
 KAISER_ID = 463089934765391872
 
 # Kaiserliches Zollamt (Kanal 1537221044648022036) mit seinen Threads

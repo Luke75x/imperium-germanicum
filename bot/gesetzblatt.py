@@ -1,15 +1,19 @@
-"""Reichsgesetzblatt: neuer Beitrag im Forum → DM an den Kaiser → nach Bestätigung auf die Website.
+"""Reichsgesetzblatt: Der Träger der Rolle „Imperator Rex“ postet einen Beschluss im Forum → Frage per DM → Website.
 
-Ablauf (vgl. _build/gesetzblatt.py der Website): Der Bot lädt Text und Anhänge des Eröffnungsbeitrags in einen
-Ordner mit eintrag.json, ruft _build/gesetzblatt.py auf und danach deploy.sh.
-Die Knöpfe in der DM tragen die Thread-ID in der custom_id und funktionieren daher auch nach einem Neustart.
-
-Abgeschaltet, solange GESETZBLATT_FORUM oder KAISER_ID in config.py fehlen.
+Ablauf: Nach „Auf die Website“ lädt der Bot Text, Tags und Dokumente des Eröffnungsbeitrags (Anhänge, Discord-Anhanglinks,
+freigegebene Google-Dokumente als PDF) in einen Ordner mit eintrag.json, ruft _build/gesetzblatt.py und danach deploy.sh auf.
+Die Tags werden erst bei der Bestätigung gelesen. Die Knöpfe tragen die Thread-ID in der custom_id und funktionieren auch
+nach einem Neustart. Die zuletzt abgefragte Thread-ID steht in gesetzblatt_stand.json (Betriebsdaten, nicht im Repo);
+Beiträge, die während eines Ausfalls entstehen, werden beim nächsten Start nachgefragt.
 """
+import asyncio
 import json
+import logging
+import os
 import re
 import tempfile
 
+import aiohttp
 import discord
 from discord.ext import commands
 
@@ -17,70 +21,225 @@ import config
 import website
 
 PREFIX = "gesetzblatt:"
-URL = re.compile(r"https?://\S+")
+URL = re.compile(r"https?://[^\s<>()]+")
+GOOGLE = re.compile(r"https://docs\.google\.com/(document|spreadsheets|presentation)/d/([\w-]{20,})")
+ANHANG = re.compile(r"https://(?:cdn|media)\.discordapp\.(?:com|net)/attachments/\d+/\d+/([^?\s]+)")
+ERLAUBT = (".pdf", ".png", ".jpg", ".jpeg", ".webp")
+MAX_BYTES = 30 * 1024 * 1024
+STAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gesetzblatt_stand.json")
+log = logging.getLogger("imperium-bot.gesetzblatt")
+
+
+def dateiname(name, vorhanden):
+    name = re.sub(r"[^\w.-]+", "_", os.path.basename(name)).lstrip(".") or "dokument"
+    stamm, endung = os.path.splitext(name)
+    stamm, n, frei = stamm[:100], 1, stamm[:100] + endung
+    while frei.lower() in (v.lower() for v in vorhanden):
+        n += 1
+        frei = f"{stamm}-{n}{endung}"
+    return frei
+
+
+def stand_lesen():
+    try:
+        with open(STAND, encoding="utf-8") as fh:
+            return int(json.load(fh)["letzte"])
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def stand_schreiben(tid):
+    with open(STAND + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"letzte": tid}, fh)
+    os.replace(STAND + ".tmp", STAND)
 
 
 class Gesetzblatt(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self.deploy_sperre = asyncio.Lock()
+        self.frage_sperre = asyncio.Lock()
+        self.laufend = set()
+
+    def forum(self):
+        return self.bot.get_channel(config.GESETZBLATT_FORUM)
+
+    async def ist_berechtigt(self, user_id):
+        guild = self.bot.get_guild(config.GUILD_ID)
+        try:
+            member = guild.get_member(user_id) or await guild.fetch_member(user_id)
+        except discord.NotFound:
+            return False
+        return member.get_role(config.IMPERATOR_REX_ROLLE) is not None
 
     @commands.Cog.listener()
     async def on_thread_create(self, thread: discord.Thread):
-        if thread.parent_id != config.GESETZBLATT_FORUM:
+        if thread.parent_id == config.GESETZBLATT_FORUM:
+            await self.fragen(thread)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        forum = self.forum()
+        if not forum:
+            log.error("Forum Reichsgesetzblatt nicht gefunden")
             return
-        kaiser = await self.bot.fetch_user(config.KAISER_ID)
-        knoepfe = discord.ui.View(timeout=None)
-        knoepfe.add_item(discord.ui.Button(label="Auf die Website", style=discord.ButtonStyle.success,
-                                           custom_id=f"{PREFIX}ja:{thread.id}"))
-        knoepfe.add_item(discord.ui.Button(label="Nicht aufnehmen", style=discord.ButtonStyle.secondary,
-                                           custom_id=f"{PREFIX}nein:{thread.id}"))
-        await kaiser.send(f"Neuer Eintrag im Reichsgesetzblatt: **{thread.name}**\n{thread.jump_url}\n"
-                          "Soll er unter „Neue Erlasse und Gesetze“ auf der Website erscheinen?", view=knoepfe)
+        if stand_lesen() is None:  # erster Start: vorhandene Beiträge nicht nachfragen
+            stand_schreiben(max([t.id for t in forum.threads] + [forum.last_message_id or 0]))
+            return
+        for thread in sorted(forum.threads, key=lambda t: t.id):
+            await self.fragen(thread)
+
+    async def fragen(self, thread):
+        async with self.frage_sperre:
+            if thread.id <= (stand_lesen() or 0):
+                return
+            try:
+                if await self.ist_berechtigt(thread.owner_id):
+                    await self.dm_senden(thread)
+                    log.info("Beschluss %s: Frage an %s gesendet", thread.id, thread.owner_id)
+            except discord.Forbidden:
+                log.warning("Beschluss %s: DM an %s nicht möglich", thread.id, thread.owner_id)
+            except discord.HTTPException:
+                log.exception("Beschluss %s: Frage fehlgeschlagen", thread.id)
+                return  # Stand bleibt, beim nächsten Verbinden neuer Versuch
+            stand_schreiben(thread.id)
+
+    async def dm_senden(self, thread):
+        user = await self.bot.fetch_user(thread.owner_id)
+        tags = ", ".join(t.name for t in thread.applied_tags) or "keine"
+        await user.send(f"Neuer Beschluss im Reichsgesetzblatt: **{discord.utils.escape_markdown(thread.name)}**\n"
+                        f"Tags: {tags}\n{thread.jump_url}\n\n"
+                        "Soll der neue Beschluss auf der Website unter „Neue Erlasse und Gesetze“ eingefügt werden?",
+                        view=self.knoepfe(thread.id))
+
+    @staticmethod
+    def knoepfe(tid, ja="Auf die Website"):
+        view = discord.ui.View(timeout=None)
+        view.add_item(discord.ui.Button(label=ja, style=discord.ButtonStyle.success, custom_id=f"{PREFIX}ja:{tid}"))
+        view.add_item(discord.ui.Button(label="Nicht aufnehmen", style=discord.ButtonStyle.secondary,
+                                        custom_id=f"{PREFIX}nein:{tid}"))
+        return view
 
     @commands.Cog.listener()
     async def on_interaction(self, inter: discord.Interaction):
         cid = (inter.data or {}).get("custom_id", "")
         if inter.type != discord.InteractionType.component or not cid.startswith(PREFIX):
             return
-        if inter.user.id != config.KAISER_ID:
-            await inter.response.send_message("Nur der Kaiser kann das entscheiden.", ephemeral=True)
-            return
         aktion, tid = cid[len(PREFIX):].split(":")
-        if aktion == "nein":
-            await inter.response.edit_message(content=inter.message.content + "\n\n✗ Nicht aufgenommen.", view=None)
+        tid = int(tid)
+        text = inter.message.content.split("\n\n✗ ")[0]  # alter Fehlertext fällt beim zweiten Versuch weg
+        if tid in self.laufend:
+            await inter.response.send_message("Der Beschluss wird gerade aufgenommen.", ephemeral=True)
             return
+        self.laufend.add(tid)
+        try:
+            # sofort antworten: die Rollenprüfung kann länger als die 3 Sekunden von Discord dauern
+            await inter.response.edit_message(content=text + "\n\n… einen Moment.", view=None)
+            if not await self.ist_berechtigt(inter.user.id):
+                await inter.edit_original_response(content=text + "\n\n✗ Das kann nur der Imperator Rex entscheiden.")
+            elif aktion == "nein":
+                await inter.edit_original_response(content=text + "\n\n✗ Nicht aufgenommen.")
+            else:
+                await self.uebernehmen(inter, tid, text)
+        finally:
+            self.laufend.discard(tid)
 
-        await inter.response.edit_message(content=inter.message.content + "\n\n… wird aufgenommen.", view=None)
-        ok, log = await self.aufnehmen(int(tid))
-        ergebnis = "✓ Auf der Website veröffentlicht." if ok else f"✗ Fehler:\n```\n{log[-1500:]}\n```"
-        await inter.edit_original_response(content=inter.message.content.replace("… wird aufgenommen.", ergebnis))
+    async def uebernehmen(self, inter, tid, text):
+        await inter.edit_original_response(content=text + "\n\n… wird aufgenommen.")
+        try:
+            ok, ausgabe = await self.aufnehmen(tid)
+        except discord.NotFound:
+            ok, ausgabe = False, "Der Beitrag wurde in Discord gelöscht."
+        except Exception as fehler:  # dem Kaiser melden statt stumm hängen zu bleiben
+            log.exception("Beschluss %s: Aufnahme fehlgeschlagen", tid)
+            ok, ausgabe = False, f"{type(fehler).__name__}: {fehler}"
+        if ok:
+            log.info("Beschluss %s auf der Website veröffentlicht", tid)
+            ergebnis, view = f"✓ Auf der Website veröffentlicht: {config.ERLASSE_URL}" + (f"\n{ausgabe}" if ausgabe else ""), None
+        else:
+            log.error("Beschluss %s: %s", tid, ausgabe)
+            ergebnis, view = f"✗ Fehler:\n```\n{ausgabe[-1200:]}\n```", self.knoepfe(tid, "Erneut versuchen")
+        await inter.edit_original_response(content=f"{text}\n\n{ergebnis}", view=view)
+
+    async def dokument_laden(self, sitzung, link, ordner, dateien):
+        """Lädt einen Discord-Anhang oder ein freigegebenes Google-Dokument; gibt True zurück, wenn es geklappt hat."""
+        google, anhang = GOOGLE.match(link), ANHANG.match(link)
+        if google:
+            art, gid = google.groups()
+            ende = "export/pdf" if art == "presentation" else "export?format=pdf"
+            url, name = f"https://docs.google.com/{art}/d/{gid}/{ende}", f"{art}.pdf"
+        elif anhang and anhang.group(1).lower().endswith(ERLAUBT):
+            # Anhanglinks laufen nach einem Tag ab, Discord stellt sie neu aus
+            daten = await self.bot.http.request(discord.http.Route("POST", "/attachments/refresh-urls"),
+                                                json={"attachment_urls": [link]})
+            url, name = daten["refreshed_urls"][0]["refreshed"], anhang.group(1)
+        else:
+            return False
+        async with sitzung.get(url) as antwort:
+            if antwort.status != 200:
+                return False
+            inhalt = bytearray()
+            async for stueck in antwort.content.iter_chunked(1 << 16):
+                inhalt += stueck
+                if len(inhalt) > MAX_BYTES:
+                    return False
+        if google and not inhalt.startswith(b"%PDF"):  # nicht freigegeben: Anmeldeseite statt PDF
+            return False
+        name = dateiname(name, dateien)
+        with open(os.path.join(ordner, name), "wb") as fh:
+            fh.write(inhalt)
+        dateien.append(name)
+        return True
+
+    async def eintrag_bauen(self, thread, start, ordner):
+        dateien, links, hinweise = [], [], []
+        for a in start.attachments:
+            if not a.filename.lower().endswith(ERLAUBT):
+                hinweise.append(f"Anhang „{a.filename}“ wurde nicht übernommen (nur PDF und Bilder).")
+            elif a.size > MAX_BYTES:
+                hinweise.append(f"Anhang „{a.filename}“ wurde nicht übernommen (größer als 30 MB).")
+            else:
+                name = dateiname(a.filename, dateien)
+                await a.save(os.path.join(ordner, name))
+                dateien.append(name)
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as sitzung:
+            for link in dict.fromkeys(URL.findall(start.content)):
+                try:
+                    geladen = await self.dokument_laden(sitzung, link, ordner, dateien)
+                except (aiohttp.ClientError, asyncio.TimeoutError, discord.HTTPException, KeyError, IndexError):
+                    geladen = False
+                if geladen:
+                    continue
+                if ANHANG.match(link):
+                    hinweise.append("Ein Discord-Anhang aus dem Text konnte nicht geladen werden.")
+                else:
+                    if GOOGLE.match(link):
+                        hinweise.append("Ein Google-Dokument ist nicht öffentlich freigegeben und wurde nur verlinkt.")
+                    links.append(link)
+        return {
+            "id": str(thread.id),
+            "titel": thread.name,
+            "tags": [t.name for t in thread.applied_tags],
+            "text": URL.sub("", start.content).strip(),
+            "datum": thread.created_at.date().isoformat(),
+            "dateien": dateien,
+            "links": links,
+        }, hinweise
 
     async def aufnehmen(self, tid):
-        thread = self.bot.get_channel(tid) or await self.bot.fetch_channel(tid)
+        thread = await self.bot.fetch_channel(tid)  # frisch laden, damit die Tags aktuell sind
         start = await thread.fetch_message(thread.id)
-        tags = [t.name for t in thread.applied_tags]
-        with tempfile.TemporaryDirectory(prefix="gesetzblatt-") as ordner:
-            dateien = []
-            for a in start.attachments:
-                await a.save(f"{ordner}/{a.filename}")
-                dateien.append(a.filename)
-            eintrag = {
-                "id": str(thread.id),
-                "titel": thread.name,
-                "art": tags[0] if tags else "Erlass",
-                "text": URL.sub("", start.content).strip(),
-                "datum": thread.created_at.date().isoformat(),
-                "dateien": dateien,
-                "links": URL.findall(start.content),
-            }
-            with open(f"{ordner}/eintrag.json", "w", encoding="utf-8") as fh:
-                json.dump(eintrag, fh, ensure_ascii=False)
-            ok, log = await website.gesetzblatt_aufnehmen(ordner)
-        if ok:
-            ok, log = await website.deploy()
-        return ok, log
+        async with self.deploy_sperre:
+            with tempfile.TemporaryDirectory(prefix="gesetzblatt-") as ordner:
+                eintrag, hinweise = await self.eintrag_bauen(thread, start, ordner)
+                with open(f"{ordner}/eintrag.json", "w", encoding="utf-8") as fh:
+                    json.dump(eintrag, fh, ensure_ascii=False)
+                ok, ausgabe = await website.gesetzblatt_aufnehmen(ordner)
+            if ok:
+                ok, ausgabe = await website.deploy()
+        return ok, "\n".join(hinweise) if ok else ausgabe
 
 
 async def setup(bot):
-    if config.GESETZBLATT_FORUM and config.KAISER_ID:
+    if config.GESETZBLATT_FORUM and config.IMPERATOR_REX_ROLLE:
         await bot.add_cog(Gesetzblatt(bot))
