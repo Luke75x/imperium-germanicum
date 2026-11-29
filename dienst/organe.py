@@ -126,7 +126,7 @@ ORGANE = {
         "lead": "Das Gremium der führenden Generale und Admirale aus allen Gliederstaaten, von Seiner Majestät mit der Führung der kaiserlichen Streitkräfte betraut.",
         "mitglieder": ("oberkommando", "Das Oberkommando", "Das gegenwärtige Oberkommando"), "aufgaben_titel": "Aufgaben und Führung",
         "mitglieder_lead": "Der Souverän ist Oberbefehlshaber der Streitkräfte. In der Praxis nehmen die Stabschefs die Befehls- und Kommandogewalt wahr.",
-        "leitung_titel": "Das Oberkommando", "start_gruppe": "*",
+        "leitung_titel": "Das Oberkommando", "start_gruppe": "*", "hierarchie": True,
         "aemter": [("Der Oberbefehlshaber", "Oberbefehlshaber der kaiserlichen Streitkräfte", ROLLE_OBERBEFEHL, 1, None),
                    ("Die Stabschefs", "Stabschef der kaiserlichen Armee", ROLLE_HEER, 1, None), ("Die Stabschefs", "Stabschef der kaiserlichen Marine", ROLLE_MARINE, 1, None),
                    ("Die Stabschefs", "Stabschef der kaiserlichen Luftwaffe", ROLLE_LUFT, 1, None),
@@ -153,6 +153,18 @@ CSS = """<style>
 .or-einleitung{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin:0 0 40px}
 .or-einleitung figure{margin:0}.or-einleitung img{display:block;width:100%;height:auto;border-radius:var(--r)}.or-einleitung figcaption{font-size:13px;color:var(--grau);margin-top:6px}
 @media(max-width:760px){.or-einleitung{grid-template-columns:1fr}}
+.or-baum{--kl:#aeb6c2;margin:22px 0 30px}
+.or-baum .or-spitze{display:flex;justify-content:center;gap:18px}.or-baum .or-spitze .kb-karte{width:min(100%,270px)}
+.or-baum .or-stamm{width:2px;height:32px;margin:0 auto;background:var(--kl)}
+.or-baum .or-reihe{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.or-baum .or-ast{position:relative;padding:32px 9px 0;display:flex}.or-baum .or-ast>.kb-karte{width:100%}
+.or-baum .or-ast::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--kl)}
+.or-baum .or-ast:first-child::before{left:calc(50% - 1px)}.or-baum .or-ast:last-child::before{right:calc(50% - 1px)}
+.or-baum .or-ast::after{content:"";position:absolute;top:0;left:calc(50% - 1px);width:2px;height:32px;background:var(--kl)}
+@media(max-width:760px){.or-baum .or-reihe{grid-template-columns:1fr;border-left:2px solid var(--kl);margin-left:4px;gap:16px;padding:16px 0 0}
+ .or-baum .or-stamm{margin-left:4px;height:20px}.or-baum .or-spitze .kb-karte{width:100%}.or-baum .or-ast{padding:0 0 0 20px}
+ .or-baum .or-ast::before,.or-baum .or-ast:first-child::before,.or-baum .or-ast:last-child::before{left:0;right:auto;top:50%;width:20px;height:2px}
+ .or-baum .or-ast::after{display:none}}
 .or-weg{list-style:none;counter-reset:w;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
 .or-weg li{counter-increment:w;border:1px solid var(--linie);border-radius:var(--r);background:#fff;padding:16px 18px}
 .or-weg b{display:block;font-size:16px;margin:0 0 4px}.or-weg b::before{content:counter(w) ". ";color:var(--grau);font-weight:500}.or-weg span{font-size:14px;color:#50555d}
@@ -264,10 +276,22 @@ def karten(o, bes, gruppe):
     return f'<div class="kb-raster">{out}</div>' if out else '<p class="leer">Zurzeit unbesetzt.</p>'
 
 
+def hierarchie(o, bes):
+    """Befehlskette als Baum: erste Gruppe an der Spitze, alle übrigen Ämter darunter (Oberkommando)."""
+    def liste(xs):
+        return [x for _, a, sitze, leute in xs for x in [karte(o, i, n, a) for i, n in leute] + ([leere_karte(a, (sitze or 0) - len(leute))] if (sitze or 0) > len(leute) else [])]
+    spitze = liste([b for b in bes if b[0] == bes[0][0]])
+    reihe = liste([b for b in bes if b[0] != bes[0][0]])
+    return (f'<div class="or-baum"><div class="or-spitze">{"".join(spitze)}</div><div class="or-stamm"></div>'
+            f'<div class="or-reihe" style="--n:{len(reihe)}">' + "".join(f'<div class="or-ast">{x}</div>' for x in reihe) + "</div></div>")
+
+
 async def mitglieder(request):
     k, o = await anmeldung.konto(request), organ(request)
     bes = await besetzung(request, o)
     teile = "".join(f'<section class="rg-abschnitt"><h2>{esc(g)}</h2>{karten(o, bes, g)}</section>' for g in dict.fromkeys(b[0] for b in bes))
+    if o.get("hierarchie"):
+        teile = hierarchie(o, bes)
     if o["schl"] == "reichstag":
         teile += ('<section class="rg-abschnitt rg-text"><h2>Die Reichsregierung im Reichstag</h2><p>Der Kanzler der Krone vertritt das Reich im Reichstag in seiner Funktion '
                   f'als Leiter der <a href="{R.PFAD}">Reichsregierung</a>.</p></section>')
@@ -339,9 +363,10 @@ async def start(request):
     band = '<div class="kz-band">' + "".join(f"<div><small>{esc(a)}</small><b>{esc(t)}</b><span>{esc(z)}</span></div>" for a, t, z in o["band"]) + "</div>"
     einl = f'<div class="or-einleitung"><div class="rg-text">{R._absaetze(*map(esc, o["text"]))}</div>{_bild(o["sitz"][1], o["sitz"][0])}</div>'
     bes = await besetzung(request, o)
+    baum = hierarchie(o, bes) if o.get("hierarchie") else ""
     if o["start_gruppe"] == "*":       # alle Ämter in einer Reihe
         bes = [("*",) + x[1:] for x in bes]
-    leitung = (f'<section class="rg-abschnitt"><h2>{esc(o["leitung_titel"])} <a href="{b}{ms}/">Alle Mitglieder</a></h2>{karten(o, bes, o["start_gruppe"])}</section>')
+    leitung = (f'<section class="rg-abschnitt"><h2>{esc(o["leitung_titel"])} <a href="{b}{ms}/">Alle Mitglieder</a></h2>{baum or karten(o, bes, o["start_gruppe"])}</section>')
     auf = (f'<section class="rg-abschnitt"><h2>{esc(o["aufgaben_titel"])} <a href="{b}aufgaben/">Mehr erfahren</a></h2><ul class="rg-text">'
            + "".join(f"<li>{esc(a)}</li>" for a in o["aufgaben"]) + "</ul></section>")
     akt = R._meldungen_von(con, o["schl"])[:3]
