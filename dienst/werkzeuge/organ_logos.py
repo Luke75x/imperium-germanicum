@@ -16,6 +16,7 @@ AUS = os.path.join(WURZEL, "amt_logos")
 WEB = "/var/www/imperium/assets/img/"
 # Schlüssel: (Bild im Logo, Emblem, Zeilen, Höhe des Bildes im Logo)
 ORGANE = {
+    # Emblem und Icon des Reichstags kommen seit 29.11.2026 aus reichstag_emblem.py (danach erneut ausführen)
     "reichstag": (os.path.join(GRUND, "adler.png"), WEB + "i9aaec4e5a4cd55cd-1280.webp", ["Der", "Reichstag"], 186),
     "senat": (os.path.join(GRUND, "adler.png"), WEB + "i0ed2170b7ed819f2-1280.webp", ["Der kaiserliche", "Senat"], 186),
     "reichsgerichtshof": (os.path.join(GRUND, "reichsgerichtshof.webp"),) * 2 + (["Der", "Reichsgerichtshof"], 300),

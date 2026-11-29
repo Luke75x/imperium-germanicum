@@ -153,6 +153,8 @@ CSS = """<style>
 .or-einleitung{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin:0 0 40px}
 .or-einleitung figure{margin:0}.or-einleitung img{display:block;width:100%;height:auto;border-radius:var(--r)}.or-einleitung figcaption{font-size:13px;color:var(--grau);margin-top:6px}
 @media(max-width:760px){.or-einleitung{grid-template-columns:1fr}}
+.rg-held .rg-held-bild img.or-emblem[src*=emblemreichstag]{height:auto;width:min(100%,300px);filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.rw-fuss img.or-fuss[src*=emblemreichstag]{height:96px;filter:drop-shadow(.6px 0 0 #fff) drop-shadow(-.6px 0 0 #fff) drop-shadow(0 .6px 0 #fff) drop-shadow(0 -.6px 0 #fff)}
 .or-baum{--kl:#aeb6c2;margin:22px 0 30px}
 .or-baum .or-spitze{display:flex;justify-content:center;gap:18px}.or-baum .or-spitze .kb-karte{width:min(100%,270px)}
 .or-baum .or-stamm{width:2px;height:32px;margin:0 auto;background:var(--kl)}
@@ -219,7 +221,7 @@ def _fuss(o):
     b = o["basis"]
     li = lambda xs: "".join(f'<li><a href="{esc(u)}">{esc(t)}</a></li>' for t, u in xs)
     andere = [(x["name"], x["basis"]) for x in ORGANE.values() if x is not o]
-    return (f'<footer class="rw-fuss"><div class="rw-wrap rw-spalten"><div><img class="or-fuss" src="{R.PFAD}logo/emblem{o["schl"]}.png" alt="">'
+    return (f'<footer class="rw-fuss"><div class="rw-wrap rw-spalten"><div><img class="or-fuss" src="{R.PFAD}logo/emblem{o["schl"]}.png?v={_icon_v(o)}" alt="">'
             f'<p style="margin:0">{esc(o["lead"])}</p></div>'
             f'<div><h3>Die Organe des Reiches</h3><ul class="rw-min">{li([("Der Souverän", "/der-souveraen/"), ("Die Reichsregierung", R.PFAD)] + andere)}</ul></div>'
             f'<div><h3>Service</h3><ul>{li([("Aktuelles", b + "aktuelles/"), (mt, b + ms + "/"), ("Suche", b + "suche/"), ("Imperiale Charta", "/informationen/imperiale-charta/"), ("imperiumgermanicum.de", "/"), ("Kontakt", "/kontakt/")])}</ul></div></div>'
@@ -363,7 +365,7 @@ async def start(request):
                else f'<a class="btn zweit" href="{b}aktuelles/">{ic("newspaper")}Aktuelles</a>')
     held = (f'<div class="rg-held"><div class="rg-held-text"><h2>{esc(o["name"])}</h2><p>{esc(o["lead"])}</p><div class="rg-knoepfe">'
             f'<a class="btn" href="{b}{ms}/">{ic("users")}{esc(mt)}</a><a class="btn zweit" href="{b}aufgaben/">{ic("landmark")}{esc(o["aufgaben_titel"])}</a>{dritter}</div></div>'
-            f'<div class="rg-held-bild"><img class="or-emblem" src="{R.PFAD}logo/emblem{o["schl"]}.png" alt=""></div></div>')
+            f'<div class="rg-held-bild"><img class="or-emblem" src="{R.PFAD}logo/emblem{o["schl"]}.png?v={_icon_v(o)}" alt=""></div></div>')
     band = '<div class="kz-band">' + "".join(f"<div><small>{esc(a)}</small><b>{esc(t)}</b><span>{esc(z)}</span></div>" for a, t, z in o["band"]) + "</div>"
     einl = f'<div class="or-einleitung"><div class="rg-text">{R._absaetze(*map(esc, o["text"]))}</div>{_bild(o["sitz"][1], o["sitz"][0])}</div>'
     bes = await besetzung(request, o)
