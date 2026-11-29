@@ -173,6 +173,7 @@ CSS = """<style>
 .rg-held .rg-held-bild .or-emblem{height:clamp(170px,22vw,250px);width:auto;max-width:100%;padding:16px 20px;object-fit:contain}
 .rw-fuss img.or-fuss{filter:none;height:84px;opacity:1}
 .rw-logo img.or-reichstag,.rw-logo img.or-senat{height:57px}.rw-logo img.or-reichsgerichtshof,.rw-logo img.or-stabschefs{height:76px}
+.rw-logo img.or-gebaeude{height:104px;margin:8px 0}@media(max-width:860px){.rw-logo img.or-gebaeude{height:74px}}
 @media(max-width:860px){.rw-logo img.or-reichstag,.rw-logo img.or-senat{height:43px}.rw-logo img.or-reichsgerichtshof,.rw-logo img.or-stabschefs{height:57px}}
 @media(min-width:1000px){main .kb-raster{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:760px){.rw-nav a{padding:12px 10px 10px;font-size:14.5px}}
@@ -199,7 +200,10 @@ def portal(o, k):
         nav.append((o["intern"][0], o["intern"][1], "o-intern"))
     if darf_schreiben(k, o):
         nav.append(("Redaktion", "redaktion/", "o-redaktion"))
-    return {"basis": o["basis"], "logo": "organ" + o["schl"], "logo_klasse": "or-" + o["schl"], "name": o["name"], "start": o["name"], "suche_url": o["basis"] + "suche/",
+    logo = "gebaeude" + o["schl"]      # Gebäudelogo im Kopf (Nutzervorgabe 29.11.2026); Siegel/Emblem bleibt in Fußleiste und Aufmacher
+    if not os.path.isfile(os.path.join(R.LOGO_ORDNER, logo + "-kopf.png")):
+        logo = "organ" + o["schl"]
+    return {"basis": o["basis"], "logo": logo, "logo_klasse": "or-gebaeude" if logo.startswith("gebaeude") else "or-" + o["schl"], "name": o["name"], "start": o["name"], "suche_url": o["basis"] + "suche/",
             "nav": [(t, u, [(s, t, u)]) for t, u, s in nav], "eigen": True, "icon": f'{R.PFAD}logo/icon{o["schl"]}.png?v={_icon_v(o)}', "fuss": _fuss(o)}
 
 
