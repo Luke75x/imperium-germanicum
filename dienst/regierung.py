@@ -102,7 +102,7 @@ CSS = """<style>
 main .rg-held h2,main .rg-held .rg-held-text h2{border:0!important;color:#fff!important;font-size:clamp(22px,3vw,30px)!important;line-height:1.2!important;margin:10px 0 12px!important;padding:0!important;text-transform:none!important;letter-spacing:-.01em!important;font-weight:650!important;display:block!important}
 .rg-held p{color:rgba(255,255,255,.82);margin:0 0 16px;font-size:15.5px}.rg-held .rg-datum{color:rgba(255,255,255,.65)}
 .rg-held .rg-held-bild{display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.14),transparent 65%);padding:24px}
-.rg-held .rg-held-bild img{width:min(100%,210px);height:auto;background:#f7f8fa;padding:20px 24px;border-radius:18px;box-shadow:0 14px 34px -14px rgba(0,0,0,.55),inset 0 1px 0 #fff;box-sizing:content-box}
+.rg-held .rg-held-bild img{width:min(100%,250px);height:auto;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 .rg-held .rg-knoepfe{margin-top:6px}
 html:root .rg-held .btn{background:#fff;color:var(--kopf);border-color:#fff}
 html:root .rg-held .btn.zweit{background:transparent;color:#fff;border-color:rgba(255,255,255,.45);box-shadow:none}
@@ -1159,7 +1159,7 @@ KANZLEI_CSS = """<style>
 @media(max-width:700px){.kz-band>div{border-right:0;border-bottom:1px solid var(--linie)}.kz-band>div:last-child{border-bottom:0}}
 .kz-zitat{margin:44px 0;padding:30px clamp(20px,5vw,56px);border-radius:var(--r);background:var(--kopf);color:#fff;display:grid;
  grid-template-columns:auto 1fr;gap:22px;align-items:center}
-.kz-zitat img{width:74px;height:auto;background:#f7f8fa;padding:10px;border-radius:14px}
+.kz-zitat img{width:90px;height:auto;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 .kz-zitat p{margin:0;font-size:clamp(16px,1.8vw,19px);line-height:1.5}.kz-zitat small{display:block;margin-top:8px;color:rgba(255,255,255,.65);font-size:13px}
 @media(max-width:600px){.kz-zitat{grid-template-columns:1fr}}
 </style>"""

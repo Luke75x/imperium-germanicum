@@ -145,7 +145,8 @@ body {
     background-image: url("../img/wappen-wz-hell.webp"), url("../img/wappen-wz-hell.webp");
     background-repeat: no-repeat;
     background-size: 560px auto;
-    background-position: left -280px top 300px, right -280px top 300px;
+    background-position: left -280px top 50%, right -280px top 50%;
+    background-attachment: fixed;   /* beim Scrollen immer zu sehen, wie auf /regierung/ */
   }
   :root[data-theme="dark"] body { background-image: url("../img/wappen-wz-dunkel.webp"), url("../img/wappen-wz-dunkel.webp"); }
 }
