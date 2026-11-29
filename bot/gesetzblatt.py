@@ -5,6 +5,9 @@ freigegebene Google-Dokumente als PDF) in einen Ordner mit eintrag.json, ruft _b
 Die Tags werden erst bei der Bestätigung gelesen. Die Knöpfe tragen die Thread-ID in der custom_id und funktionieren auch
 nach einem Neustart. Die zuletzt abgefragte Thread-ID steht in gesetzblatt_stand.json (Betriebsdaten, nicht im Repo);
 Beiträge, die während eines Ausfalls entstehen, werden beim nächsten Start nachgefragt.
+
+Ist ein Beschluss auf der Website, übernimmt der Bot Änderungen seiner Tags von selbst (auch die während eines Ausfalls).
+/aktualisieren im Beitrag liest alles neu ein: Titel, Text, Tags, Dokumente und den Zeitpunkt der Veröffentlichung.
 """
 import asyncio
 import json
@@ -12,9 +15,11 @@ import logging
 import os
 import re
 import tempfile
+from zoneinfo import ZoneInfo
 
 import aiohttp
 import discord
+from discord import app_commands
 from discord.ext import commands
 
 import config
@@ -24,6 +29,7 @@ PREFIX = "gesetzblatt:"
 URL = re.compile(r"https?://[^\s<>()]+")
 GOOGLE = re.compile(r"https://docs\.google\.com/(document|spreadsheets|presentation)/d/([\w-]{20,})")
 ANHANG = re.compile(r"https://(?:cdn|media)\.discordapp\.(?:com|net)/attachments/\d+/\d+/([^?\s]+)")
+BERLIN = ZoneInfo("Europe/Berlin")
 ERLAUBT = (".pdf", ".png", ".jpg", ".jpeg", ".webp")
 MAX_BYTES = 30 * 1024 * 1024
 STAND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gesetzblatt_stand.json")
@@ -38,6 +44,19 @@ def dateiname(name, vorhanden):
         n += 1
         frei = f"{stamm}-{n}{endung}"
     return frei
+
+
+def eintraege():
+    try:
+        with open(os.path.join(config.WEBSITE_DIR, "_build", "gesetzblatt.json"), encoding="utf-8") as fh:
+            return {int(e["id"]): e for e in json.load(fh)}
+    except FileNotFoundError:
+        return {}
+
+
+def veroeffentlicht(tid):
+    """Eintrag des Beschlusses auf der Website oder None."""
+    return eintraege().get(tid)
 
 
 def stand_lesen():
@@ -64,13 +83,13 @@ class Gesetzblatt(commands.Cog):
     def forum(self):
         return self.bot.get_channel(config.GESETZBLATT_FORUM)
 
-    async def ist_berechtigt(self, user_id):
+    async def ist_berechtigt(self, user_id, rollen=(config.IMPERATOR_REX_ROLLE,)):
         guild = self.bot.get_guild(config.GUILD_ID)
         try:
             member = guild.get_member(user_id) or await guild.fetch_member(user_id)
         except discord.NotFound:
             return False
-        return member.get_role(config.IMPERATOR_REX_ROLLE) is not None
+        return any(member.get_role(r) for r in rollen)
 
     @commands.Cog.listener()
     async def on_thread_create(self, thread: discord.Thread):
@@ -85,9 +104,86 @@ class Gesetzblatt(commands.Cog):
             return
         if stand_lesen() is None:  # erster Start: vorhandene Beiträge nicht nachfragen
             stand_schreiben(max([t.id for t in forum.threads] + [forum.last_message_id or 0]))
-            return
         for thread in sorted(forum.threads, key=lambda t: t.id):
             await self.fragen(thread)
+        for tid in eintraege():
+            await self.tags_abgleichen(tid)
+
+    @commands.Cog.listener()
+    async def on_raw_thread_update(self, payload: discord.RawThreadUpdateEvent):  # raw: auch für archivierte Beiträge
+        if payload.parent_id == config.GESETZBLATT_FORUM and veroeffentlicht(payload.thread_id):
+            await self.tags_abgleichen(payload.thread_id)
+
+    async def tags_abgleichen(self, tid):
+        """Übernimmt geänderte Tags eines veröffentlichten Beschlusses; Text und Dokumente bleiben, wie sie bestätigt wurden."""
+        async with self.deploy_sperre:
+            eintrag = veroeffentlicht(tid)
+            if not eintrag:
+                return
+            try:
+                thread = await self.bot.fetch_channel(tid)
+            except discord.HTTPException as fehler:
+                log.warning("Beschluss %s: Tags nicht lesbar (%s)", tid, fehler)
+                return
+            alt, neu = eintrag["tags"], [t.name for t in thread.applied_tags] or ["Erlass"]
+            if set(alt) == set(neu):
+                return
+            ok, ausgabe = await website.gesetzblatt_tags(tid, neu)
+            if ok:
+                ok, ausgabe = await website.deploy()
+                if not ok:  # zurücksetzen, damit der nächste Abgleich es erneut versucht
+                    await website.gesetzblatt_tags(tid, alt)
+            if ok:
+                log.info("Beschluss %s: Tags %s → %s", tid, alt, neu)
+            else:
+                log.error("Beschluss %s: Tags nicht übernommen: %s", tid, ausgabe)
+
+    @app_commands.command(name="aktualisieren", description="Diesen Beschluss auf der Website neu einlesen (im Reichsgesetzblatt)")
+    @app_commands.guild_only()
+    async def aktualisieren(self, inter: discord.Interaction):
+        rollen = {r.id for r in inter.user.roles}
+        if not rollen & {config.IMPERATOR_REX_ROLLE, config.KANZLER_ROLLE}:
+            await inter.response.send_message("Das können nur der Imperator Rex und der Kanzler der Krone.", ephemeral=True)
+            return
+        if getattr(inter.channel, "parent_id", None) != config.GESETZBLATT_FORUM:
+            await inter.response.send_message("Diesen Befehl bitte in einem Beitrag des Reichsgesetzblatts verwenden.", ephemeral=True)
+            return
+        tid = inter.channel_id
+        if not veroeffentlicht(tid):
+            # aufnehmen darf nur der Imperator Rex, aktualisieren beide
+            if config.IMPERATOR_REX_ROLLE in rollen:
+                await inter.response.send_message("Dieser Beschluss ist noch nicht auf der Website. Soll er eingefügt werden?",
+                                                  view=self.knoepfe(tid), ephemeral=True)
+            else:
+                await inter.response.send_message("Dieser Beschluss ist noch nicht auf der Website. Aufnehmen kann ihn nur der "
+                                                  "Imperator Rex, ebenfalls mit `/aktualisieren`.", ephemeral=True)
+            return
+        if tid in self.laufend:
+            await inter.response.send_message("Der Beschluss wird gerade bearbeitet.", ephemeral=True)
+            return
+        self.laufend.add(tid)
+        try:
+            await inter.response.defer(ephemeral=True, thinking=True)
+            try:
+                ok, ausgabe = await self.aufnehmen(tid, aktualisieren=True)
+            except discord.NotFound:
+                ok, ausgabe = False, "Der Eröffnungsbeitrag wurde in Discord gelöscht."
+            except Exception as fehler:
+                log.exception("Beschluss %s: Aktualisierung fehlgeschlagen", tid)
+                ok, ausgabe = False, f"{type(fehler).__name__}: {fehler}"
+            if ok:
+                e = veroeffentlicht(tid)
+                z = e["zeit"]
+                log.info("Beschluss %s aktualisiert durch %s", tid, inter.user.id)
+                text = (f"✓ Auf der Website aktualisiert: {config.ERLASSE_URL}\n"
+                        f"Veröffentlicht: {z[8:10]}.{z[5:7]}.{z[:4]}, {z[11:16]} Uhr\nTags: {', '.join(e['tags'])}\n"
+                        f"Dokumentseiten: {len(e['seiten'])}" + (f"\n{ausgabe}" if ausgabe else ""))
+            else:
+                log.error("Beschluss %s: %s", tid, ausgabe)
+                text = f"✗ Nicht aktualisiert:\n```\n{ausgabe[-1200:]}\n```"
+            await inter.edit_original_response(content=text)
+        finally:
+            self.laufend.discard(tid)
 
     async def fragen(self, thread):
         async with self.frage_sperre:
@@ -216,22 +312,28 @@ class Gesetzblatt(commands.Cog):
                     if GOOGLE.match(link):
                         hinweise.append("Ein Google-Dokument ist nicht öffentlich freigegeben und wurde nur verlinkt.")
                     links.append(link)
+        zeit = start.created_at.astimezone(BERLIN)
         return {
             "id": str(thread.id),
             "titel": thread.name,
             "tags": [t.name for t in thread.applied_tags],
             "text": URL.sub("", start.content).strip(),
-            "datum": thread.created_at.date().isoformat(),
+            "zeit": zeit.isoformat(timespec="minutes"),
+            "datum": zeit.date().isoformat(),
             "dateien": dateien,
             "links": links,
         }, hinweise
 
-    async def aufnehmen(self, tid):
+    async def aufnehmen(self, tid, aktualisieren=False):
         thread = await self.bot.fetch_channel(tid)  # frisch laden, damit die Tags aktuell sind
         start = await thread.fetch_message(thread.id)
         async with self.deploy_sperre:
             with tempfile.TemporaryDirectory(prefix="gesetzblatt-") as ordner:
                 eintrag, hinweise = await self.eintrag_bauen(thread, start, ordner)
+                alt = veroeffentlicht(tid)
+                if aktualisieren and alt and len(eintrag["dateien"]) < len(alt["dateien"]) and hinweise:
+                    # ein Dokument ist nicht mehr abrufbar: die veröffentlichte Fassung nicht verlieren
+                    return False, "Die bisherige Fassung bleibt stehen.\n" + "\n".join(hinweise)
                 with open(f"{ordner}/eintrag.json", "w", encoding="utf-8") as fh:
                     json.dump(eintrag, fh, ensure_ascii=False)
                 ok, ausgabe = await website.gesetzblatt_aufnehmen(ordner)

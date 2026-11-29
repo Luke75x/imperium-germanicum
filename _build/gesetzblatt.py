@@ -2,8 +2,9 @@
 
 Aufruf (vom Bot, nachdem per DM bestätigt wurde):
     python _build/gesetzblatt.py <ordner>
+    python _build/gesetzblatt.py --tags <id> <Tags als JSON-Liste>     (nur die Tags eines Eintrags ändern)
 
-<ordner> enthält eintrag.json ({id, titel, tags, text, datum, dateien: [Dateiname], links: [URL]}) und die Dateien.
+<ordner> enthält eintrag.json ({id, titel, tags, text, zeit, datum, dateien: [Dateiname], links: [URL]}) und die Dateien.
 Die Dateien landen in assets/gesetzblatt/<id>/. Alle Seiten der PDFs (höchstens 20) und alle Bilder werden zu Ansichten
 (assets/img/original + WebP, Eintrag in bilder.json), die erste ist das Vorschaubild. Die Einträge stehen in _build/gesetzblatt.json,
 site.py zeigt sie mit ihren Tags vor den älteren Erlassen. Erneuter Aufruf mit derselben id ersetzt den Eintrag.
@@ -25,13 +26,40 @@ BILDER = (".png", ".jpg", ".jpeg", ".webp")
 MAX_SEITEN = 20
 
 
+def bild_stamm(eid):
+    return "i" + hashlib.sha1(f"gesetzblatt-{eid}".encode()).hexdigest()[:16]
+
+
+def lesen():
+    if not os.path.exists(DATA):
+        return []
+    with open(DATA, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def schreiben(eintraege):
+    with open(DATA + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(eintraege, fh, ensure_ascii=False, indent=1)
+    os.replace(DATA + ".tmp", DATA)
+
+
+def tags_setzen(eid, tags):
+    eintraege = lesen()
+    e = next((x for x in eintraege if x["id"] == eid), None)
+    if e is None:
+        raise SystemExit(f"Eintrag {eid} ist nicht auf der Website")
+    e["tags"] = tags or ["Erlass"]
+    e["art"] = e["tags"][0]
+    schreiben(eintraege)
+    print(f"Tags von {eid}: {', '.join(e['tags'])}")
+
+
 def ansichten(eid, ordner, dateien):
     """Legt die Seitenbilder an; gibt [(Bild-ID, Dateiname)] in Lesereihenfolge zurück."""
-    stamm = "i" + hashlib.sha1(f"gesetzblatt-{eid}".encode()).hexdigest()[:16]
+    stamm = bild_stamm(eid)
     ziel = os.path.join(ROOT, "assets", "img", "original")
-    for alt in (glob.glob(os.path.join(ziel, stamm + "*"))
-                + glob.glob(os.path.join(ROOT, "assets", "img", stamm + "*.webp"))):
-        os.remove(alt)
+    neu = os.path.join(ordner, "seiten-neu")
+    os.makedirs(neu)
     out = []
 
     def naechste():
@@ -49,19 +77,26 @@ def ansichten(eid, ordner, dateien):
                             os.path.join(tmp, "s")], check=True, timeout=180)
             for bild in sorted(os.listdir(tmp)):  # pdftoppm füllt die Seitenzahlen mit Nullen auf
                 iid = naechste()
-                shutil.copy(os.path.join(tmp, bild), os.path.join(ziel, iid + ".png"))
+                shutil.copy(os.path.join(tmp, bild), os.path.join(neu, iid + ".png"))
                 out.append((iid, name))
         elif name.lower().endswith(BILDER):
             iid = naechste()
-            shutil.copy(quelle, os.path.join(ziel, iid + os.path.splitext(name)[1].lower()))
+            shutil.copy(quelle, os.path.join(neu, iid + os.path.splitext(name)[1].lower()))
             out.append((iid, name))
+    for bild in os.listdir(neu):
+        Image.open(os.path.join(neu, bild)).load()  # beschädigte Bilder fallen hier auf, bevor etwas ersetzt wird
+    # die alten Bilder erst ersetzen, wenn alle neuen fertig sind (eine Aktualisierung darf nichts zerstören)
+    for alt in (glob.glob(os.path.join(ziel, stamm + "*"))
+                + glob.glob(os.path.join(ROOT, "assets", "img", stamm + "*.webp"))):
+        os.remove(alt)
+    for bild in os.listdir(neu):
+        shutil.copy(os.path.join(neu, bild), os.path.join(ziel, bild))
     return out
 
 
-def bilder_eintragen(iids):
+def bilder_eintragen(eid, iids):
     """WebP-Varianten und bilder.json nur für diese Bilder (bilder.py liest alle Originale neu ein und kennt keine SVG)."""
-    if not iids:
-        return
+    stamm = bild_stamm(eid)
     meta = os.path.join(HERE, "bilder.json")
     quelle = os.path.join(ROOT, "assets", "img", "original")
     neu = {}
@@ -75,7 +110,7 @@ def bilder_eintragen(iids):
             k.save(os.path.join(ROOT, "assets", "img", f"{iid}-{breite}.webp"), "WEBP", quality=82, method=6)
     with open(meta, encoding="utf-8") as fh:
         alle = json.load(fh)
-    alle.update(neu)
+    alle = {k: v for k, v in alle.items() if not k.startswith(stamm)} | neu  # entfallene Seiten austragen
     with open(meta + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(alle, fh, indent=1)
     os.replace(meta + ".tmp", meta)
@@ -87,29 +122,28 @@ def main(ordner):
     eid = str(e["id"])
     if not eid.isdigit():
         raise SystemExit("Ungültige id")
+    bilder = ansichten(eid, ordner, e["dateien"])
     ablage = os.path.join(ROOT, "assets", "gesetzblatt", eid)
     shutil.rmtree(ablage, ignore_errors=True)
     if e["dateien"]:
         os.makedirs(ablage)
     for name in e["dateien"]:
         shutil.copy(os.path.join(ordner, name), os.path.join(ablage, name))
-    bilder = ansichten(eid, ordner, e["dateien"])
-    bilder_eintragen([iid for iid, _ in bilder])
+    bilder_eintragen(eid, [iid for iid, _ in bilder])
 
     tags = e.get("tags") or ["Erlass"]
-    eintraege = json.load(open(DATA, encoding="utf-8")) if os.path.exists(DATA) else []
-    eintraege = [x for x in eintraege if x["id"] != eid]
+    eintraege = [x for x in lesen() if x["id"] != eid]
     eintraege.append({"id": eid, "titel": e["titel"], "art": tags[0], "tags": tags, "text": e.get("text", ""),
-                      "datum": e["datum"], "dateien": [f"gesetzblatt/{eid}/{n}" for n in e["dateien"]],
+                      "datum": e["datum"], "zeit": e.get("zeit", ""), "dateien": [f"gesetzblatt/{eid}/{n}" for n in e["dateien"]],
                       "links": e["links"], "vorschau": bilder[0][0] if bilder else None,
                       "seiten": [{"bild": iid, "datei": f"gesetzblatt/{eid}/{n}"} for iid, n in bilder]})
     eintraege.sort(key=lambda x: (x["datum"], int(x["id"])))
-    tmp = DATA + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(eintraege, fh, ensure_ascii=False, indent=1)
-    os.replace(tmp, DATA)
+    schreiben(eintraege)
     print(f"Eintrag {eid} aufgenommen ({len(eintraege)} im Reichsgesetzblatt)")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1] == "--tags":
+        tags_setzen(sys.argv[2], json.loads(sys.argv[3]))
+    else:
+        main(sys.argv[1])

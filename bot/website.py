@@ -1,5 +1,6 @@
 """Aufrufe der Build- und Deploy-Skripte der Website (laufen mit der Python-Umgebung des Bots)."""
 import asyncio
+import json
 import os
 
 import config
@@ -22,6 +23,10 @@ async def regelwerk_holen():
 
 async def gesetzblatt_aufnehmen(ordner):
     return await ausfuehren("python3", "_build/gesetzblatt.py", ordner)
+
+
+async def gesetzblatt_tags(eintrag_id, tags):
+    return await ausfuehren("python3", "_build/gesetzblatt.py", "--tags", str(eintrag_id), json.dumps(tags))
 
 
 async def deploy():

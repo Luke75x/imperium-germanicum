@@ -1296,6 +1296,12 @@ def gesetzblatt_tags(e):
     return e.get("tags") or [e["art"]]
 
 
+def gesetzblatt_zeit(e):
+    """Zeitpunkt der Veröffentlichung in Discord; ohne Buchstaben, damit er auf Deutsch und Englisch gilt."""
+    z = e.get("zeit")
+    return f'<time class="zeit" datetime="{esc(z)}">{z[8:10]}.{z[5:7]}.{z[:4]} · {z[11:16]}</time>' if z else ""
+
+
 def gesetzblatt_card(n, e):
     """Karte wie bei den älteren Erlassen: erste Seite in der Lightbox, weitere Seiten unsichtbar dahinter; Tags aus Discord."""
     tags = gesetzblatt_tags(e)
@@ -1306,7 +1312,7 @@ def gesetzblatt_card(n, e):
              if e["vorschau"] else f'<span class="sheet contain">{img(LOGO, "")}</span>')
     inner = (f'{sheet}<span class="meta"><span class="tags">{"".join(f"<strong>{esc(t)}</strong>" for t in tags)}</span>'
              f'<span class="nr">Nr. {n:02d}</span></span>'
-             f'<span style="display:block;font:500 1.125rem/1.3 var(--serif);margin-top:6px">{esc(e["titel"])}</span>')
+             f'<span style="display:block;font:500 1.125rem/1.3 var(--serif);margin-top:6px">{esc(e["titel"])}</span>{gesetzblatt_zeit(e)}')
 
     def lightbox(s, nr):
         zusatz = f" ({nr}/{len(seiten)})" if len(seiten) > 1 else ""
