@@ -214,7 +214,7 @@ def pruefen(name, stand):
         if graph(name):
             n["form"] = k.get("form") if k.get("form") in FORMEN else "organ"
             n["bild"] = _text(k.get("bild"), 40)
-            if n["bild"] and not re.match(r"^i[0-9a-f]{16}-(640|1280)$", n["bild"]):
+            if n["bild"] and not re.match(r"^(?:i[0-9a-f]{16}|stil[a-z]+)-(640|1280)$", n["bild"]):
                 raise Ungueltig("Ungültiges Bild.")
             n["rahmen"] = _text(k.get("rahmen"), 10)
             for a in ("x", "y"):
@@ -376,28 +376,24 @@ def _editor_dialog(name, lang, rollen, bilder):
 
 # Nur Institutionsflaggen, Wappen, Siegel, Standarten, Kronen und Logos (keine Bilder von Personen, Gebäuden oder Schreiben)
 WAPPEN = {
-    "i92158683d4a0cca4": "Wappen des Imperium Germanicum",
-    "idbbec25dc54e06be": "Großes Wappen des Imperium Germanicum",
+    "ibeaf46b6d63d94cd": "Wappen des Imperium Germanicum",
     "i05f85b1d8736e0f0": "Doppelkopfadler",
-    "i4ee586247fc514c2": "Logo der Streitkräfte",
+    "stilstreitkraefte": "Logo der Streitkräfte",
     "i2b32d4cb098dab2c": "Flagge der Streitkräfte",
-    "i11aaca30dcc486be": "Siegel der Streitkräfte",
-    "i15c0c0ea6780ad72": "Emblem des Kaisers",
-    "ie6ecf3d509ef6fc3": "Emblem des Kaisers (Schloss Charlottenburg)",
+    "stilsouveraen": "Emblem des Kaisers",
     "if0978cec8f01efe8": "Standarte des Kaisers",
     "i2990580d50400cfc": "Krone des Kaisers",
     "i23c1241b7ac79d7f": "Krone der Kaiserin",
     "i7843be5e8c7b2235": "Krone der Hand des Kaisers",
     "i1493da48e15343da": "Kurfürstenhut",
-    "ib7c33ba7d6bef700": "Emblem der Hand des Kaisers",
+    "stilhand": "Emblem der Hand des Kaisers",
     "ie52e566a1afc77a5": "Standarte der Hand des Kaisers",
-    "i0ed2170b7ed819f2": "Emblem des Senats",
-    "i9aaec4e5a4cd55cd": "Emblem des Reichstags",
-    "id9019adce22b0976": "Siegel des Reichsgerichtshofs",
-    "iac7a254e9f22265b": "Emblem der Stabschefs",
-    "i4dd5fb31eadc1d24": "Logo des Reichssicherheitsamts",
-    "i416b7a1e6d04b155": "Siegel der Reichsbehörden",
-    "icf5ad018407fe134": "Siegel des Kronkanzlers",
+    "stilsenat": "Emblem des Senats",
+    "stilreichstag": "Emblem des Reichstags",
+    "stilreichsgerichtshof": "Siegel des Reichsgerichtshofs",
+    "stilstabschefs": "Emblem der Stabschefs",
+    "stilkrs": "Logo des Reichssicherheitsamts",
+    "stilregierung": "Siegel der Reichsbehörden",
     "i5a9f8040f8005417": "Standarte des Kronkanzlers",
     "i6b2e0c7d41a95f38": "The Crown Estates",
     "i3c7a91e5d20b84f6": "Doppeladler auf Gold (grau)",
@@ -415,8 +411,7 @@ WAPPEN = {
     "id46b2e5f9d9668d9": "Amtslogo des Kronkanzlers",
     "ibe1ff684acb859d3": "Kaiserliches Heroldsamt (Amtslogo)",
     "iea627468eddb6106": "Kaiserliches Generalkonsulat (Amtslogo)",
-    "i2e330402e5d67b0a": "Emblem der Imperialen Charta",
-    "i1ed8e9913dc91849": "Emblem des Etiketten-Guides",
+    "stiletikette": "Emblem des Etiketten-Guides",
 }
 
 

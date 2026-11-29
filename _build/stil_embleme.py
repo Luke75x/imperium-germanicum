@@ -17,6 +17,8 @@ QUELLEN = {
     "reichstag": ("ifc5f3f77d4236032", (.04, .24, .96, .615), "scheibe"),
     "reichsgerichtshof": ("/root/imperium-dienst/werkzeuge/logo_grundlage/gebaeude-reichsgerichtshof.webp", (0, 0, 1, .865), "blau"),   # Gebäudelogo des Nutzers
     "stabschefs": ("i95c5a2d03728088a", (.04, .26, .96, .662), "scheibe"),
+    "souveraen": ("i15c0c0ea6780ad72", (.03, .2, .97, .6), "scheibe"),
+    "streitkraefte": ("i11aaca30dcc486be", (.17, .05, .83, .955), "farbe"),
     "krs": ("idf73bcf2259c33f2", (.2, .16, .8, .84), "farbe"),
     # "regierung" (Kronkanzleramt) ist eine eigene Zeichnung: kanzleramt_emblem.py
     "teilstaaten": ("i05f85b1d8736e0f0", (0, 0, 1, 1), "frei"),
@@ -42,6 +44,10 @@ def grund_fluten(im, schwelle):
 def stil(name, quelle, kasten, art):
     im = Image.open(quelle if quelle.startswith("/") else os.path.join(IMG, quelle + "-1280.webp")).convert("RGBA")
     w, h = im.size
+    if name == "streitkraefte":     # Scheibenrand außerhalb des Kranzes entfernen
+        rund = Image.new("L", im.size, 0)
+        ImageDraw.Draw(rund).ellipse((.066 * w, .066 * h, .934 * w, .934 * h), fill=255)
+        im = Image.composite(im, Image.new("RGBA", im.size, (255, 255, 255, 255)), rund)
     if art == "scheibe":        # alles außerhalb der Scheibe (samt Rand) in Scheibenfarbe
         rund = Image.new("L", im.size, 0)
         ImageDraw.Draw(rund).ellipse((.015 * w, .015 * h, .985 * w, .985 * h), fill=255)

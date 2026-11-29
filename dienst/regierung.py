@@ -1229,7 +1229,7 @@ async def _kanzlei_start(request, k, b, con):
            + "".join(f'<div class="ks-kachel">{ic(symb[i % 4])}{esc(a)}</div>' for i, a in enumerate(b.get("aufgaben", []))) + "</div></section>")
     symbole = (f'<section class="rg-abschnitt"><h2>Siegel, Standarte und Wappen <a href="{basis}das-amt/#standarte">Mehr erfahren</a></h2><div class="ks-symbole">' + "".join(
         f'<figure><img src="/assets/img/{i}-640.webp" alt="{esc(n)}" loading="lazy"><figcaption><b>{esc(n)}</b>{esc(x)}</figcaption></figure>' for i, n, x in (
-            ("icf5ad018407fe134", "Siegel des Kronkanzlers", "Zeigt das Kronkanzleramt in Groß-Berlin."),
+            ("stilregierung", "Siegel des Kronkanzlers", "Zeigt das Kronkanzleramt in Groß-Berlin."),
             ("i5a9f8040f8005417", "Standarte des Kronkanzlers", "Weht dort, wo der Kronkanzler im Namen des Souveräns zugegen ist."),
             ("i0315259ab08a3c08", "Amtswappen", "Der Doppeladler auf goldenem Schild, überhöht von der Krone des Reiches."))) + "</div></section>")
     fz = con.execute("SELECT * FROM regierung_fahrzeuge WHERE ressort='kanzlei' ORDER BY id").fetchall()
@@ -1314,7 +1314,7 @@ async def kanzlei_amt(request):
            + "".join(f'<tr><th scope="row">{n}</th><td>{esc(t)}</td></tr>' for n, t in bereiche) + "</tbody></table></div>")
     inhalt = (ORG_CSS + RANG_CSS + KANZLER_AMT_CSS
               + kopf("Das Amt des Kronkanzlers", "Der Kronkanzler ist Privatsekretär des Souveräns und Vorsteher der Reichsbehörden, Konsulate und Reichsvertreter.", "Kronkanzleramt")
-              + '<div class="ka-intro"><img src="/assets/img/icf5ad018407fe134-640.webp" alt="Siegel des Kronkanzlers" loading="lazy"><div class="rg-text">'
+              + '<div class="ka-intro"><img src="/assets/img/stilregierung-640.webp" alt="Siegel des Kronkanzlers" loading="lazy"><div class="rg-text">'
               + _absaetze(
                   "Der Kronkanzler oder die Kronkanzlerin ist Privatsekretär des Souveräns und steht als oberster Vorsteher der gesamten Verwaltung des Reiches vor: "
                   "den Reichsbehörden, den Konsulaten und den Reichsvertretern.",
@@ -1366,7 +1366,7 @@ async def krs_amt(request):
     portraet = bild_url("krs")
     inhalt = (KANZLER_AMT_CSS
               + kopf("Das Kaiserliche Reichssicherheitsamt", "Der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.")
-              + '<div class="ka-intro"><img src="/assets/img/i4dd5fb31eadc1d24-640.webp" alt="Logo des KRS" loading="lazy"><div class="rg-text">'
+              + '<div class="ka-intro"><img src="/assets/img/stilkrs-640.webp" alt="Logo des KRS" loading="lazy"><div class="rg-text">'
               + _absaetze("Das kaiserliche Reichssicherheitsamt kurz KRS ist der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.",
                           "Das KRS ist für den Erhalt der inneren und äußeren Sicherheit verantwortlich und sorgt dafür, dass Probleme direkt an der Wurzel "
                           "angepackt werden oder erst gar nicht entstehen.",

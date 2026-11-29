@@ -141,7 +141,7 @@ ORGANE = {
                      "Führen Armee, Marine, Luftwaffe und Nachrichtendienste."],
         "abschnitte": [], "charta": [], "charta_einzeln": [("IV", "8"), ("V", "1")],
         "weitere": [("Kaiserliches Reichssicherheitsamt", "/regierung/krs/")],
-        "sitz_titel": "Sitz und Symbole", "symbole": [("i2b32d4cb098dab2c", "Flagge der Streitkräfte seiner Majestät", False), ("i11aaca30dcc486be", "Siegel der Streitkräfte seiner Majestät", True)],
+        "sitz_titel": "Sitz und Symbole", "symbole": [("i2b32d4cb098dab2c", "Flagge der Streitkräfte seiner Majestät", False), ("stilstreitkraefte", "Siegel der Streitkräfte seiner Majestät", True)],
         "sitz": ("Bendlerblock", "i1761387adfe28b04", "",
                  ["Der Bendlerblock in der Reichshauptstadt Groß-Berlin ist Sitz des kaiserlichen Oberkommandos und operatives Verwaltungszentrum für alle militärischen Angelegenheiten des Imperium Germanicum."]),
     },

@@ -129,50 +129,50 @@ KAISER_FAKTEN = [
 # Staatsaufbau: Texte und Angaben von den jeweiligen Seiten der Hauptseite
 STRUKTUR = [
     {"id": "souveraen", "ebene": "Staatsoberhaupt", "art": "Staatsoberhaupt", "name": "Der Souverän",
-     "bild": "i15c0c0ea6780ad72", "link": "der-souveraen/",
+     "bild": "stilsouveraen", "link": "der-souveraen/",
      "text": "Der Souverän ist das offizielle Staatsoberhaupt des Imperium Germanicums, Amtsträger, Offiziere und Richter schwören ihm die Treue.",
      "fakten": [("Amtsinhaber", "Seine Majestät Alexander IX."), ("Wahl", "Durch den Senat aus den 9 Kurfürsten"),
                 ("Amtszeit", "1 Jahr, Wiederwahl unbegrenzt möglich")],
      "gefuege": ["Ernennt und entlässt die Beamten und Richter sowie Konsule des Reiches.",
                  "Unterzeichnet die vom Senat bewilligten Gesetze."]},
     {"id": "senat", "ebene": "Gewalten", "art": "Exekutive", "name": "Der kaiserliche Senat",
-     "bild": "i0ed2170b7ed819f2", "link": "/senat/",
+     "bild": "stilsenat", "link": "/senat/",
      "text": "Der kaiserliche Senat ist der exekutive Arm des Imperium Germanicum, er setzt sich zusammen aus den 9 Kurfürsten des Reiches welche zusammen mit seiner Majestät dem Kaiser das Reich führen.",
      "fakten": [("Mitglieder", "Die 9 Kurfürsten des Reiches"), ("Sitz", "Herrenhausgebäude, Groß-Berlin")],
      "gefuege": ["Wählt den Kaiser aus den Reihen der Kurfürsten.",
                  "Stimmt nochmals über die im Reichstag entschiedenen Gesetze ab."]},
     {"id": "reichstag", "ebene": "Gewalten", "art": "Legislative", "name": "Der Reichstag",
-     "bild": "i9aaec4e5a4cd55cd", "link": "/reichstag/",
+     "bild": "stilreichstag", "link": "/reichstag/",
      "text": "Der Reichstag des Imperium Germanicum ist die legislative Versammlung aller Oberhäupter der Teilstaaten oder ihrer Abgesandten.",
      "fakten": [("Vorsitz", "Der Präsident, das Amt rotiert alle 3 Monate"), ("Sitz", "Reichstagsgebäude, Groß-Berlin")],
      "gefuege": ["Stimmt über potenzielle Gesetze und Regelungen ab und sendet seine Beschlüsse weiter an den Senat."]},
     {"id": "reichsgerichtshof", "ebene": "Gewalten", "art": "Judikative", "name": "Der Reichsgerichtshof",
-     "bild": "id9019adce22b0976", "link": "/reichsgerichtshof/",
+     "bild": "stilreichsgerichtshof", "link": "/reichsgerichtshof/",
      "text": "Der Reichsgerichtshof ist das oberste Organ der Justiz des Imperium Germanicum und entscheidet über Fragen der Auslegung der imperialen Charta und über Angelegenheiten der ordentlichen Gerichtsbarkeit.",
      "fakten": [("Mitglieder", "5 Reichsrichter, Vorsitz: Oberster Reichsrichter"), ("Sitz", "Kammergerichtsgebäude, Groß-Berlin")],
      "gefuege": ["Seine Entscheidungen können die aller anderen Gerichte innerhalb des Imperium Germanicum aufheben."]},
     {"id": "hand", "ebene": "Reich", "art": "Reichsombudsmann", "name": "Die Hand des Kaisers",
-     "bild": "ib7c33ba7d6bef700", "link": "informationen/hand-des-kaisers/",
+     "bild": "stilhand", "link": "informationen/hand-des-kaisers/",
      "text": "Seit dem 15.10.2026 ist der König von Hannover vorübergehend die Hand des Kaisers und somit der zweithöchste Amtsträger des Reiches.",
      "fakten": [("Amtsinhaber", "Seine Majestät Ernst August VI."), ("Arbeitssitz", "Berliner Schloss")],
      "gefuege": ["Steht dem Arbeitssitz der Senatsverwaltung der Regierung seiner Majestät vor."]},
     {"id": "stabschefs", "ebene": "Reich", "art": "Oberkommando", "name": "Die gemeinsamen Stabschefs",
-     "bild": "iac7a254e9f22265b", "link": "/stabschefs/",
+     "bild": "stilstabschefs", "link": "/stabschefs/",
      "text": "Die gemeinsamen Stabschefs sind ein administratives Führungsgremium welches direkt von seiner Majestät mit der gesamten Führung und Organisation aller militärischen Kräfte innerhalb des Reiches betraut ist.",
      "fakten": [("Oberbefehlshaber", "Seine Majestät Kaiser Alexander IX."), ("Sitz", "Bendlerblock, Groß-Berlin")],
      "gefuege": ["Seine Majestät erwählt zusammen mit dem Senat die fähigsten Stabsoffiziere im Generalsrang."]},
     {"id": "krs", "ebene": "Reich", "art": "Nachrichtendienst", "name": "Kaiserliches Reichssicherheitsamt",
-     "bild": "i4dd5fb31eadc1d24", "link": "/regierung/krs/",
+     "bild": "stilkrs", "link": "/regierung/krs/",
      "text": "Das kaiserliche Reichssicherheitsamt kurz KRS ist der reichsweite und übergeordnete Nachrichtendienst des Imperium Germanicum.",
      "fakten": [("Generaldirektor", "Generalfeldmarschall Ritter von Bielicki"), ("Sitz", "Hauptquartier des KRS, Groß-Berlin")],
      "gefuege": ["Dem KRS sind durch den Senat weitreichende Kompetenzen zugesprochen worden."]},
     {"id": "reichsbehoerden", "ebene": "Reich", "art": "Verwaltung", "name": "Die Reichsbehörden",
-     "bild": "i416b7a1e6d04b155", "link": "/regierung/",
+     "bild": "stilregierung", "link": "/regierung/",
      "text": "Die Reichsbehörden sind alle Instanzen, die im gesamten Reichsgebiet tätig sind. Ihr Wirken erstreckt sich über das ganze Imperium Germanicum.",
      "fakten": [("Leitung", "Der Kanzler"), ("Gliederung", "Kanzlei, Reichsbehörden, Reichsvertretung")],
      "gefuege": ["Der Kanzler ist Bindeglied zwischen dem Souverän und der Verwaltung."]},
     {"id": "teilstaaten", "ebene": "Gliederung", "art": "Teilstaaten", "name": "Die Teilstaaten",
-     "bild": "idbbec25dc54e06be", "link": "das-imperium/",
+     "bild": "ibeaf46b6d63d94cd", "link": "das-imperium/",
      "text": "Das Imperium besteht aus vielen Teilstaaten unterschiedlicher Größe, welche ihre inneren Angelegenheiten zumeist selbst bestimmen.",
      "fakten": [("Kurfürstentümer", "9, ihr Landesoberhaupt hat einen Sitz im Senat"),
                 ("Übrige Teilstaaten", "Sitz im Reichstag mit ihrer Delegation")],
@@ -601,10 +601,10 @@ def documents_section(num="08", limit=5):
     n_abs = sum(1 for p in parts if p["num"])
     main_docs = [
         ("informationen/imperiale-charta/", "Imperiale Charta", "Die Verfassung und Satzung des Imperium Germanicum",
-         f"Präambel · {n_abs} Abschnitte · {n_par} Paragraphen", "i2e330402e5d67b0a"),
+         f"Präambel · {n_abs} Abschnitte · {n_par} Paragraphen", "ibeaf46b6d63d94cd"),
         ("informationen/etiketten-guide/", "Der Etiketten-Guide",
          "Eine Anleitung zur Einhaltung der Etikette und Höflichkeit innerhalb des Reiches", "Anreden, Titel und Rangfolge",
-         "i1ed8e9913dc91849"),
+         "stiletikette"),
         ("regelwerk/", "Das Regelwerk", "Die Richtlinien des Servers und die Regeln des Rollenspiels",
          "Richtlinien des Servers", LOGO),
     ]
@@ -682,11 +682,11 @@ def crowns_section():
 # ---------------------------------------------------------------------------
 
 WEGWEISER = [  # Fragen eines neuen Besuchers → passende Seite
-    ("das-imperium/", "Was ist das Imperium?", "Ein fiktiver Staatenbund in Europa: Idee, Geschichte und Hoheitsgebiet.", "idbbec25dc54e06be"),
-    ("informationen/", "Wer regiert das Reich?", "Souverän, Senat, Reichstag und Reichsgerichtshof im Überblick.", "i0ed2170b7ed819f2"),
-    ("der-souveraen/", "Wer ist der Kaiser?", "Seine Majestät Alexander IX., Souverän und Staatsoberhaupt.", "i15c0c0ea6780ad72"),
-    ("das-imperium/#karte", "Wo liegt das Reich?", "Die Teilstaaten auf der interaktiven Reichskarte.", "i416b7a1e6d04b155"),
-    ("dokumente/", "Welche Regeln gelten?", "Imperiale Charta, Etikette, Regelwerk und aktuelle Erlasse.", "i2e330402e5d67b0a"),
+    ("das-imperium/", "Was ist das Imperium?", "Ein fiktiver Staatenbund in Europa: Idee, Geschichte und Hoheitsgebiet.", "ibeaf46b6d63d94cd"),
+    ("informationen/", "Wer regiert das Reich?", "Souverän, Senat, Reichstag und Reichsgerichtshof im Überblick.", "stilsenat"),
+    ("der-souveraen/", "Wer ist der Kaiser?", "Seine Majestät Alexander IX., Souverän und Staatsoberhaupt.", "stilsouveraen"),
+    ("das-imperium/#karte", "Wo liegt das Reich?", "Die Teilstaaten auf der interaktiven Reichskarte.", "stilregierung"),
+    ("dokumente/", "Welche Regeln gelten?", "Imperiale Charta, Etikette, Regelwerk und aktuelle Erlasse.", "ibeaf46b6d63d94cd"),
     ("kontakt/", "Wie mache ich mit?", "Melde dich zum Dienst und werde ein Teil des Imperium Germanicum.", LOGO),
 ]
 
@@ -817,7 +817,7 @@ def page_home():
 def page_imperium():
     Ctx.prefix = "../"
     body = page_head([("das-imperium/", "Das Imperium")], "Das Imperium", "Ein fiktiver Staatenbund in Europa",
-                     INTRO_LEAD, aside=img("idbbec25dc54e06be", "Großes Wappen des Imperium Germanicum", "(min-width: 900px) 260px, 40vw", eager=True)) + \
+                     INTRO_LEAD, aside=img("ibeaf46b6d63d94cd", "Großes Wappen des Imperium Germanicum", "(min-width: 900px) 260px, 40vw", eager=True)) + \
         onpage([("reich", "Das Reich"), ("karte", "Reichskarte"), ("gebiet", "Hoheitsgebiet"), ("kronen-titel", "Die Kronen")]) + f"""
 <section class="tg-section" id="reich">
   <div class="wrap tg-withbox">
@@ -948,7 +948,7 @@ def page_souveraen():
       <figure>{photo("icb9cbf1ec35c85a0", "Berliner Schloss", "(min-width: 900px) 25vw, 50vw")}<figcaption class="tg-cap"><span>Berliner Schloss – Arbeitssitz</span></figcaption></figure>
       <figure>{photo("if3da36451cad23de", "Schloss Charlottenburg", "(min-width: 900px) 25vw, 50vw")}<figcaption class="tg-cap"><span>Schloss Charlottenburg – Residenz</span></figcaption></figure>
       {S.figure("i50101bc1effeb76a", "Seine Majestät Alexander IX. in Uniform", group="kaiser", sizes="(min-width: 900px) 25vw, 50vw")}
-      {S.figure("i15c0c0ea6780ad72", "Emblem des Kaisers", "Emblem des Kaisers: Schloss Charlottenburg mit dem Schriftzug Der Kaiser", group="kaiser", sizes="(min-width: 900px) 25vw, 50vw")}
+      {S.figure("stilsouveraen", "Emblem des Kaisers", "Emblem des Kaisers: Schloss Charlottenburg mit dem Schriftzug Der Kaiser", group="kaiser", sizes="(min-width: 900px) 25vw, 50vw")}
     </div>
   </div>
 </section>

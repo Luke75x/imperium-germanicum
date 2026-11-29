@@ -128,7 +128,9 @@
 
 /* Stilisierte Embleme (_build/stil_embleme.py) und Reichswappen: Navy auf Transparenz, im Dunkelmodus weiß */
 :root[data-theme="dark"] .card-media img[src*="img/stil"], :root[data-theme="dark"] .card-media img[src*="ibeaf46b6d63d94cd"],
-:root[data-theme="dark"] .subnav li a img[src*="img/"], :root[data-theme="dark"] .ph-side img[src*="img/stil"] { filter: brightness(0) invert(1); }
+:root[data-theme="dark"] .subnav li a img[src*="img/"], :root[data-theme="dark"] .ph-side img[src*="img/stil"],
+:root[data-theme="dark"] .ph-side img[src*="ibeaf46b6d63d94cd"], :root[data-theme="dark"] main img[src*="img/stil"], :root[data-theme="dark"] dialog img[src*="img/stil"],
+:root[data-theme="dark"] main img[src*="ibeaf46b6d63d94cd"], :root[data-theme="dark"] image[href*="img/stil"], :root[data-theme="dark"] image[href*="ibeaf46b6d63d94cd"] { filter: brightness(0) invert(1); }
 
 *, *::before, *::after { box-sizing: border-box; }
 

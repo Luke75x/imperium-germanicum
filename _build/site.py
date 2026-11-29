@@ -809,7 +809,7 @@ def page_hand():
     def article():
         return f"""
 <div class="intro-grid">
-  {emblem("ib7c33ba7d6bef700", "", "Emblem der Hand des Kaisers", sizes="260px")}
+  {emblem("stilhand", "", "Emblem der Hand des Kaisers", sizes="260px")}
   <div>
     <span class="eyebrow">Reichsombudsmann</span>
     <h2 style="margin-top:0">Karl V.</h2>
@@ -1013,7 +1013,7 @@ def page_charta():
 </section>""")
     stand = f'<p class="doc-version">{esc(fassung)}</p>' if fassung else ""
     body = page_head([("informationen/", "Staatsaufbau"), ("informationen/imperiale-charta/", "Imperiale Charta")],
-                     "Die Imperiale Charta", "Die Verfassung des Imperium Germanicum" + (f" · {fassung}" if fassung else ""), emb="i2e330402e5d67b0a") + f"""
+                     "Die Imperiale Charta", "Die Verfassung des Imperium Germanicum" + (f" · {fassung}" if fassung else ""), emb="ibeaf46b6d63d94cd") + f"""
 <div class="section">
   <div class="wrap with-aside left">
     <aside class="aside-nav toc" aria-label="Inhaltsverzeichnis der Charta">
@@ -1122,7 +1122,7 @@ def page_etikette():
     rang = "".join(f"<li>{esc(x)}</li>" for x in etikette.RANGLISTE)
     regeln = "".join(f"<li><span>{esc(x)}</span></li>" for x in etikette.VERHALTENSREGELN)
     body = page_head([("informationen/", "Staatsaufbau"), ("informationen/etiketten-guide/", "Etiketten-Guide")],
-                     "Etiketten-Guide", "Benimmregeln und Höflichkeitsetikette", emb="i1ed8e9913dc91849") + f"""
+                     "Etiketten-Guide", "Benimmregeln und Höflichkeitsetikette", emb="stiletikette") + f"""
 <div class="section" style="padding-top:clamp(36px,5vw,64px)">
   <div class="wrap">
     <section class="split top" aria-labelledby="praeambel">
@@ -1175,7 +1175,7 @@ def page_souveraen():
 <section class="section">
   <div class="wrap">
     <div class="split wide-right top">
-      <div>{emblem("i15c0c0ea6780ad72", "", "Emblem des Kaisers: Schloss Charlottenburg mit dem Schriftzug Der Kaiser", "(min-width: 900px) 420px, 70vw")}</div>
+      <div>{emblem("stilsouveraen", "", "Emblem des Kaisers: Schloss Charlottenburg mit dem Schriftzug Der Kaiser", "(min-width: 900px) 420px, 70vw")}</div>
       <div>
         <span class="eyebrow">Seine kaiserliche und königliche Majestät</span>
         <h2>Alexander IX.</h2>

@@ -593,5 +593,15 @@
   "file": "stilteilstaaten.png",
   "w": 1280,
   "h": 1155
+ },
+ "stilsouveraen": {
+  "file": "stilsouveraen.png",
+  "w": 1280,
+  "h": 535
+ },
+ "stilstreitkraefte": {
+  "file": "stilstreitkraefte.png",
+  "w": 918,
+  "h": 1280
  }
 }
