@@ -191,6 +191,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ib-bilderreihe{display:flex;justify-content:center;gap:18px;align-items:flex-end;flex-wrap:wrap}
 .ib-bilderreihe figure{margin:0}.ib-bilderreihe figcaption{font-size:.88em;color:var(--leise);margin-top:4px}
 .ib-bilderreihe img{max-height:120px;width:auto;object-fit:contain}
+.ib-flagge img{border:1px solid var(--linie-2)}
 .ib-bild img,.ib-karte img{max-width:100%;height:auto}
 .ib-bildtext{font-size:.9em;color:var(--leise);margin-top:4px;line-height:1.35}
 .infobox th.ib-abschnitt{background:var(--navy-10);text-align:center;width:auto;color:var(--text)}

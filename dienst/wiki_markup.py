@@ -329,7 +329,7 @@ def infobox(r, art, p):
         if zellen:
             breite = 120 if len(zellen) > 1 else 200
             teile.append('<tr><td colspan="2" class="ib-bilder"><div class="ib-bilderreihe">' + "".join(
-                f'<figure>{_bild_wert(r, w, breite)}<figcaption>{esc(lbl)}</figcaption></figure>' for lbl, w in zellen) + "</div></td></tr>")
+                f'<figure class="ib-{"flagge" if lbl == "Flagge" else "zeichen"}">{_bild_wert(r, w, breite)}<figcaption>{esc(lbl)}</figcaption></figure>' for lbl, w in zellen) + "</div></td></tr>")
     for schl in ("bild", "bild2"):
         if d.get(schl):
             b, bt = d[schl]
