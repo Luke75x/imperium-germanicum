@@ -1118,13 +1118,11 @@ def _mkarte(b, m):
             f'<h3>{esc(m["titel"])}</h3><p>{esc(m["kurz"])}</p><span class="rg-datum">{datum(m["veroeffentlicht"])}</span></a>')
 
 
-# Dienstgebäude mit Foto auf der Ministeriumsseite: Schlüssel -> (Bezeichnung, Fotograf, Dateiseite auf Wikimedia Commons, Bildbeschreibung)
+# Dienstgebäude mit Foto auf der Ministeriumsseite: Schlüssel -> (Bezeichnung, Bildnachweis als HTML oder "", Bildbeschreibung)
 GEBAEUDE_ORDNER = os.path.join(config.HIER, "statisch", "gebaeude")
 GEBAEUDE_FOTOS = {
-    "zentralbank": ("Hauptdienststelle der Zentralbank", "Sfintu1", "https://commons.wikimedia.org/wiki/File:EZB-Geb%C3%A4ude_in_Frankfurt_(Main).jpg",
-                    "Der Turm der Hauptdienststelle der Zentralbank am Main in Frankfurt"),
-    "reichskasse": ("Zentrale der Reichskasse", "Thomas Kroemer", "https://commons.wikimedia.org/wiki/File:Deutsche_Bundesbank_03.jpg",
-                    "Die Zentrale der Reichskasse in Frankfurt am Main hinter Bäumen im Abendlicht"),
+    "zentralbank": ("Hauptdienststelle der Zentralbank", "", "Luftaufnahme des Turms der Hauptdienststelle der Zentralbank am Main, dahinter die Skyline von Frankfurt"),
+    "reichskasse": ("Zentrale der Reichskasse", "", "Die Zentrale der Reichskasse in Frankfurt am Main mit Vorplatz im Herbst"),
 }
 GEBAEUDE_CSS = """<style>
 .rg-gebaeude figure{margin:0;max-width:900px}
@@ -1137,14 +1135,13 @@ GEBAEUDE_CSS = """<style>
 def _gebaeude_block(schl):
     if schl not in GEBAEUDE_FOTOS:
         return ""
-    titel, urheber, quelle, alt = GEBAEUDE_FOTOS[schl]
+    titel, nachweis, alt = GEBAEUDE_FOTOS[schl]
     def url(w):
         v = int(os.path.getmtime(os.path.join(GEBAEUDE_ORDNER, f"{schl}-{w}.webp")))
         return f"{PFAD}gebaeude/{schl}-{w}.webp?v={v}"
     return (GEBAEUDE_CSS + f'<section class="rg-abschnitt rg-gebaeude" id="dienstsitz"><h2>{esc(titel)}</h2><figure>'
             f'<img src="{url(1280)}" srcset="{url(640)} 640w, {url(1280)} 1280w" sizes="(min-width:940px) 900px, 100vw" alt="{esc(alt)}" loading="lazy" decoding="async">'
-            f'<figcaption>{esc(titel)}, Frankfurt am Main. Foto: {esc(urheber)}, <a href="{esc(quelle)}" rel="noopener" target="_blank">Wikimedia Commons</a>, '
-            '<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" rel="license noopener" target="_blank">CC BY-SA 4.0</a>, verkleinert.</figcaption></figure></section>')
+            f'<figcaption>{esc(titel)}, Frankfurt am Main.{" " + nachweis if nachweis else ""}</figcaption></figure></section>')
 
 
 async def gebaeude_foto(request):
