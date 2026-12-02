@@ -207,6 +207,7 @@ WEBSITES = [
     ("/informationen/die-reichsbehoerden/intern/", "Amtsseite der Reichsbehörden"),
     ("/informationen/die-teilstaaten/", "Die Teilstaaten"),
     ("/informationen/organigramm/", "Organigramm des Reiches"),
+    ("/wiki/", "Imperium-Wiki"),
 ]
 
 

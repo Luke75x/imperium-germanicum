@@ -55,6 +55,16 @@ Neu aufgebaut am 02.11.2026, da der frühere „Wiki-Dienst“ nicht gesichert w
   Kopfleiste und im Karteneditor, ab 380 px ohne Kontoname in der Kopfleiste (sonst wird die Seite bei 320 px breiter als der Bildschirm). Geprüft per Playwright-Emulation
   (390/360/320 px, Touch) auf Überlauf, Tippflächen und Dialoge.
 
+## Imperium-Wiki (02.12.2026)
+Wikipedia-artiges Wiki unter `/wiki/` (nicht zu verwechseln mit der alten Datei `wiki.css`, die die Dienstseiten nutzen).
+- `wiki.py` – Routen, Rechte, Speichern, Versionen, Spezialseiten, Uploads, Sondervorlagen mit Live-Daten aus der Reichskarte.
+- `wiki_markup.py` – Wikitext-Parser (Vorlagen, Infoboxen, Einzelnachweise, Tabellen, Bilder, Inhaltsverzeichnis); alles wird vor dem Markup escaped.
+- `wiki_stil.py` – CSS/JS im Vector-2022-Aufbau, Navy/Weiß, Dunkelmodus, Handy-Schublade.
+- `wiki_start.py` – Startinhalte (Hauptseite, Staatsartikel, Teilstaaten, Reichsorgane, Hilfe, Vorlagen). Läuft beim Start nur, wenn `wiki_seiten` leer ist.
+- Tabellen `wiki_*` in `daten/dienst.db`, Bilder in `daten/wiki_dateien/` (Vorschaubilder in `cache/`).
+- Admins: nur Kaiser (`config.KAISER_ID`) und Kronkanzler (`amt.ROLLE_KANZLER`). Bearbeiten: alle angemeldeten Discord-Mitglieder.
+- nginx: Blöcke „Imperium-Wiki“ in der Site-Konfiguration (Upload `/wiki/_hochladen` bis 13 MB).
+
 ## Betrieb
 - Geheimnisse in `/root/.env`: `DISCORD_TOKEN` (Bot) und `DISCORD_CLIENT_SECRET` (OAuth).
 - Dienst: `imperium-dienst.service`, Log mit `journalctl -u imperium-dienst -f`

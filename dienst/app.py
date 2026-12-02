@@ -130,6 +130,8 @@ def erstellen():
     regierung_galerie.registrieren(app)
     regierung.registrieren_ministerien(app)
     organe.registrieren(app)   # /reichstag/ /senat/ /reichsgerichtshof/ /stabschefs/
+    import wiki
+    wiki.registrieren(app)   # /wiki/ – Imperium-Wiki (Admins: Kaiser + Kronkanzler)
     return app
 
 
