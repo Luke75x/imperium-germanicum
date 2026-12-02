@@ -1118,36 +1118,68 @@ def _mkarte(b, m):
             f'<h3>{esc(m["titel"])}</h3><p>{esc(m["kurz"])}</p><span class="rg-datum">{datum(m["veroeffentlicht"])}</span></a>')
 
 
-# Dienstgebäude mit Foto auf der Ministeriumsseite: Schlüssel -> (Bezeichnung, Bildnachweis als HTML oder "", Bildbeschreibung)
+# Kopfbereich der Ministeriumsseiten im Aufbau des Kronkanzleramts: Foto des Dienstsitzes, Name, Kurztext, Knöpfe, Adler.
+# Schlüssel -> (Bildunterschrift, Bildausschnitt). Fotos in statisch/gebaeude/<schl>-{1280,640}.webp, Nachweise in nachweise.json
+# (zentralbank, reichskasse: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
 GEBAEUDE_ORDNER = os.path.join(config.HIER, "statisch", "gebaeude")
-GEBAEUDE_FOTOS = {
-    "zentralbank": ("Hauptdienststelle der Zentralbank", "", "Luftaufnahme des Turms der Hauptdienststelle der Zentralbank am Main, dahinter die Skyline von Frankfurt"),
-    "reichskasse": ("Zentrale der Reichskasse", "", "Die Zentrale der Reichskasse in Frankfurt am Main mit Vorplatz im Herbst"),
+KOPFBILDER = {
+    "zentralbank": ("Hauptdienststelle der Zentralbank", "62% 40%"),
+    "reichskasse": ("Zentrale der Reichskasse", "60% 50%"),
+    "kronstatthalterschaft": ("Berliner Schloss", "60% 50%"),
+    "polizei": ("Reichspolizeipräsidium", "60% 45%"),
+    "zoll": ("Oberbaumbrücke am Zollhaus", "50% 50%"),
+    "inquisition": ("Strafjustizgebäude Moabit", "60% 30%"),
+    "generalkonsulat": ("Auswärtiges Amt", "50% 45%"),
+    "schatzamt": ("Detlev-Rohwedder-Haus", "50% 45%"),
+    "heroldsamt": ("Zeughaus", "55% 50%"),
+    "inneres": ("Reichsinnenamt Alt-Moabit", "55% 35%"),
+    "forschung": ("Reichsforschungsamt Kapelle-Ufer", "50% 40%"),
+    "gesundheit": ("Reichsgesundheitsamt Friedrichstraße", "50% 40%"),
+    "einwanderung": ("Flughafengebäude Tempelhof", "50% 45%"),
 }
-GEBAEUDE_CSS = """<style>
-.rg-gebaeude figure{margin:0;max-width:900px}
-.rg-gebaeude img{display:block;width:100%;height:auto;border-radius:var(--r)}
-.rg-gebaeude figcaption{font-size:12.5px;color:var(--grau);margin-top:8px;line-height:1.5}
-.rg-gebaeude figcaption a{color:inherit;text-decoration:underline}
+KOPFBILDER_WEBSITE = {"crownestates": ("ikanzleramtberlin02", "Kronkanzleramt in Groß-Berlin"), "krs": ("id95204a0ee5b49e1", "Hauptquartier des KRS")}
+KOPF_CSS = """<style>
+.ks-held>.ks-wappen.ks-adler{height:clamp(90px,13vw,160px);filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.ks-held>p.ks-nachweis{position:absolute;z-index:2;right:12px;bottom:6px;margin:0;max-width:calc(100% - 24px);font-size:11px;line-height:1.35;text-align:right;color:rgba(255,255,255,.75);text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.ks-held>p.ks-nachweis a{color:inherit;text-decoration:underline}
+@media(max-width:760px){.ks-held>.ks-wappen.ks-adler{height:80px;justify-self:start}}
 </style>"""
 
 
-def _gebaeude_block(schl):
-    if schl not in GEBAEUDE_FOTOS:
-        return ""
-    titel, nachweis, alt = GEBAEUDE_FOTOS[schl]
-    def url(w):
-        v = int(os.path.getmtime(os.path.join(GEBAEUDE_ORDNER, f"{schl}-{w}.webp")))
-        return f"{PFAD}gebaeude/{schl}-{w}.webp?v={v}"
-    return (GEBAEUDE_CSS + f'<section class="rg-abschnitt rg-gebaeude" id="dienstsitz"><h2>{esc(titel)}</h2><figure>'
-            f'<img src="{url(1280)}" srcset="{url(640)} 640w, {url(1280)} 1280w" sizes="(min-width:940px) 900px, 100vw" alt="{esc(alt)}" loading="lazy" decoding="async">'
-            f'<figcaption>{esc(titel)}, Frankfurt am Main.{" " + nachweis if nachweis else ""}</figcaption></figure></section>')
+def _nachweise():
+    try:
+        with open(os.path.join(GEBAEUDE_ORDNER, "nachweise.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def ministerium_kopf(schl, titel, lead, knoepfe):
+    """knoepfe: [(Symbol, Text, URL)], der erste ist der Hauptknopf."""
+    bild, nachweis = "", ""
+    if schl in KOPFBILDER:
+        unter, lage = KOPFBILDER[schl]
+        def url(w):
+            v = int(os.path.getmtime(os.path.join(GEBAEUDE_ORDNER, f"{schl}-{w}.webp")))
+            return f"{PFAD}gebaeude/{schl}-{w}.webp?v={v}"
+        bild = (f'<img class="ks-foto" src="{url(1280)}" srcset="{url(640)} 640w, {url(1280)} 1280w" sizes="100vw" '
+                f'alt="{esc(unter)}" style="object-position:{lage}" fetchpriority="high">')
+        n = _nachweise().get(schl)
+        if n:
+            nachweis = (f'<p class="ks-nachweis">{esc(unter)} · Foto: <a href="{esc(n["seite"])}" rel="noopener" target="_blank">{esc(n["autor"])}</a>, '
+                        f'<a href="{esc(n["lizenzurl"])}" rel="license noopener" target="_blank">{esc(n["lizenz"])}</a>, verkleinert und beschnitten</p>')
+    elif schl in KOPFBILDER_WEBSITE:
+        iid, unter = KOPFBILDER_WEBSITE[schl]
+        bild = f'<img class="ks-foto" src="/assets/img/{iid}-1280.webp" alt="{esc(unter)}" fetchpriority="high">'
+    kn = "".join(f'<a class="btn{" zweit" if i else ""}" href="{esc(u)}">{ic(s)}{esc(x)}</a>' for i, (s, x, u) in enumerate(knoepfe))
+    return (KRONKANZLERAMT_CSS + KOPF_CSS + f'<section class="ks-held">{bild}<div><h2>{esc(titel)}</h2><p>{esc(lead)}</p>'
+            f'<div class="rg-knoepfe">{kn}</div></div><img class="ks-wappen ks-adler" src="{PFAD}logo/kanzler-kurz.png" alt="">{nachweis}</section>')
 
 
 async def gebaeude_foto(request):
     schl, w = request.match_info["schl"], request.match_info["w"]
     p = os.path.join(GEBAEUDE_ORDNER, f"{schl}-{w}.webp")
-    if schl not in GEBAEUDE_FOTOS or not os.path.isfile(p):
+    if schl not in KOPFBILDER or not os.path.isfile(p):
         raise web.HTTPNotFound()
     return web.FileResponse(p, headers={"Cache-Control": "no-cache", "Content-Type": "image/webp"})
 
@@ -1160,12 +1192,16 @@ async def ministerium_start(request):
         return await _kanzlei_start(request, k, b, con)
     rollen = LEITUNG_ROLLEN.get(b["schl"])
     namen = await namen_mit_rollen(request, rollen) if rollen else []
-    bild = f'<img src="{PFAD}logo/kanzler-kurz.png" alt="">'
-    knopf = ""
-    if b["schl"] in WEBAUFTRITTE and not WEBAUFTRITTE[b["schl"]].startswith(PFAD):
-        knopf = f'<div class="rg-knoepfe"><a class="btn" href="{WEBAUFTRITTE[b["schl"]]}">{ic("arrow-right")}Zum Portal: {esc(b.get("kurz") or b["name"])}</a></div>'
-    held = (f'<div class="rg-held"><div class="rg-held-text"><h2>{esc(b["name"])}</h2>'
-            f'<p>{esc(b.get("lead", ""))}</p>{knopf}</div><div class="rg-held-bild">{bild}</div></div>')
+    s = b["schl"]
+    knoepfe = []
+    if s in WEBAUFTRITTE and not WEBAUFTRITTE[s].startswith(PFAD):
+        knoepfe.append(("arrow-right", f'Zum Portal: {b.get("kurz") or b["name"]}', WEBAUFTRITTE[s]))
+    if s == "krs":
+        knoepfe.append(("landmark", "Das Amt", f"{PFAD}{s}/das-amt/"))
+    knoepfe += [("file-text", "Aufgaben und Organisation", f"{PFAD}{s}/aufgaben/"), ("users", "Meldungen", f"{PFAD}{s}/meldungen/")]
+    if b.get("gebaeude"):
+        knoepfe.append(("map-pin", "Auf der Reichskarte", f"/karte/?typ={s}"))
+    held = ministerium_kopf(s, b["name"], b.get("lead", ""), knoepfe[:3])
     kurz = b.get("kurz") or b["name"]
     basis = f'{PFAD}{b["schl"]}/'
     leitung = leitung_block(leitung_titel(b.get("leitung", "Leitung"), namen), b["schl"],
@@ -1178,7 +1214,7 @@ async def ministerium_start(request):
     aufgaben = (f'<section class="rg-abschnitt"><h2>Aufgaben <a href="{PFAD}{b["schl"]}/aufgaben/">Mehr erfahren</a></h2><ul class="rg-text">'
                 + "".join(f"<li>{esc(a)}</li>" for a in auf[:4]) + "</ul></section>") if auf else ""
     bilder = GALERIE(con, b["schl"]) if GALERIE else ""
-    return rahmen(request, k, b["name"], "m-start", held + leitung + _gebaeude_block(b["schl"]) + aufgaben + meld + bilder, portal=portal_ministerium(b, k), krumen=[])
+    return rahmen(request, k, b["name"], "m-start", held + leitung + aufgaben + meld + bilder, portal=portal_ministerium(b, k), krumen=[])
 
 
 KRONKANZLERAMT_CSS = """<style>

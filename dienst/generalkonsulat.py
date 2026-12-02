@@ -376,11 +376,12 @@ async def start(request):
     con = request.app["db"]
     laender = {l["id"]: l for l in _laender(con)}
     ms = con.execute("SELECT * FROM konsulat_meldungen WHERE status='veroeffentlicht' ORDER BY veroeffentlicht DESC LIMIT 9").fetchall()
-    held = (f'<a class="rg-held" href="{PFAD}das-generalkonsulat/" style="text-decoration:none"><div class="rg-held-text">'
-            '<h2>Willkommen auf den Seiten des Kaiserlichen Generalkonsulats</h2>'
-            '<p>Das Generalkonsulat vertritt das Reich und seine Untertanen in der Fremde, pflegt die Verbindungen zu befreundeten Staaten '
-            'und Gemeinschaften und steht Reisenden mit Rat und Beistand zur Seite.</p></div>'
-            f'<div class="rg-held-bild"><img src="/regierung/logo/kanzler-kurz.png" alt=""></div></a>')
+    held = regierung.ministerium_kopf(
+        "generalkonsulat", "Willkommen auf den Seiten des Kaiserlichen Generalkonsulats",
+        "Das Generalkonsulat vertritt das Reich und seine Untertanen in der Fremde, pflegt die Verbindungen zu befreundeten Staaten "
+        "und Gemeinschaften und steht Reisenden mit Rat und Beistand zur Seite.",
+        [("landmark", "Das Generalkonsulat", PFAD + "das-generalkonsulat/"), ("file-text", "Meldungen", PFAD + "meldungen/"),
+         ("map-pin", "Auf der Reichskarte", "/karte/?typ=generalkonsulat")])
     if ms:
         neu = '<div class="gk-teaser">' + "".join(_meldung_karte(m, laender) for m in ms[:3]) + "</div>"
         if ms[3:]:
