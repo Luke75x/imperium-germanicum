@@ -231,10 +231,11 @@
   },
   {
    "typ": "heroldsamt",
-   "name": "Zeughaus",
+   "name": "Schloss Drachenburg",
+   "ort": "Königswinter",
    "text": "Sitz des Heroldsamts",
-   "lon": 13.3969,
-   "lat": 52.5177
+   "lon": 7.2021,
+   "lat": 50.6695
   },
   {
    "typ": "inneres",

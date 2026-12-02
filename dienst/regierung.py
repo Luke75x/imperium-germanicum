@@ -1120,7 +1120,7 @@ def _mkarte(b, m):
 
 # Kopfbereich der Ministeriumsseiten im Aufbau des Kronkanzleramts: Foto des Dienstsitzes, Name, Kurztext, Knöpfe, Adler.
 # Schlüssel -> (Bildunterschrift, Bildausschnitt). Fotos in statisch/gebaeude/<schl>-{1280,640}.webp, Nachweise in nachweise.json
-# (zentralbank, reichskasse: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
+# (zentralbank, reichskasse, heroldsamt: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
 GEBAEUDE_ORDNER = os.path.join(config.HIER, "statisch", "gebaeude")
 KOPFBILDER = {
     "zentralbank": ("Hauptdienststelle der Zentralbank", "62% 40%"),
@@ -1131,7 +1131,7 @@ KOPFBILDER = {
     "inquisition": ("Strafjustizgebäude Moabit", "60% 30%"),
     "generalkonsulat": ("Auswärtiges Amt", "50% 45%"),
     "schatzamt": ("Detlev-Rohwedder-Haus", "50% 45%"),
-    "heroldsamt": ("Zeughaus", "55% 50%"),
+    "heroldsamt": ("Schloss Drachenburg", "55% 30%"),
     "inneres": ("Reichsinnenamt Alt-Moabit", "55% 35%"),
     "forschung": ("Reichsforschungsamt Kapelle-Ufer", "50% 40%"),
     "gesundheit": ("Reichsgesundheitsamt Friedrichstraße", "50% 40%"),
