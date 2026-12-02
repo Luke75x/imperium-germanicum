@@ -233,7 +233,7 @@ BEHOERDEN = [{'schl': 'crownestates',
   'lead': 'Die Zentralbank steuert die Währung des Reiches und führt die Konten der Untertanen und Behörden. Sie ist dem Kaiserlichen Schatz- und Währungsamt '
           'nachgeordnet.',
   'aufgaben': ['Sichert die Währung des Reiches und führt die Konten.', 'Verwaltet die Goldreserven gemeinsam mit dem Schatzamt.'],
-  'gebaeude': {'name': 'EZB-Gebäude', 'ort': 'Frankfurt am Main', 'text': 'Sitz der Zentralbank des Reiches', 'lon': 8.704, 'lat': 50.1097},
+  'gebaeude': {'name': 'Hauptdienststelle der Zentralbank', 'ort': 'Frankfurt am Main', 'text': 'Sitz der Zentralbank des Reiches', 'lon': 8.704, 'lat': 50.1097},
   'zusammen': ['Kaiserliches Schatz- und Währungsamt', 'Reichskasse']},
  {'schl': 'reichskasse',
   'name': 'Reichskasse',
@@ -242,7 +242,7 @@ BEHOERDEN = [{'schl': 'crownestates',
   'leitung': 'Reichskassenverwalter',
   'lead': 'Die Reichskasse verwahrt die Einnahmen des Reiches und zahlt dessen Ausgaben. Sie ist dem Kaiserlichen Schatz- und Währungsamt nachgeordnet.',
   'aufgaben': ['Verwahrt die Einnahmen aus Steuern, Zöllen und Abgaben.', 'Zahlt Besoldung und Etats der Reichsbehörden aus.'],
-  'gebaeude': {'name': 'Bundesbankgebäude', 'ort': 'Frankfurt am Main', 'text': 'Sitz der Reichskasse', 'lon': 8.6478, 'lat': 50.1331},
+  'gebaeude': {'name': 'Zentrale der Reichskasse', 'ort': 'Frankfurt am Main', 'text': 'Sitz der Reichskasse', 'lon': 8.6478, 'lat': 50.1331},
   'zusammen': ['Kaiserliches Schatz- und Währungsamt', 'Zentralbank']}]
 
 # Weitere Gebäudetypen der Karte (Reichsorgane, Krone, Sonstiges): (Schlüssel, Name, Gruppe)

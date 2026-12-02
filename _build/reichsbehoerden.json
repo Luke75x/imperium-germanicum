@@ -281,7 +281,7 @@
   },
   {
    "typ": "zentralbank",
-   "name": "EZB-Gebäude",
+   "name": "Hauptdienststelle der Zentralbank",
    "ort": "Frankfurt am Main",
    "text": "Sitz der Zentralbank des Reiches",
    "lon": 8.704,
@@ -289,7 +289,7 @@
   },
   {
    "typ": "reichskasse",
-   "name": "Bundesbankgebäude",
+   "name": "Zentrale der Reichskasse",
    "ort": "Frankfurt am Main",
    "text": "Sitz der Reichskasse",
    "lon": 8.6478,
