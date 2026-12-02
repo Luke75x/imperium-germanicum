@@ -1120,19 +1120,21 @@ def _mkarte(b, m):
 
 # Kopfbereich der Ministeriumsseiten im Aufbau des Kronkanzleramts: Foto des Dienstsitzes, Name, Kurztext, Knöpfe, Adler.
 # Schlüssel -> (Bildunterschrift, Bildausschnitt). Fotos in statisch/gebaeude/<schl>-{1280,640}.webp, Nachweise in nachweise.json
-# (zentralbank, reichskasse, heroldsamt: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
+# (zentralbank, reichskasse, heroldsamt, polizei, katastrophenschutz, inneres, verkehr: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
 GEBAEUDE_ORDNER = os.path.join(config.HIER, "statisch", "gebaeude")
 KOPFBILDER = {
     "zentralbank": ("Hauptdienststelle der Zentralbank", "62% 40%"),
     "reichskasse": ("Zentrale der Reichskasse", "60% 50%"),
     "kronstatthalterschaft": ("Berliner Schloss", "60% 50%"),
-    "polizei": ("Reichspolizeipräsidium", "60% 45%"),
-    "zoll": ("Oberbaumbrücke am Zollhaus", "50% 50%"),
+    "polizei": ("Reichspolizeipräsidium", "60% 55%"),
+    "katastrophenschutz": ("Reichsleitstelle des Katastrophenschutzes", "50% 50%"),
+    "verkehr": ("Reichsbehörde für Verkehr und Transportwesen", "50% 35%"),
+    "zoll": ("Generalzolldirektion", "50% 50%"),
     "inquisition": ("Strafjustizgebäude Moabit", "60% 30%"),
     "generalkonsulat": ("Auswärtiges Amt", "50% 45%"),
     "schatzamt": ("Detlev-Rohwedder-Haus", "50% 45%"),
     "heroldsamt": ("Schloss Drachenburg", "55% 30%"),
-    "inneres": ("Reichsinnenamt Alt-Moabit", "55% 35%"),
+    "inneres": ("Reichsinnenamt", "50% 55%"),
     "forschung": ("Reichsforschungsamt Kapelle-Ufer", "50% 40%"),
     "gesundheit": ("Reichsgesundheitsamt Friedrichstraße", "50% 40%"),
     "einwanderung": ("Flughafengebäude Tempelhof", "50% 45%"),

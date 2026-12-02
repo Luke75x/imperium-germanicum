@@ -1,10 +1,4 @@
 {
- "polizei": {
-  "autor": "A.Savin",
-  "lizenz": "CC BY-SA 3.0",
-  "lizenzurl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "seite": "https://commons.wikimedia.org/wiki/File:Berlin-Tempelhof_Polizeipraesidium_05-2014.jpg"
- },
  "inquisition": {
   "autor": "Fridolin freudenfett (Peter Kuley)",
   "lizenz": "CC BY-SA 3.0",
@@ -16,12 +10,6 @@
   "lizenz": "CC0",
   "lizenzurl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
   "seite": "https://commons.wikimedia.org/wiki/File:Detlev-Rohwedder-Haus_2015.jpg"
- },
- "inneres": {
-  "autor": "Manfred Brückels",
-  "lizenz": "CC BY-SA 3.0",
-  "lizenzurl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "seite": "https://commons.wikimedia.org/wiki/File:Bundesministerium_des_Innern_Berlin_4.jpg"
  },
  "forschung": {
   "autor": "Fridolin freudenfett",
@@ -42,10 +30,10 @@
   "seite": "https://commons.wikimedia.org/wiki/File:Administrative_building_of_old_Berlin_Tempelhof_Airport.jpg"
  },
  "zoll": {
-  "autor": "Arild Vågen, cropped by Tomer T",
-  "lizenz": "CC BY-SA 3.0",
-  "lizenzurl": "https://creativecommons.org/licenses/by-sa/3.0",
-  "seite": "https://commons.wikimedia.org/wiki/File:Oberbaumbr%C3%BCcke_November_2013_01_(crop).jpg"
+  "autor": "Jens Burkhardt-Plückhahn",
+  "lizenz": "CC BY-SA 4.0",
+  "lizenzurl": "https://creativecommons.org/licenses/by-sa/4.0",
+  "seite": "https://commons.wikimedia.org/wiki/File:Generalzolldirektion_Potsdam.jpg"
  },
  "generalkonsulat": {
   "autor": "Photo: Andreas Praefcke",
