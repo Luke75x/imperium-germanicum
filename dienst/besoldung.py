@@ -574,8 +574,9 @@ async def mein_gehalt(request, k):
     return sa.ant(request, k, "Gehalt", "sa-gehalt", inhalt)
 
 
-def _abrechnung(con, i):
-    a = con.execute("SELECT * FROM bs_abrechnungen WHERE id=?", (i,)).fetchone() if str(i).isdigit() else None
+def _abrechnung(con, i, k):
+    """Gehaltsabrechnungen sieht nur der Empfänger selbst – auch Schatzamt, Kronkanzler, Kaiser und Admins keine fremden."""
+    a = con.execute("SELECT * FROM bs_abrechnungen WHERE id=? AND konto_id=?", (i, k["id"])).fetchone() if str(i).isdigit() else None
     if not a:
         raise web.HTTPNotFound(text="Abrechnung nicht gefunden.")
     return a
@@ -584,9 +585,7 @@ def _abrechnung(con, i):
 @sa.seite("mitglied")
 async def abrechnung(request, k):
     con = request.app["db"]
-    a = _abrechnung(con, request.match_info["id"])
-    if a["konto_id"] != k["id"] and not geld.ist_beamter(k):
-        raise web.HTTPNotFound()
+    a = _abrechnung(con, request.match_info["id"], k)
     inhalt = (f'<h1>{amt.ic("banknote")} Gehaltsabrechnung {esc(_monat(a["periode"]))}</h1><p class="az"><a href="{PFAD}gehalt/">← Gehalt</a></p>'
               + abrechnung_html(a, con) + f'<p><a class="btn zweit" href="{PFAD}gehalt/{a["id"]}/pdf">{amt.ic("file-down")}Als PDF</a></p>')
     return sa.ant(request, k, "Gehaltsabrechnung", "sa-gehalt", inhalt)
@@ -597,9 +596,7 @@ async def abrechnung_pdf(request):
     if not k:
         raise web.HTTPFound("/anmelden/?weiter=" + request.path_qs)
     con = request.app["db"]
-    a = _abrechnung(con, request.match_info["id"])
-    if a["konto_id"] != k["id"] and not geld.ist_beamter(k):
-        raise web.HTTPNotFound()
+    a = _abrechnung(con, request.match_info["id"], k)
     stelle = abrechnung_stelle(con, a)
     inhalt = f'<h1>Gehaltsabrechnung</h1><p class="az">{esc(a["name"])} · {esc(_monat(a["periode"]))}</p>' + abrechnung_html(a, con)
     return await amt._pdf_antwort(request, f"gehaltsabrechnung-{a['periode']}-{a['id']}", "Gehaltsabrechnung", inhalt, stelle=stelle,
@@ -1080,7 +1077,7 @@ async def lauf_seite(request, k):
               f'<div class="kennzahlen"><div><b>{l["anzahl"]}</b>Empfänger</div><div><b>{mark(l["brutto"])}</b>Brutto</div><div><b>{mark(l["lohnsteuer"])}</b>Lohnsteuer</div>'
               f'<div><b>{mark(l["abgaben"])}</b>Sozialabgaben</div><div><b>{mark(l["netto"])}</b>Netto</div><div><b>{mark(l["geschoepft"])}</b>Geschöpft</div></div>'
               + amt.tabelle(["Name", "Gruppe", "Brutto", "Lohnsteuer", "Sozialabg.", "Netto", "Länderanteil", "Zahlstelle"],
-                            [(f'<a href="{PFAD}gehalt/{a["id"]}/">{esc(a["name"])}</a>', esc(a["gruppe"]), mark(a["brutto"]), mark(a["lohnsteuer"]), mark(a["abgaben"]),
+                            [(esc(a["name"]), esc(a["gruppe"]), mark(a["brutto"]), mark(a["lohnsteuer"]), mark(a["abgaben"]),
                               f'<b>{mark(a["netto"])}</b>', (mark(a["laenderanteil"]) + " · " + esc(a["staat"])) if a["laenderanteil"] else "–", esc(a["zahlstelle"])) for a in rows]))
     return sa.ant(request, k, "Lohnlauf", "sa-amt-besoldung", inhalt)
 
