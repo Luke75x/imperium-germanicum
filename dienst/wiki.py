@@ -2369,14 +2369,20 @@ def _sv_teilstaatentabelle(ctx, r, p):
         for kand in (f"Wappen {t['name']}.png",):
             if ctx.datei(kand):
                 wappen = f'<img src="{esc(ctx.datei_url(kand, 40))}" alt="" width="34" style="vertical-align:middle">'
+        flagge = ""
+        for kand in (f"Flagge {t['name']}.{e}" for e in ("png", "jpg", "webp", "gif")):
+            if ctx.datei(kand):
+                flagge = (f'<a href="{esc(M.url("Datei:" + kand))}"><img src="{esc(ctx.datei_url(kand, 60))}" alt="Flagge" width="40" '
+                          'style="vertical-align:middle;border:1px solid var(--linie)"></a>')
+                break
         hs = (t.get("hauptstadt") or {}).get("name", "")
         name = t["name"]
-        zeilen.append(f'<tr><td style="text-align:center">{wappen}</td><td>{r.einsetzen(r.inline("[[" + name + "]]"))}</td>'
+        zeilen.append(f'<tr><td style="text-align:center">{wappen}</td><td style="text-align:center">{flagge}</td><td>{r.einsetzen(r.inline("[[" + name + "]]"))}</td>'
                       f'<td>{esc(hs) or "–"}</td><td style="text-align:right">{zahl(ew.get(t["id"], 0)) if ew.get(t["id"]) else "–"}</td>'
                       f'<td style="text-align:right">{anz.get(t["id"], 0)}</td></tr>')
     gesamt = sum(ew.values())
     return ('<div class="tabelle-rahmen"><table class="wikitable sortable"><caption>Teilstaaten laut Reichskarte (Stand: aktuell)</caption>'
-            '<tr><th>Wappen</th><th>Teilstaat</th><th>Hauptstadt</th><th>Einwohner</th><th>Kreise</th></tr>' + "".join(zeilen)
+            '<tr><th>Wappen</th><th>Flagge</th><th>Teilstaat</th><th>Hauptstadt</th><th>Einwohner</th><th>Kreise</th></tr>' + "".join(zeilen)
             + f'</table></div><p class="wk-klein wk-leise">Einwohner nach Gebietsstand der <a href="/karte/">Reichskarte</a> (Summe: {zahl(gesamt)}). '
               'Die Tabelle aktualisiert sich selbst, wenn sich die Karte ändert.</p>'), True
 
