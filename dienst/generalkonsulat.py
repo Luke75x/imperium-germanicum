@@ -380,8 +380,8 @@ async def start(request):
         "generalkonsulat", "Willkommen auf den Seiten des Kaiserlichen Generalkonsulats",
         "Das Generalkonsulat vertritt das Reich und seine Untertanen in der Fremde, pflegt die Verbindungen zu befreundeten Staaten "
         "und Gemeinschaften und steht Reisenden mit Rat und Beistand zur Seite.",
-        [("landmark", "Das Generalkonsulat", PFAD + "das-generalkonsulat/"), ("file-text", "Meldungen", PFAD + "meldungen/"),
-         ("map-pin", "Auf der Reichskarte", "/karte/?typ=generalkonsulat")])
+        [("landmark", "Das Generalkonsulat", PFAD + "das-generalkonsulat/"), ("file-text", "Meldungen", PFAD + "meldungen/")]
+        + ([("map-pin", "Auf der Reichskarte", "/karte/?typ=generalkonsulat")] if regierung.auf_der_karte(con, "generalkonsulat") else []))
     if ms:
         neu = '<div class="gk-teaser">' + "".join(_meldung_karte(m, laender) for m in ms[:3]) + "</div>"
         if ms[3:]:

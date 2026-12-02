@@ -1120,7 +1120,7 @@ def _mkarte(b, m):
 
 # Kopfbereich der Ministeriumsseiten im Aufbau des Kronkanzleramts: Foto des Dienstsitzes, Name, Kurztext, Knöpfe, Adler.
 # Schlüssel -> (Bildunterschrift, Bildausschnitt). Fotos in statisch/gebaeude/<schl>-{1280,640}.webp, Nachweise in nachweise.json
-# (zentralbank, reichskasse, heroldsamt, polizei, katastrophenschutz, inneres, verkehr: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
+# (zentralbank, reichskasse, heroldsamt, polizei, katastrophenschutz, inneres, verkehr, arbeit: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
 GEBAEUDE_ORDNER = os.path.join(config.HIER, "statisch", "gebaeude")
 KOPFBILDER = {
     "zentralbank": ("Hauptdienststelle der Zentralbank", "62% 40%"),
@@ -1137,7 +1137,8 @@ KOPFBILDER = {
     "inneres": ("Reichsinnenamt", "50% 55%"),
     "forschung": ("Reichsforschungsamt Kapelle-Ufer", "50% 40%"),
     "gesundheit": ("Reichsgesundheitsamt Friedrichstraße", "50% 40%"),
-    "einwanderung": ("Flughafengebäude Tempelhof", "50% 45%"),
+    "einwanderung": ("Generalzolldirektion", "50% 50%"),   # seit 02.12.2026 im Gebäude des Zolls
+    "arbeit": ("Reichsarbeitsamt Wilhelmstraße", "50% 55%"),
 }
 KOPFBILDER_WEBSITE = {"crownestates": ("ikanzleramtberlin02", "Kronkanzleramt in Groß-Berlin"), "krs": ("id95204a0ee5b49e1", "Hauptquartier des KRS")}
 KOPF_CSS = """<style>
@@ -1178,6 +1179,12 @@ def ministerium_kopf(schl, titel, lead, knoepfe):
             f'<div class="rg-knoepfe">{kn}</div></div><img class="ks-wappen ks-adler" src="{PFAD}logo/kanzler-kurz.png" alt="">{nachweis}</section>')
 
 
+def auf_der_karte(con, typ):
+    """Hat die Reichskarte im aktuellen Stand ein Gebäude dieses Typs? Sonst führt der Knopf ins Leere."""
+    import karte
+    return any(g["typ"] == typ for g in karte.aktuell(con)["stand"].get("gebaeude") or [])
+
+
 async def gebaeude_foto(request):
     schl, w = request.match_info["schl"], request.match_info["w"]
     p = os.path.join(GEBAEUDE_ORDNER, f"{schl}-{w}.webp")
@@ -1201,7 +1208,7 @@ async def ministerium_start(request):
     if s == "krs":
         knoepfe.append(("landmark", "Das Amt", f"{PFAD}{s}/das-amt/"))
     knoepfe += [("file-text", "Aufgaben und Organisation", f"{PFAD}{s}/aufgaben/"), ("users", "Meldungen", f"{PFAD}{s}/meldungen/")]
-    if b.get("gebaeude"):
+    if auf_der_karte(con, s):
         knoepfe.append(("map-pin", "Auf der Reichskarte", f"/karte/?typ={s}"))
     held = ministerium_kopf(s, b["name"], b.get("lead", ""), knoepfe[:3])
     kurz = b.get("kurz") or b["name"]

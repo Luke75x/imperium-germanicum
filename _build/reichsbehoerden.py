@@ -223,7 +223,7 @@ BEHOERDEN = [{'schl': 'crownestates',
   'lead': 'Das Reichsamt für Migration und Einwanderung erteilt Einwanderern das Visum, prüft ihre Gesuche und vollzieht die Einbürgerung in den Stand der Staatsbürger. '
           'Es ist der Kaiserlichen Zollverwaltung zugeordnet.',
   'aufgaben': ['Führt das Register der Staatsbürger.', 'Beurkundet Ausbürgerung und Abreise.', 'Arbeitet bei der Kontrolle der Einreise mit dem Zoll zusammen.'],
-  'gebaeude': {'name': 'Flughafengebäude Tempelhof', 'text': 'Sitz des Reichsamts für Migration und Einwanderung', 'lon': 13.4006, 'lat': 52.4756},
+  'gebaeude': {'name': 'Zollhaus an der Oberbaumbrücke', 'text': 'Sitz des Reichsamts für Migration und Einwanderung', 'lon': 13.4455, 'lat': 52.5015},
   'zusammen': ['Kaiserliche Zollverwaltung', 'Reichsbehörde für Innere Angelegenheiten']},
  {'schl': 'zentralbank',
   'name': 'Zentralbank',
