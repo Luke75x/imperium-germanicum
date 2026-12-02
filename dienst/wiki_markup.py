@@ -334,7 +334,7 @@ def infobox(r, art, p):
         if d.get(schl):
             b, bt = d[schl]
             if q.get(b, "").strip():
-                teile.append(f'<tr><td colspan="2" class="ib-bild">{_bild_wert(r, q[b], 250 if schl == "bild" else 230)}'
+                teile.append(f'<tr><td colspan="2" class="ib-bild ib-{b}">{_bild_wert(r, q[b], 250 if schl == "bild" else 230)}'
                              f'{f"<div class=ib-bildtext>{r.inline(q[bt])}</div>" if q.get(bt) else ""}</td></tr>')
     bekannt = set(_SONDERFELDER)
     for k, lbl in d["felder"]:
