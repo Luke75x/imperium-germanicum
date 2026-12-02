@@ -211,6 +211,15 @@ async def meine(request, k):
     return sa.ant(request, k, "Steuern & Gebühren", "sa-steuern", inhalt)
 
 
+def _mein(con, k, i):
+    """(Bescheid, Konto) – nur wenn das Discord-Konto das Konto des Bescheids einsehen darf; sonst wie nicht vorhanden."""
+    b = _bescheid(con, i)
+    r = geld.konto(con, b["konto"])
+    if not geld.darf_einsehen(con, k, r):
+        raise web.HTTPNotFound(text="Bescheid nicht gefunden.")
+    return b, r
+
+
 def _bescheid(con, i):
     b = con.execute("SELECT * FROM st_bescheide WHERE id=?", (i,)).fetchone() if str(i).isdigit() else None
     if not b:
@@ -221,10 +230,7 @@ def _bescheid(con, i):
 @sa.seite("mitglied")
 async def mein_bescheid(request, k):
     con = request.app["db"]
-    b = _bescheid(con, request.match_info["id"])
-    r = geld.konto(con, b["konto"])
-    if not geld.darf_einsehen(con, k, r):
-        raise web.HTTPNotFound(text="Bescheid nicht gefunden.")
+    b, r = _mein(con, k, request.match_info["id"])
     zahlen_form = ""
     if b["status"] == "offen":
         zahlen_form = (f'<form method="post" action="{PFAD}steuern/{b["id"]}/bezahlen">{amt.csrf_feld(request)}<div class="aktionen">'
@@ -242,8 +248,7 @@ async def bezahlen(request):
         raise web.HTTPFound("/anmelden/")
     await sa.formular(request)
     con = request.app["db"]
-    b = _bescheid(con, request.match_info["id"])
-    r = geld.konto(con, b["konto"])
+    b, r = _mein(con, k, request.match_info["id"])
     pfad = f"{PFAD}steuern/{b['id']}/"
     if not any(x["id"] == r["id"] for x in geld.verfuegbare_konten(con, k)) or b["status"] != "offen":
         sa.weiter(pfad, "Dieser Bescheid kann nicht bezahlt werden.", True)
@@ -261,10 +266,18 @@ async def bescheid_pdf(request):
     if not k:
         raise web.HTTPFound("/anmelden/?weiter=" + request.path_qs)
     con = request.app["db"]
+    b, r = _mein(con, k, request.match_info["id"])
+    return await _pdf(request, k, con, b, r)
+
+
+@sa.seite("beamter")
+async def amt_pdf(request, k):
+    con = request.app["db"]
     b = _bescheid(con, request.match_info["id"])
-    r = geld.konto(con, b["konto"])
-    if not geld.darf_einsehen(con, k, r):
-        raise web.HTTPNotFound()
+    return await _pdf(request, k, con, b, geld.konto(con, b["konto"]))
+
+
+async def _pdf(request, k, con, b, r):
     hinweis = ("<h2>Zahlungsaufforderung</h2><p>Bitte zahlen Sie den offenen Betrag bis zum Fälligkeitstag über das Portal des Schatzamts "
                f"({amt.config.SITE_URL}{PFAD}steuern/). Bei Säumnis wird je Mahnstufe ein Säumniszuschlag von {geld.einstellung(con, 'saeumnis')} % "
                "erhoben; das Schatzamt kann den Betrag vom Konto einziehen.</p>") if b["status"] == "offen" else ""
@@ -381,7 +394,7 @@ async def amt_bescheid(request, k):
                + (f'<button class="btn zweit gefahr" name="art" value="storniert" type="submit">Stornieren</button>' if b["bezahlt"] == 0 else "") + '</form>')
     inhalt = (f'<h1>{amt.ic("receipt")} Bescheid {az(b)}</h1><p class="az"><a href="{PFAD}amt/steuern/">← Steuerverwaltung</a></p>{amt.meldung(request)}'
               + akt + _bescheid_html(con, b, request, k, True)
-              + f'<p><a class="btn zweit" href="{PFAD}steuern/{b["id"]}/pdf">{amt.ic("file-down")}PDF</a></p>')
+              + f'<p><a class="btn zweit" href="{p}pdf">{amt.ic("file-down")}PDF</a></p>')
     return sa.ant(request, k, f"Bescheid {az(b)}", "sa-amt-steuern", inhalt)
 
 
@@ -677,6 +690,7 @@ def registrieren(app):
     r.add_post(PFAD + "amt/steuern/neu/", amt_neu_post)
     r.add_post(PFAD + "amt/steuern/mahnlauf", amt_mahnlauf)
     r.add_get(PFAD + "amt/steuern/{id}/", amt_bescheid)
+    r.add_get(PFAD + "amt/steuern/{id}/pdf", amt_pdf)
     r.add_post(PFAD + "amt/steuern/{id}/einziehen", amt_einziehen)
     r.add_post(PFAD + "amt/steuern/{id}/mahnen", amt_mahnen)
     r.add_post(PFAD + "amt/steuern/{id}/erlassen", amt_erlassen)

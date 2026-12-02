@@ -277,7 +277,7 @@ DUAL = ("", "konto", "ueberweisen")               # Staatl. frei, Privat geschü
 
 
 def braucht_pin(con, request, k):
-    """Gehört die Anfrage zu „Mein Geld“ (privat)? Beamte des Schatzamts lesen fremde Bescheide und Kontoauszüge ohne eigenen PIN."""
+    """Gehört die Anfrage zu „Mein Geld“ (privat)? Auszüge privater Konten brauchen den PIN auch in der dienstlichen Ansicht."""
     p = request.path
     if not p.startswith(sa.PFAD) or not k or not k["mitglied"]:
         return False
@@ -285,12 +285,14 @@ def braucht_pin(con, request, k):
     erste = teile[0]
     if erste not in MEIN_GELD + DUAL:
         return False
+    if erste == "konto" and len(teile) > 1 and teile[1].isdigit():
+        r = geld.konto(con, teile[1])
+        if r and r["art"] in sa.PRIVATARTEN:
+            return True
     if erste in DUAL:
         c = sa.modus(request, k)   # Cookie oder die im Profil gewählte Startansicht
         if c in ("staat", "rp"):
             return False
-    if erste != "gehalt" and len(teile) > 1 and teile[1].isdigit() and geld.ist_beamter(k):   # steuern/<id>, konto/<id>/pdf
-        return False
     return True
 
 

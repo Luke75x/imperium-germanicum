@@ -1012,6 +1012,20 @@ async def kontoauszug_pdf(request, k):
     r = geld.konto(con, i) if i.isdigit() else None
     if not r or not geld.darf_einsehen(con, k, r):
         raise web.HTTPNotFound(text="Konto nicht gefunden.")
+    return await _auszug(request, con, r)
+
+
+@seite("beamter")
+async def amt_kontoauszug_pdf(request, k):
+    con = request.app["db"]
+    i = request.match_info["id"]
+    r = geld.konto(con, i) if i.isdigit() else None
+    if not r:
+        raise web.HTTPNotFound(text="Konto nicht gefunden.")
+    return await _auszug(request, con, r)
+
+
+async def _auszug(request, con, r):
     m = request.query.get("monat", "")
     von, bis = _monat_grenzen(m)
     bs = list(reversed(umsaetze(con, r["id"], 2000, von, bis)))
@@ -1388,7 +1402,7 @@ async def amt_konto(request, k):
     bs = umsaetze(con, r["id"], 200)
     inhalt = (f'<h1>{amt.ic("wallet")} {esc(r["name"])}</h1><p class="az"><a href="{PFAD}amt/konten/">← Alle Konten</a></p>{amt.meldung(request)}'
               + amt.daten_tabelle(info) + aktionen
-              + f'<h2>Umsätze</h2><p><a class="btn zweit" href="{PFAD}konto/{r["id"]}/pdf">{amt.ic("file-down")}Kontoauszug (PDF)</a></p>'
+              + f'<h2>Umsätze</h2><p><a class="btn zweit" href="{pfad}pdf">{amt.ic("file-down")}Kontoauszug (PDF)</a></p>'
               + amt.tabelle(UMSATZ_KOPF, umsatz_zeilen(con, r["id"], bs, True), "Keine Umsätze."))
     return ant(request, k, r["name"], "sa-amt-konten", inhalt)
 
@@ -1633,6 +1647,7 @@ def registrieren(app):
     r.add_get(PFAD + "amt/", amt_uebersicht)
     r.add_get(PFAD + "amt/konten/", amt_konten)
     r.add_get(PFAD + "amt/konten/{id}/", amt_konto)
+    r.add_get(PFAD + "amt/konten/{id}/pdf", amt_kontoauszug_pdf)
     r.add_post(PFAD + "amt/konten/{id}/sperren", amt_sperren)
     r.add_post(PFAD + "amt/konten/{id}/entsperren", amt_entsperren)
     r.add_post(PFAD + "amt/konten/{id}/korrektur", amt_korrektur)

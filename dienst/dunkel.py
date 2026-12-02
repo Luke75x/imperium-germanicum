@@ -20,7 +20,7 @@ SEGMENT, PILLE = "rgba(118,118,128,.24)", "#636366"
 
 # Karten und Bausteine, die im hellen Design weiß sind
 KARTEN = (".kennzahlen>div,.sa-karte,.pf-karte,.st-karte,.ts-karte,.rp-kachel,.rp-staat,.rp-massnahme,.pb-karte,details.sa-auf,.sa-erkl,.sa-schnell a,"
-          ".sa-todo>div,.zf-kopf,.hinweis,.sa-pruef,.rs-block,.rt-karten a,.ts-tabs .ts-tabteil>.ts-karte,.sa-formular,.bk-daten,.ef-block,.ef-wahl label")
+          ".sa-todo>div,.zf-kopf,.hinweis,.sa-pruef,.rs-block,.rt-karten a,.ts-tabs .ts-tabteil>.ts-karte,.bk-daten,.ef-block,.ef-wahl label")
 
 
 def _p(sel, bereich="html:root"):
@@ -84,6 +84,8 @@ html:root hr{{border-color:{LINIE}}}
 html:root code,html:root kbd{{background:{FLAECHE2};color:#fff}}
 html:root .status{{background:rgba(255,255,255,.06)}}
 html:root .meldung,html:root .ok-meldung{{background:{FLAECHE};color:#fff}}
+/* Tooltip der Etat-Diagramme: hell auf --ink wäre im Dunkeln weiß auf weiß */
+html:root .ep-tipp{{background:{FLAECHE3};color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.55)}}
 /* Sheets/Dialoge */
 html:root dialog,html:root dialog.rp-sheet{{background:{FLAECHE};color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.7)}}
 html:root dialog.rp-sheet::backdrop{{background:rgba(0,0,0,.6)}}

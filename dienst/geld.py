@@ -439,5 +439,7 @@ def lese_kassen(con, k):
 
 
 def darf_einsehen(con, k, r):
-    return (ist_beamter(k) or any(x["id"] == r["id"] for x in verfuegbare_konten(con, k))
+    """Konto/Bescheid über die persönlichen Adressen: nur eigene Konten und Kassen des Discord-Kontos. Die Einsicht des Schatzamts
+    in fremde Konten läuft ausschließlich über die Verwaltungsadressen (…/amt/…)."""
+    return (any(x["id"] == r["id"] for x in verfuegbare_konten(con, k))
             or any(x["id"] == r["id"] for x in lese_kassen(con, k)))

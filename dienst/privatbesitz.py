@@ -465,7 +465,7 @@ async def verkaufen_post(request, k):
 async def detail(request, k):
     con = request.app["db"]
     b = con.execute("SELECT * FROM pb_besitz WHERE id=?", (request.match_info["id"],)).fetchone()
-    if not b or (b["inhaber_id"] != k["id"] and not geld.ist_beamter(k)):
+    if not b or b["inhaber_id"] != k["id"]:
         raise web.HTTPNotFound(text="Gut nicht gefunden.")
     kat = con.execute("SELECT * FROM pb_katalog WHERE id=?", (b["katalog_id"],)).fetchone()
     aktiv = b["status"] == "aktiv"
