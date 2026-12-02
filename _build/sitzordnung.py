@@ -43,7 +43,6 @@ STAATEN = [
     ("Erzherzogtum Pfalz-Bayern", "Erzherzog", "#000000", 20941.2, "landesherr"),
     ("Großherzogtum Schwaben-Württemberg", "Großherzog", "#ff7f00", 21019.7, "landesherr"),
     ("Königreich Hannover", "König", "#d6ac0c", 21081.3, "landesherr"),
-    ("Fürstbistum Würzburg", "Fürstbischof", "#cab2d6", 21105.7, "landesherr"),
     ("Fürstentum Holstein", "Fürst", "#be3202", 21126.8, "landesherr"),
     ("Freier Hansebund", "Oberhaupt", "#fccce4", 21112.9, "landesherr"),
     ("Fürstentum Franken", "Fürst", "#baa087", 21231.1, "landesherr"),
