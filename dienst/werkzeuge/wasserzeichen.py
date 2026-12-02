@@ -9,7 +9,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 LOGOS = os.path.join(os.path.dirname(HIER), "amt_logos")
 WEB = "/var/www/imperium/assets/img/"
 QUELLEN = {"reichsgerichtshof": f"{HIER}/logo_grundlage/reichsgerichtshof.webp", "stabschefs": f"{HIER}/logo_grundlage/streitkraefte.webp",
-           "regierung": f"{HIER}/logo_grundlage/adler.png", "krs": WEB + "i4dd5fb31eadc1d24-1280.webp", "kanzlei": WEB + "icf5ad018407fe134-1280.webp",
+           "regierung": f"{HIER}/logo_grundlage/adler.png", "krs": WEB + "stilkrs-1280.webp", "kanzlei": WEB + "stilregierung-1280.webp",   # stilisiert statt Kreislogo (02.12.2026)
            "crownestates": WEB + "i6b2e0c7d41a95f38-1280.webp", "kronstatthalterschaft": WEB + "i3c7a91e5d20b84f6-1280.webp"}
 DECKUNG = 17      # höchste Deckkraft (von 255)
 for name, p in QUELLEN.items():

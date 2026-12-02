@@ -155,6 +155,8 @@ CSS = """<style>
 @media(max-width:760px){.or-einleitung{grid-template-columns:1fr}}
 .rg-held .rg-held-bild img.or-emblem[src*=emblemreichstag]{height:auto;width:min(100%,300px);filter:none}
 .rw-fuss img.or-fuss[src*=emblemreichstag]{height:96px}
+.rg-held .rg-held-bild img.or-emblem[src*=emblemsenat]{height:auto;width:min(100%,380px)}
+.rw-fuss img.or-fuss[src*=emblemsenat]{height:auto;width:min(100%,240px)}
 .or-baum{--kl:#aeb6c2;margin:22px 0 30px}
 .or-baum .or-spitze{display:flex;justify-content:center;gap:18px}.or-baum .or-spitze .kb-karte{width:min(100%,270px)}
 .or-baum .or-stamm{width:2px;height:32px;margin:0 auto;background:var(--kl)}

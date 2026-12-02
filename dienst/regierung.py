@@ -411,14 +411,16 @@ def wasserzeichen_css(p):
     rechts = f"{PFAD}logo/wz{name}.png?v={int(os.path.getmtime(pfad))}"
     with open(pfad, "rb") as fh:
         kopf_ = fh.read(24)
-    breite = round(WZ_HOEHE * int.from_bytes(kopf_[16:20], "big") / int.from_bytes(kopf_[20:24], "big"))
+    breite, hoehe = round(WZ_HOEHE * int.from_bytes(kopf_[16:20], "big") / int.from_bytes(kopf_[20:24], "big")), WZ_HOEHE
+    if breite > 560:        # breite Gebäude (stilisiertes Kronkanzleramt): nicht breiter als das Reichswappen
+        breite, hoehe = 560, round(WZ_HOEHE * 560 / breite)
     if p.get("wz") == "reich":      # Reichstag und Senat: Reichswappen auf beiden Seiten
-        rechts, breite = "/assets/img/wappen-wz-hell.webp", 560
+        rechts, breite, hoehe = "/assets/img/wappen-wz-hell.webp", 560, WZ_HOEHE
     return ("<style>@media(min-width:1480px){html:root body{background-image:url(/assets/img/wappen-wz-hell.webp),"
             f"url({rechts}),"
             "radial-gradient(1100px 620px at 12% -8%,rgba(31,78,140,.07),transparent 60%),radial-gradient(900px 560px at 100% 0%,rgba(22,23,26,.05),transparent 55%),"
             "radial-gradient(800px 600px at 50% 110%,rgba(31,78,140,.05),transparent 60%);background-repeat:no-repeat;"
-            f"background-size:560px {WZ_HOEHE}px,{breite}px {WZ_HOEHE}px,auto,auto,auto;"
+            f"background-size:560px {WZ_HOEHE}px,{breite}px {hoehe}px,auto,auto,auto;"
             f"background-position:left -280px top 50%,right -{breite // 2}px top 50%,0 0,0 0,0 0;background-attachment:fixed}}}}</style>")
 
 
