@@ -1182,7 +1182,7 @@
  "Als Hand des Kaisers handelt er in dessen Namen: Er steht der Senatsverwaltung der Regierung Seiner Majestät vor und trägt als Reichsombudsmann Sorge dafür, dass der Wille der Krone im ganzen Reich Gehör und Befolgung findet.": "As Hand of the Emperor he acts in the Emperor's name: he presides over the Senate administration of His Majesty's government and, as Imperial Ombudsman, ensures that the will of the Crown is heard and obeyed throughout the Empire.",
  "In der Zwischenzeit hielt Ernst August VI., König von Hannover und Braunschweig-Lüneburg, das Amt vorübergehend und mit Treue für das Reich. Das Imperium dankt ihm für seinen Dienst; den Vorsitz im Reichstag führt er weiterhin.": "In the meantime, Ernst August VI, King of Hanover and Brunswick-Lüneburg, held the office temporarily and with loyalty to the Empire. The Imperium thanks him for his service; he continues to chair the Reichstag.",
  "Im Herzen von Groß-Berlin laufen unter seinem Dach die Geschäfte des Senats zusammen; von hier aus wirkt die Hand des Kaisers an der Seite der Krone.": "In the heart of Greater Berlin, the affairs of the Senate come together under its roof; from here the Hand of the Emperor works at the side of the Crown.",
- "Alle weiteren Regierungsämter und Dienstgrade von öffentlichen Einrichtungen finden sich darunter ein, sowie Kirchentitel ohne weltliche Gewalt.": "All further government offices and ranks of public institutions are found below these, as are church titles without secular power.",
+ "Alle weiteren Regierungsämter und Dienstgrade von öffentlichen Einrichtungen finden sich darunter ein, sowie alle weiteren Kirchentitel ohne weltliche Gewalt.": "All further government offices and ranks of public institutions are found below these, as are all other church titles without secular power.",
  "Vizekönige, Generalgouverneure und Gouverneure stehen in der <a href=\"@/informationen/etiketten-guide/\">Rangordnung des Reiches</a> unmittelbar nach den militärischen Ämtern und genießen in Abwesenheit des Souveräns die Würde der Krone.": "Viceroys, Governors-General and Governors rank immediately after the military offices in the <a href=\"@/informationen/etiketten-guide/\">order of precedence of the Empire</a> and enjoy the dignity of the Crown in the Sovereign’s absence.",
  "Militärische Ämter (Führungsstab und Dienstgrade)": "Military offices (general staff and ranks)",
  "Im Plenarsaal": "In the plenary hall",
@@ -1653,5 +1653,13 @@
  "@das_imperium_germanicum": "@das_imperium_germanicum",
  "YouTube: <a href=\"https://youtube.com/@imperiumgermanicum\" rel=\"noopener\" target=\"_blank\">Imperium Germanicum</a>": "YouTube: <a href=\"https://youtube.com/@imperiumgermanicum\" rel=\"noopener\" target=\"_blank\">Imperium Germanicum</a>",
  "Das Imperium Germanicum ist ein fiktiver Staatenbund und ein interaktives Rollenspiel. Sämtliche dargestellten Institutionen, Ämter, Titel, Erlasse und Gesetze sind ausschließlich Bestandteil dieses Rollenspiels und entfalten keinerlei rechtliche Wirkung außerhalb dessen.": "The Imperium Germanicum is a fictional confederation of states and an interactive role-play. All institutions, offices, titles, decrees and laws depicted are exclusively part of this role-play and have no legal effect whatsoever outside it.",
- "Diese Website enthält Links zu externen Websites Dritter, auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter oder Betreiber verantwortlich.": "This website contains links to external third-party websites, over whose content we have no influence. The respective provider or operator is always responsible for the content of the linked pages."
+ "Diese Website enthält Links zu externen Websites Dritter, auf deren Inhalte wir keinen Einfluss haben. Für die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter oder Betreiber verantwortlich.": "This website contains links to external third-party websites, over whose content we have no influence. The respective provider or operator is always responsible for the content of the linked pages.",
+ "Reichskronkommissar": "Imperial Crown Commissioner",
+ "Republikanische Landesherren (Landesherren ohne Adelstitel)": "Republican heads of state (without noble titles)",
+ "Kardinal": "Cardinal",
+ "Erzbischof": "Archbishop",
+ "Bischof": "Bishop",
+ "Weihbischof": "Auxiliary Bishop",
+ "Reichsfürst": "Imperial Prince",
+ "Gemeinsame Stabschefs": "Joint Chiefs of Staff"
 }

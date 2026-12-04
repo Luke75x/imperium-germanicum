@@ -264,28 +264,35 @@ RANGLISTE_HINWEIS = ("(Vereinfacht, in männlicher Form) Es gilt außerdem, dass
 
 RANGLISTE = [
     "Kaiser",
-    "Papst (Bischof von Rom)",
     "Reichsombudsmann (Hand des Kaisers)",
-    "Kardinalstaatssekretär",
+    "Papst (Bischof von Rom)",
     "König/Kurfürst/Fürstbischof mit Kurwürde",
-    "Erzherzog",
     "Oberster Reichsrichter",
-    "Militärische Ämter (Führungsstab und Dienstgrade)",
+    "Präsident des Reichstages",
+    "Kronkanzler",
+    "Erzherzog",
+    "Reichskronkommissar",
     "Vizekönig",
     "Generalgouverneur",
     "Gouverneur",
+    "Republikanische Landesherren (Landesherren ohne Adelstitel)",
     "Großherzog",
-    "Präsident des Reichstages",
-    "Kronkanzler",
+    "Kardinal",
     "Herzog",
+    "Erzbischof",
     "Landgraf",
+    "Bischof",
     "Pfalzgraf",
+    "Weihbischof",
     "Markgraf",
     "Fürst/Fürstbischof ohne Kurwürde",
+    "Reichsfürst",
     "Graf",
     "Baron",
     "Freiherr/Ritter",
+    "Gemeinsame Stabschefs",
+    "Militärische Ämter",
 ]
 
 RANGLISTE_SCHLUSS = ("Alle weiteren Regierungsämter und Dienstgrade von öffentlichen Einrichtungen finden "
-                     "sich darunter ein, sowie Kirchentitel ohne weltliche Gewalt.")
+                     "sich darunter ein, sowie alle weiteren Kirchentitel ohne weltliche Gewalt.")
