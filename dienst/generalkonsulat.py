@@ -54,6 +54,8 @@ EHRENKONSULN = {
                           "zu Chief Mousern ernennt, hat der Souverän einen Hund in den konsularischen Dienst berufen. Der Konsul empfängt Besucher bevorzugt am Hafen, "
                           "nimmt Anträge in Form von Leckerlis entgegen und hat bislang keine einzige Möwe ins Reich einreisen lassen."},
 }
+# Porträts der Discord-Konsuln: Konto-ID -> Name in leitung_bilder/ (freigestellt, nur Buchstaben)
+KONSUL_BILDER = {"689861747020136464": "hast"}
 ARTEN_LAND = ["Staat", "Gemeinschaft", "Organisation", "Sonstiges"]
 MELDUNGSARTEN = {"artikel": "Artikel", "pressemitteilung": "Pressemitteilung", "rede": "Rede", "reise": "Reise und Sicherheit"}
 ANTRAGSARTEN = {
@@ -549,6 +551,10 @@ async def land_seite(request):
             teil = (regierung.leitung_block(f'Konsul {ek["name"]}', ek["bild"], [("Konsularische Hilfe anfordern", f'{PFAD}service/antrag/?art=hilfe&land={l["id"]}'),
                                                                                ("Das Generalkonsulat", f"{PFAD}das-generalkonsulat/")])
                     + f'<p class="gk-datum">{esc(ek["amt"])} · {esc(ek["art"])}</p><div class="gk-text"><p>{esc(ek["text"])}</p></div>')
+        elif l["konsul_id"] in KONSUL_BILDER:
+            teil = regierung.leitung_block(regierung.leitung_titel("Konsul", [_konsul(con, l)]), KONSUL_BILDER[l["konsul_id"]],
+                                           [("Konsularische Hilfe anfordern", f'{PFAD}service/antrag/?art=hilfe&land={l["id"]}'),
+                                            ("Das Generalkonsulat", f"{PFAD}das-generalkonsulat/")])
         teil += (f'<dl class="gk-daten"><dt>Zuständiger Konsul</dt><dd>{esc(_konsul(con, l) or "Das Generalkonsulat (unmittelbar)")}</dd></dl>'
                 f'<div class="gk-text">{_absatz(l["vertretung"]) or "<p class=gk-hinweis>Das Reich unterhält hier kein eigenes Konsulat. Zuständig ist das Generalkonsulat.</p>"}</div>'
                 f'<p><a class="btn" href="{PFAD}service/antrag/?art=hilfe&land={l["id"]}">Konsularische Hilfe anfordern</a></p>')
@@ -657,7 +663,8 @@ async def ueber(request):
             land_von.setdefault(l["konsul_id"], []).append(l)
     eintraege = [(i, n, None) for i, n in ks] + [(i, ek["name"], ek) for i, ek in EHRENKONSULN.items() if i in land_von]
     def karte(i, n, ek):
-        url = regierung.bild_url(ek["bild"]) if ek else None
+        bildname = ek["bild"] if ek else KONSUL_BILDER.get(i)
+        url = regierung.bild_url(bildname) if bildname else None
         bild = f'<img src="{url}" alt="Porträtbild">' if url else regierung.SILHOUETTE
         ls = land_von.get(i, [])
         ziel = f'{PFAD}laender/{esc(ls[0]["schl"])}/?t=vertretung' if ls else None
