@@ -314,6 +314,12 @@ def _ini(n):
     return amt._initialen(n)
 
 
+async def _konsuln(request):
+    """Konsuln ohne den Generalkonsul: er trägt zwar auch die Konsulrolle, ist aber kein Konsul (Nutzervorgabe)."""
+    gk = {i for i, _ in await regierung.mitglieder_mit_rollen(request, [ROLLE_GENERALKONSUL])}
+    return [(i, n) for i, n in await regierung.mitglieder_mit_rollen(request, [ROLLE_KONSUL]) if i not in gk]
+
+
 def _abschnitt(inhalt, klasse=""):
     return f'<section class="gk-ab">{inhalt}</section>'
 
@@ -648,7 +654,7 @@ async def ueber(request):
     k = await anmeldung.konto(request)
     con = request.app["db"]
     gk = await _namen_mit_rolle(request, ROLLE_GENERALKONSUL)
-    ks = await regierung.mitglieder_mit_rollen(request, [ROLLE_KONSUL])
+    ks = await _konsuln(request)
     kanzler = await regierung.namen_mit_rollen(request, [regierung.amt.ROLLE_KANZLER])
     leitung = ('<div class="rg-leit-paar-raster">'
                + regierung.leitung_block(regierung.leitung_titel("Kronkanzler", kanzler), "kanzlei",
@@ -1185,7 +1191,7 @@ async def intern_land(request):
     konsuln = []
     if lt:
         try:
-            konsuln = await regierung.mitglieder_mit_rollen(request, [ROLLE_KONSUL])
+            konsuln = await _konsuln(request)
         except Exception:
             konsuln = []
         konsuln += [(i, f'{ek["name"]} ({ek["art"]}, ohne Discord-Konto)') for i, ek in EHRENKONSULN.items()]
