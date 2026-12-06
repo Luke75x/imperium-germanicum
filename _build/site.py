@@ -590,7 +590,7 @@ def page_home():
     mosaik = "".join([
         kachel("t-a", "informationen/", "Über", "Das Imperium Germanicum", "ibruehlaugustusb01", "center 45%",
                "Ein fiktiver Staatenbund in Europa – das interaktive Rollenspiel", media=karussell),
-        kachel("t-b", "der-souveraen/", "Staatsoberhaupt", "Der Souverän", "i541fde9059c0382d", "center top",
+        kachel("t-b", "der-souveraen/", "Staatsoberhaupt", "Der Souverän", "i730e54d2399bd7ee", "center top",
                sizes="(min-width: 1000px) 33vw, 100vw", eager=True),
         kachel("t-c", "die-bildergalerie/", "Einblicke", "Die Bildergalerie", "i2033223ba41d9585", "center 30%"),
         kachel("t-d is-navy", "neue-erlasse-und-gesetze/", "", "Neue Erlasse und Gesetze", cta="Ansehen"),
