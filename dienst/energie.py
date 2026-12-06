@@ -668,6 +668,9 @@ CSS = """<style>
 .ee-diagramm{width:100%;height:auto;max-height:260px}.ee-diagramm text{font-size:11px;fill:var(--grau,#666)}
 .ee-form{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:10px 0}.ee-form div{display:flex;flex-direction:column;gap:3px}
 .ee-tab td:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ee-rechnung{border-collapse:collapse;margin:10px 0;min-width:min(100%,460px)}.ee-rechnung td{padding:7px 4px;border-bottom:1px solid var(--linie,#ddd);vertical-align:top}
+.ee-rechnung td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:24px}.ee-rechnung small{display:block;font-size:12px;color:var(--grau,#666)}
+.ee-rechnung tr.summe td{font-weight:700;border-top:2px solid currentColor;border-bottom:0}
 </style>"""
 
 
@@ -818,6 +821,34 @@ def produktion_html(mix, name="", verlauf=""):
             f'<p class="zf-meta">Erneuerbar (Wasser, Wind, Sonne, Biomasse): {_de(saubere / gesamt * 100, 1)} % · Fossil und Kernkraft: {_de(100 - saubere / gesamt * 100, 1)} %</p></div></div>' + verlauf)
 
 
+
+MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+
+
+def _speicher_html(con, ziel, b):
+    """Block „Überschuss (Batterie)“ als einfache Rechnung: übernommen + Überschuss − Entnahme = Stand am Monatsende."""
+    sp, periode = b["speicher"], b["periode"]
+    j, m = int(periode[:4]), int(periode[5:7])
+    monat, vor, nach = MONATE[m - 1], MONATE[(m - 2) % 12], MONATE[m % 12]
+    hat_vormonat = con.execute("SELECT 1 FROM en_speicher WHERE schl=? AND periode<? LIMIT 1", (ziel, periode)).fetchone() is not None
+    z = [(f"Aus dem {vor} übernommen", _gwh(sp["anfang"]), "" if hat_vormonat else "noch kein Vormonat abgerechnet")]
+    if sp["entladung"] > 0.0005:
+        z.append((f"− Entnommen, um das Defizit im {monat} zu decken", "− " + _gwh(sp["entladung"]), ""))
+    z.append((f"+ Nicht verbrauchter Strom im {monat}", "+ " + _gwh(sp["ladung"]), "nach Verbrauch und bisherigen Verkäufen"))
+    zeilen = "".join(f'<tr><td>{esc(t)}{f"<small>{esc(h)}</small>" if h else ""}</td><td>{esc(w)}</td></tr>' for t, w, h in z)
+    zeilen += f'<tr class="summe"><td>= Gespeichert am Monatsende<small>voraussichtlich</small></td><td>{esc(_gwh(sp["ende"]))}</td></tr>'
+    hinweise = []
+    if not hat_vormonat:
+        hinweise.append(f"Der {monat} {j} ist der erste abgerechnete Monat mit Speicher. Deshalb wurde noch nichts übernommen.")
+    if b["frei"] < -0.0005:
+        hinweise.append(f"Der Speicher reicht nicht: {_gwh(-b['frei'])} bleiben in diesem Monat ungedeckt.")
+    hinweise.append(f"Der gespeicherte Stand geht in den {nach} über. Wenn du im {monat} noch Strom verkaufst oder für Veredelung brauchst, sinkt er.")
+    return ('<h2>Überschuss (Batterie)</h2>'
+            '<p class="az">Strom, den du nicht verbrauchst und nicht verkaufst, wird gespeichert und in den nächsten Monat mitgenommen – ohne Obergrenze und ohne Verlust. '
+            'Fehlt Strom, wird zuerst der Speicher genutzt.</p>'
+            f'<table class="ee-rechnung">{zeilen}</table>'
+            + "".join(f'<p class="az">{esc(h)}</p>' for h in hinweise))
+
 def _seitenhtml(request, k, con, ziel, eingebettet=False):
     import etatplan
     import entwicklung
@@ -845,18 +876,7 @@ def _seitenhtml(request, k, con, ziel, eingebettet=False):
     # Bedarf
     verbr = [("Bevölkerung", b["hh"], b["v_hh"], "#2a78d6"), ("Militär", b["mil"], b["v_mil"], "#6250d6"), ("Industrie", b["ind"], b["v_ind"], "#eb6834"), ("Veredelung", b["ver"], b["v_ind"], "#eda100")]
     zeilen = [(esc(n), gwh_text(w), f'{_de(v * 100, 0)} %') for n, w, v, _ in verbr if w > 0]
-    sp = b["speicher"]
-    if sp["entladung"] > 0.0005:
-        sp_text = f'Das Defizit dieses Monats wird aus dem Überschuss gedeckt: Entnahme {_gwh(sp["entladung"])}.'
-    elif sp["ladung"] > 0.0005:
-        sp_text = f'Der Überschuss dieses Monats ({_gwh(sp["ladung"])}) wird zum Inhalt gerechnet, sofern er nicht verkauft oder verbraucht wird.'
-    else:
-        sp_text = "Weder Überschuss noch Defizit in diesem Monat – der Inhalt bleibt unverändert."
-    speicher_html = ('<h2>Überschuss (Batterie)</h2><p class="az">Jeder Überschuss ist zugleich der Inhalt der Batterie: Was in einem Monat nicht gebraucht oder verkauft wird, bleibt erhalten und wird dazugerechnet. '
-                     'Ein Defizit deckt zuerst der Inhalt, verkaufen lässt sich nur der Inhalt.</p>'
-                     '<div class="kennzahlen">'
-                     f'<div><b>{_gwh(sp["anfang"])}</b>Inhalt zu Monatsbeginn</div><div><b>{_gwh(sp["ende"])}</b>Inhalt zum Monatsende (voraussichtlich)</div></div>'
-                     f'<p class="az">{esc(sp_text)}</p>')
+    speicher_html = _speicher_html(con, ziel, b)
     bedarf_html = _balken([(n, w, c) for n, w, _, c in verbr]) + amt.tabelle(["Verbraucher", "Bedarf", "Versorgt"], zeilen, klasse="ee-tab")
     # Erzeugung
     mix_teile = [(TYP[t][1], b["mix"].get(t, 0), FARBEN[i]) for i, (t, *_r) in enumerate(TYPEN)]
