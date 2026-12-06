@@ -34,8 +34,9 @@ PRAESIDENT_ID = "204339783999160321"     # Vorsitz des Reichstags; das übrige P
 ARTEN = {"pressemitteilung": "Pressemitteilung", "artikel": "Artikel", "rede": "Rede"}
 
 # Porträts aus dem Bildbestand der Website (Konto → Bild); beim Wechsel eines Amtsinhabers erscheint automatisch die Silhouette
-PORTRAETS = {"463089934765391872": "i58014e5ae3821616", "371721827967434753": "i84112a7b91aca791", "204339783999160321": "if31e3be67eeb014f",
-             "281152645505482753": "i4579c94137db377a", "713434599115456522": "i9fc0edcf27633997", "334810677124399104": "ic006686fc0a537eb"}
+# Stabschefs (Sayn, Dalberg, Stahmer): Aufnahmen vom 29.11.2026 aus dem Drive-Ordner des Nutzers (06.12.2026); vorher i58014e5ae3821616, i4579c94137db377a, i9fc0edcf27633997
+PORTRAETS = {"463089934765391872": "i33efb0a6e314df9e", "371721827967434753": "i84112a7b91aca791", "204339783999160321": "if31e3be67eeb014f",
+             "281152645505482753": "i657ad359a8054625", "713434599115456522": "i2169356ef1285138", "334810677124399104": "ic006686fc0a537eb"}
 # Titel einer Person, die nicht schon aus dem Amt hervorgehen: Konto → [Zeilen]
 TITEL = {"463089934765391872": ["König der Westerwälder Union", "Amtierender Kaiser des Imperium Germanicum"],
          "371721827967434753": ["Erzherzogtum Kurpfalz", "Amtierende Hand des Kaisers"],
