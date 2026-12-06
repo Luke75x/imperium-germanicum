@@ -35,11 +35,11 @@ ARTEN = {"pressemitteilung": "Pressemitteilung", "artikel": "Artikel", "rede": "
 
 # Porträts aus dem Bildbestand der Website (Konto → Bild); beim Wechsel eines Amtsinhabers erscheint automatisch die Silhouette
 # Stabschefs (Sayn, Dalberg, Stahmer, Bielicki): freigestellt (transparentes WebP, rembg birefnet-portrait) wie die Porträts der Reichsregierung, 06.12.2026;
-# Sayn/Dalberg/Stahmer aus den Aufnahmen vom 29.11.2026 (Fassung mit Hintergrund: i33efb0a6e314df9e, i657ad359a8054625, i2169356ef1285138), Bielicki aus ic006686fc0a537eb; Stahmer seit 06.12.2026 neues Bild i372b492a8db596b2 (vorher i0f4a91028fec5b73)
-PORTRAETS = {"463089934765391872": "ib8cda28bc2d6a649", "371721827967434753": "i84112a7b91aca791", "204339783999160321": "if31e3be67eeb014f",
+# Sayn/Dalberg/Stahmer aus den Aufnahmen vom 29.11.2026 (Fassung mit Hintergrund: i33efb0a6e314df9e, i657ad359a8054625, i2169356ef1285138), Bielicki aus ic006686fc0a537eb; Stahmer seit 06.12.2026 neues Bild i372b492a8db596b2 (vorher i0f4a91028fec5b73); Karl v. Wittelsbach (Stabschef Luftwaffe, Rolle 1522913031456034938) freigestellt i851a0fef925665ab aus i84112a7b91aca791
+PORTRAETS = {"463089934765391872": "ib8cda28bc2d6a649", "371721827967434753": "i851a0fef925665ab", "204339783999160321": "if31e3be67eeb014f",
              "281152645505482753": "i3cbf9f00e59c1c8d", "713434599115456522": "i372b492a8db596b2", "334810677124399104": "ica0550a68f0ef341"}
 # Porträts ohne Hintergrund (transparent): Karte ohne weißen Grund hinter dem Bild, die Person steht frei auf dem Seitenhintergrund
-FREIGESTELLT = {"ib8cda28bc2d6a649", "i3cbf9f00e59c1c8d", "i372b492a8db596b2", "ica0550a68f0ef341"}
+FREIGESTELLT = {"i851a0fef925665ab", "ib8cda28bc2d6a649", "i3cbf9f00e59c1c8d", "i372b492a8db596b2", "ica0550a68f0ef341"}
 # Titel einer Person, die nicht schon aus dem Amt hervorgehen: Konto → [Zeilen]
 TITEL = {"463089934765391872": ["König der Westerwälder Union", "Amtierender Kaiser des Imperium Germanicum"],
          "371721827967434753": ["Erzherzogtum Kurpfalz", "Amtierende Hand des Kaisers"],
