@@ -41,6 +41,13 @@ PORTRAETS = {"463089934765391872": "ib8cda28bc2d6a649", "371721827967434753": "i
 # Porträts ohne Hintergrund (transparent): Karte ohne weißen Grund hinter dem Bild, die Person steht frei auf dem Seitenhintergrund
 FREIGESTELLT = {"ibc92413433ba0fa9", "ib8cda28bc2d6a649", "i3cbf9f00e59c1c8d", "i372b492a8db596b2", "i4aed6e47ebd865b7"}
 # Titel einer Person, die nicht schon aus dem Amt hervorgehen: Konto → [Zeilen]
+# Anzeigenamen auf allen Organ-Seiten statt des IC-Namens aus der Bürgerakte (Nutzervorgabe 06.12.2026)
+ANZEIGENAMEN = {"463089934765391872": "Alexander IX.", "371721827967434753": "Karl V.",
+                "281152645505482753": "Jerome Ludwig Fürst von Dalberg zu Breisgau", "713434599115456522": "Julian Erwin Ritter von Stahmer"}
+# Militärischer Rang klein über dem Namen, live aus den Discord-Rollen unter dem Trenner „Generalstab“ („OF-11 Großmarschall“ → „Großmarschall“,
+# bei mehreren der höchste OF-Rang); nur auf Organ-Seiten mit "raenge": True (Stabschefs), nicht beim Oberbefehlshaber (Kaiser, Nutzervorgabe 06.12.2026)
+RANG_GRUPPE = "Generalstab"
+_RAENGE = {}
 TITEL = {"463089934765391872": ["König der Westerwälder Union", "Amtierender Kaiser des Imperium Germanicum"],
          "371721827967434753": ["Erzherzogtum Kurpfalz", "Amtierende Hand des Kaisers"],
          "204339783999160321": ["König und Kurfürst von Hannover und Braunschweig-Lüneburg"]}
@@ -126,6 +133,7 @@ ORGANE = {
                  ["Der Reichsgerichtshof hat seinen Sitz im Kammergerichtsgebäude in der Reichshauptstadt Groß-Berlin."]),
     },
     "stabschefs": {
+        "raenge": True,
         "name": "Die gemeinsamen Stabschefs", "kurz": "Stabschefs", "gen": "der Stabschefs",
         "lead": "Das Gremium der führenden Generale und Admirale aus allen Gliederstaaten, von Seiner Majestät mit der Führung der kaiserlichen Streitkräfte betraut.",
         "mitglieder": ("oberkommando", "Das Oberkommando", "Das gegenwärtige Oberkommando"), "aufgaben_titel": "Aufgaben und Führung",
@@ -164,6 +172,8 @@ CSS = """<style>
 .or-baum{--kl:#aeb6c2;margin:22px 0 30px}
 .kb-karte.or-frei{background:transparent;border:0;overflow:visible}.kb-karte.or-frei:hover{box-shadow:none}
 .kb-karte.or-frei .kb-bild{border-bottom:0}
+.kb-rang{display:block;font-size:11.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--grau);margin:0 0 4px}
+.kb-person .kb-rang{font-size:13px;margin:4px 0 -6px}
 .kb-karte.or-frei .kb-text{background:#fff;border:1px solid var(--linie);border-radius:var(--r);transition:box-shadow .2s}
 .kb-karte.or-frei:hover .kb-text{box-shadow:0 14px 30px -18px rgba(16,24,40,.45)}
 .or-baum .or-spitze{display:flex;justify-content:center;gap:18px}.or-baum .or-spitze .kb-karte{width:min(100%,270px)}
@@ -251,11 +261,23 @@ async def besetzung(request, o):
     except Exception:
         alle = []
     con = request.app["db"]
+    if o.get("raenge"):
+        try:
+            ids = await request.app["discord"].rollen_der_gruppe(RANG_GRUPPE)
+            namen = {r["id"]: r["name"] for r in await request.app["discord"]._rollen_roh()}
+        except Exception:
+            ids, namen = None, {}
+        for m in alle if ids is not None else []:
+            rs = [x for x in (re.match(r"OF-(\d+)\s+(.+)", namen.get(r, "")) for r in m["rollen"] if r in ids) if x]
+            if rs and m["id"] != config.KAISER_ID:
+                _RAENGE[m["id"]] = max(rs, key=lambda x: int(x.group(1))).group(2).strip()
+            else:
+                _RAENGE.pop(m["id"], None)
     out = []
     for gruppe, amt_, rolle, sitze, f in o["aemter"]:
         f = f or {}
         ms = [m for m in alle if rolle in m["rollen"] and m["id"] == f.get("nur", m["id"]) and m["id"] != f.get("ohne") and f.get("ohne_rolle") not in m["rollen"]]
-        out.append((gruppe, amt_, sitze, sorted(((m["id"], R.ic_name(con, m["id"], m["name"])) for m in ms), key=lambda x: x[1])))
+        out.append((gruppe, amt_, sitze, sorted(((m["id"], ANZEIGENAMEN.get(m["id"]) or R.ic_name(con, m["id"], m["name"])) for m in ms), key=lambda x: x[1])))
     return out
 
 
@@ -267,11 +289,15 @@ def portraet(kid):
             'alt="Porträtbild" loading="lazy" decoding="async">')
 
 
+def rang(o, kid):
+    return f'<span class="kb-rang">{esc(_RAENGE[kid])}</span>' if o.get("raenge") and kid in _RAENGE else ""
+
+
 def karte(o, kid, name, amt_):
     url = f'{o["basis"]}{o["mitglieder"][0]}/{kid}/'
     frei = " or-frei" if PORTRAETS.get(kid) in FREIGESTELLT else ""
     return (f'<article class="kb-karte{frei}"><a class="kb-bild" href="{url}" aria-hidden="true" tabindex="-1">{portraet(kid)}</a><div class="kb-text">'
-            f'<h3><a href="{url}">{esc(name)}</a></h3><span class="kb-amt">{esc(amt_)}</span>'
+            f'{rang(o, kid)}<h3><a href="{url}">{esc(name)}</a></h3><span class="kb-amt">{esc(amt_)}</span>'
             + "".join(f'<span class="rg-datum">{esc(t)}</span>' for t in TITEL.get(kid, []))
             + f'<a class="kb-link" href="{url}#lebenslauf">{ic("arrow-right")}Lebenslauf</a></div></article>')
 
@@ -339,7 +365,7 @@ async def person(request):
             f'<div class="rg-knoepfe"><button class="btn" type="submit">{ic("check")}Speichern</button><button class="btn zweit" type="button" data-modal-zu>Abbrechen</button></div></form>'))
     li = "".join(f"<li><span>{esc(a)}</span></li>" for a in aemter + TITEL.get(kid, []))
     extern = (f'<p><a class="btn zweit" href="{esc(LINKS[kid][0])}" rel="noopener" target="_blank">{ic("external-link")}{esc(LINKS[kid][1])} auf Instagram</a></p>' if kid in LINKS else "")
-    inhalt = (R.KAB_CSS + f'<div class="kb-person"><div class="kb-bild">{portraet(kid)}</div><div>' + R.kopf(name, " · ".join(esc(a) for a in aemter))
+    inhalt = (R.KAB_CSS + f'<div class="kb-person"><div class="kb-bild">{portraet(kid)}</div><div>' + rang(o, kid) + R.kopf(name, " · ".join(esc(a) for a in aemter))
               + f'<h2>Ämter und Würden</h2><ul class="rg-liste">{li}</ul>{extern}<h2 id="lebenslauf">Lebenslauf</h2><div class="rg-text">{text}</div>{stand}{bearb}</div></div>')
     return seite(request, k, o, name, "o-mitglieder", inhalt, krumen=[(mt, f'{o["basis"]}{ms}/'), (name, None)])
 
