@@ -38,6 +38,8 @@ ARTEN = {"pressemitteilung": "Pressemitteilung", "artikel": "Artikel", "rede": "
 # Sayn/Dalberg/Stahmer aus den Aufnahmen vom 29.11.2026 (Fassung mit Hintergrund: i33efb0a6e314df9e, i657ad359a8054625, i2169356ef1285138), Bielicki aus ic006686fc0a537eb
 PORTRAETS = {"463089934765391872": "ib8cda28bc2d6a649", "371721827967434753": "i84112a7b91aca791", "204339783999160321": "if31e3be67eeb014f",
              "281152645505482753": "i3cbf9f00e59c1c8d", "713434599115456522": "i0f4a91028fec5b73", "334810677124399104": "ica0550a68f0ef341"}
+# Porträts ohne Hintergrund (transparent): Karte ohne weißen Grund hinter dem Bild, die Person steht frei auf dem Seitenhintergrund
+FREIGESTELLT = {"ib8cda28bc2d6a649", "i3cbf9f00e59c1c8d", "i0f4a91028fec5b73", "ica0550a68f0ef341"}
 # Titel einer Person, die nicht schon aus dem Amt hervorgehen: Konto → [Zeilen]
 TITEL = {"463089934765391872": ["König der Westerwälder Union", "Amtierender Kaiser des Imperium Germanicum"],
          "371721827967434753": ["Erzherzogtum Kurpfalz", "Amtierende Hand des Kaisers"],
@@ -160,6 +162,10 @@ CSS = """<style>
 .rg-held .rg-held-bild img.or-emblem[src*=emblemsenat]{height:auto;width:min(100%,380px)}
 .rw-fuss img.or-fuss[src*=emblemsenat]{height:auto;width:min(100%,240px)}
 .or-baum{--kl:#aeb6c2;margin:22px 0 30px}
+.kb-karte.or-frei{background:transparent;border:0;overflow:visible}.kb-karte.or-frei:hover{box-shadow:none}
+.kb-karte.or-frei .kb-bild{border-bottom:0}
+.kb-karte.or-frei .kb-text{background:#fff;border:1px solid var(--linie);border-radius:var(--r);transition:box-shadow .2s}
+.kb-karte.or-frei:hover .kb-text{box-shadow:0 14px 30px -18px rgba(16,24,40,.45)}
 .or-baum .or-spitze{display:flex;justify-content:center;gap:18px}.or-baum .or-spitze .kb-karte{width:min(100%,270px)}
 .or-baum .or-stamm{width:2px;height:32px;margin:0 auto;background:var(--kl)}
 .or-baum .or-reihe{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
@@ -263,7 +269,8 @@ def portraet(kid):
 
 def karte(o, kid, name, amt_):
     url = f'{o["basis"]}{o["mitglieder"][0]}/{kid}/'
-    return (f'<article class="kb-karte"><a class="kb-bild" href="{url}" aria-hidden="true" tabindex="-1">{portraet(kid)}</a><div class="kb-text">'
+    frei = " or-frei" if PORTRAETS.get(kid) in FREIGESTELLT else ""
+    return (f'<article class="kb-karte{frei}"><a class="kb-bild" href="{url}" aria-hidden="true" tabindex="-1">{portraet(kid)}</a><div class="kb-text">'
             f'<h3><a href="{url}">{esc(name)}</a></h3><span class="kb-amt">{esc(amt_)}</span>'
             + "".join(f'<span class="rg-datum">{esc(t)}</span>' for t in TITEL.get(kid, []))
             + f'<a class="kb-link" href="{url}#lebenslauf">{ic("arrow-right")}Lebenslauf</a></div></article>')
