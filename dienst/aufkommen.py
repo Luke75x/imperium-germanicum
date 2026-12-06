@@ -9,7 +9,11 @@ mitgeführt (quote_theorie, reich_theorie). Rest an die Staatskasse; die Reichsu
 Reich selbst – dort erhält die Reichskasse alles.
 Ausgaben: Pflichtausgaben (Soziales, Verteidigung, Infrastruktur, Bildung, Verwaltung der nicht spielenden Bevölkerung) als Quote der
 Einnahmen (Vorgabe 97 %) gehen zurück an die Volkswirtschaft; die übrigen 3 % sind der frei verfügbare Spielraum für Reich und Landesherren.
-Gegenkonto ist das Sonderkonto „volkswirtschaft“ (außerhalb des Geldumlaufs). Läuft automatisch einmal je Kalendermonat
+Gegenkonto ist das Sonderkonto „volkswirtschaft“ (außerhalb des Geldumlaufs).
+Buchungsweg (seit 06.12.2026, _buchen_posten/_reich_buchen): Teilstaat – gesamtes Steueraufkommen Volkswirtschaft → Staatskasse, daraus
+Reichsabgabe → Reichskasse, Pflichtausgaben → Volkswirtschaft, Verteidigungsetat → eigene Verteidigungskasse. Reich – Steueraufkommen der
+Reichsunmittelbaren Territorien → Reichskasse; Budget des Reiches = Territorien + Reichsabgaben, verteilt nach dem Reichsetat; seine Pflichtausgaben
+und sein Verteidigungsetat werden als je EINE Buchung „Reich“ gebucht (keine Teilstaatsnamen in Reichskasse/Reichsverteidigungskasse). Läuft automatisch einmal je Kalendermonat
 (Hintergrundaufgabe, abschaltbar), sonst über /schatzamt/haushalt/ (für alle mit staatlichem Zugriff lesbar, Stellschrauben nur Leitung). Tabellen: ak_laeufe (je Monat eindeutig), ak_posten (je Teilstaat).
 nachbuchen() bringt einen schon gebuchten Monat auf die aktuellen Sätze (Differenzbuchungen; z. B. Umstellung auf den Echtmaßstab).
 """
@@ -237,27 +241,46 @@ def _berechnen(con, p, periode, entwurf, entw):
     return sorted(out, key=lambda x: -x["summe"])
 
 
-def _buchen_posten(con, x, k, monat, bezug, faktor=1):
-    """Bucht Einnahmen und Pflichtausgaben eines Teilstaats (faktor −1 = Gegenbuchung bei Differenzen)."""
-    vw, kasse = geld.sonder(con, "volkswirtschaft"), geld.sonder(con, "reichskasse")
-    paare = [(kasse, x["reich"], x["ausgaben_reich"], "Reich" if x.get("reichsgebiet") else "Reichsanteil")]
-    if x["kasse"]:
-        paare.append((x["kasse"], x["land"], x["ausgaben_land"], "Landesanteil"))
-    for ziel, ein, aus, was in paare:
-        for betrag, art, text, von, an in ((ein, "steueraufkommen", f"Steueraufkommen {monat}: {x['name']} ({was})", vw, ziel),
-                                           (aus, "staatsausgaben", f"Pflichtausgaben {monat}: {x['name']} ({was})", ziel, vw)):
-            if betrag > 0:
-                v, a = (von, an) if faktor > 0 else (an, von)
-                geld.buchen(con, v["id"], a["id"], betrag, art, text + ("" if faktor > 0 else " – Berichtigung"), k, bezug=bezug, minus=True)
-    # Verteidigungsetat: Reichsanteil an die Reichsverteidigungskasse, Landesanteil an die Verteidigungskasse des Teilstaats
-    vt = [(kasse, geld.stellenkonto(con, "verteidigung"), x.get("vert_reich", 0), "Reich")]
-    if x["kasse"]:
-        vt.append((x["kasse"], geld.stellenkonto(con, "vt-" + x["staat"]), x.get("vert_land", 0), "Teilstaat"))
-    for von, an, betrag, was in vt:
-        if betrag > 0 and an:
+def _buchen_posten(con, x, k, monat, bezug, faktor=1, sammel=None):
+    """Bucht Einnahmen und Ausgaben eines Postens (faktor −1 = Gegenbuchung bei Differenzen).
+    Teilstaat: Volkswirtschaft → Staatskasse (gesamtes Steueraufkommen), daraus Reichsabgabe → Reichskasse, Pflichtausgaben → Volkswirtschaft,
+    Verteidigungsetat → eigene Verteidigungskasse. Reichsunmittelbare Territorien: Steueraufkommen → Reichskasse.
+    Die Ausgaben des Reiches (Politikfelder, Verteidigung) werden nicht je Posten gebucht, sondern in `sammel` aufsummiert und von
+    `_reich_buchen` als je eine Buchung „Reich“ ausgeführt – sie sind Ausgaben des Reiches aus seinem ganzen Budget, nicht des Teilstaats."""
+    vw, rk = geld.sonder(con, "volkswirtschaft"), geld.sonder(con, "reichskasse")
+    zusatz = "" if faktor > 0 else " – Berichtigung"
+
+    def buche(von, an, betrag, art, text):
+        if betrag > 0 and von and an:
             v, a = (von, an) if faktor > 0 else (an, von)
-            geld.buchen(con, v["id"], a["id"], betrag, "verteidigungsetat", f"Verteidigungsetat {monat}: {x['name']} ({was})"
-                        + ("" if faktor > 0 else " – Berichtigung"), k, bezug=bezug, minus=True)
+            geld.buchen(con, v["id"], a["id"], betrag, art, text + zusatz, k, bezug=bezug, minus=True)
+
+    if x["kasse"]:
+        kasse = x["kasse"]
+        buche(vw, kasse, x["reich"] + x["land"], "steueraufkommen", f"Steueraufkommen {monat}: {x['name']}")
+        buche(kasse, rk, x["reich"], "reichsabgabe", f"Reichsabgabe {monat}: {x['name']}")
+        buche(kasse, vw, x["ausgaben_land"], "staatsausgaben", f"Pflichtausgaben {monat}: {x['name']}")
+        buche(kasse, geld.stellenkonto(con, "vt-" + x["staat"]), x.get("vert_land", 0), "verteidigungsetat", f"Verteidigungsetat {monat}: {x['name']}")
+    else:
+        buche(vw, rk, x["reich"], "steueraufkommen", f"Steueraufkommen {monat}: {x['name']}")
+    if sammel is None:
+        sammel = {}
+    s = sammel.setdefault(faktor, {"ausgaben": 0, "vert": 0})
+    s["ausgaben"] += x["ausgaben_reich"]
+    s["vert"] += x.get("vert_reich", 0)
+    return sammel
+
+
+def _reich_buchen(con, sammel, k, monat, bezug):
+    """Ausgaben des Reiches aus `_buchen_posten` als je eine Buchung: Pflichtausgaben → Volkswirtschaft, Verteidigungsetat → Reichsverteidigungskasse."""
+    vw, rk, vk = geld.sonder(con, "volkswirtschaft"), geld.sonder(con, "reichskasse"), geld.stellenkonto(con, "verteidigung")
+    for faktor, s in sorted((sammel or {}).items(), reverse=True):
+        zusatz = "" if faktor > 0 else " – Berichtigung"
+        for an, betrag, art, text in ((vw, s["ausgaben"], "staatsausgaben", f"Pflichtausgaben {monat}: Reich"),
+                                      (vk, s["vert"], "verteidigungsetat", f"Verteidigungsetat {monat}: Reich")):
+            if betrag > 0 and an:
+                v, a = (rk, an) if faktor > 0 else (an, rk)
+                geld.buchen(con, v["id"], a["id"], betrag, art, text + zusatz, k, bezug=bezug, minus=True)
 
 
 def kronsteuer_buchen(con, periode, k):
@@ -290,12 +313,14 @@ def ausfuehren(con, periode, k):
                       (periode, sum(x["summe"] for x in liste), sum(x["reich"] for x in liste), sum(x["land"] for x in liste),
                        sum(x["ausgaben_reich"] + x["ausgaben_land"] for x in liste), json.dumps(p), int(time.time()), k["name"]))
     lauf, monat = cur.lastrowid, sa._monatsname(periode)
+    sammel = {}
     for x in liste:
-        _buchen_posten(con, x, k, monat, f"AK-{periode}")
+        _buchen_posten(con, x, k, monat, f"AK-{periode}", sammel=sammel)
         con.execute("INSERT INTO ak_posten (lauf, staat, name, bip, summe, reich, land, ausgaben_reich, ausgaben_land, quote, vert_reich, vert_land) "
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     (lauf, x["staat"], x["name"], x["bip"], x["summe"], x["reich"], x["land"], x["ausgaben_reich"], x["ausgaben_land"], x["quote"],
                      x["vert_reich"], x["vert_land"]))
+    _reich_buchen(con, sammel, k, monat, f"AK-{periode}")
     import etatplan
     for x in liste:   # Verteilung auf die Politikfelder des Monats festhalten (Reich aufsummiert über alle Posten)
         if x["reichsgebiet"] or x["verteilung_land"]:
@@ -329,7 +354,7 @@ def verteidigung_einbuchen(con, periode, k):
         return 0
     v = verteidigung.einstellungen(con)
     kr = kronen_je_mio_euro(con)
-    monat, summe = sa._monatsname(periode), 0
+    monat, summe, sammel = sa._monatsname(periode), 0, {}
     for a in con.execute("SELECT * FROM ak_posten WHERE lauf=? AND vert_reich=0 AND vert_land=0", (l["id"],)).fetchall():
         rd = geld.ist_reichsgebiet({"id": a["staat"], "name": a["name"]})
         vert = int(round(a["bip"] / 12 * float(v["quote_bip"]) / 100 * kr * 100))
@@ -337,11 +362,12 @@ def verteidigung_einbuchen(con, periode, k):
         vl = 0 if rd else min(a["ausgaben_land"], vert - int(round(vert * float(v["anteil_reich"]) / 100)))
         x = {"staat": a["staat"], "name": a["name"], "reichsgebiet": rd, "kasse": None if rd else geld.stellenkonto(con, "ts-" + a["staat"]),
              "reich": 0, "land": 0, "ausgaben_reich": 0, "ausgaben_land": 0, "vert_reich": 0, "vert_land": 0}
-        _buchen_posten(con, dict(x, ausgaben_reich=vr, ausgaben_land=vl), k, monat, f"AK-{periode}", faktor=-1)
-        _buchen_posten(con, dict(x, vert_reich=vr, vert_land=vl), k, monat, f"AK-{periode}")
+        _buchen_posten(con, dict(x, ausgaben_reich=vr, ausgaben_land=vl), k, monat, f"AK-{periode}", faktor=-1, sammel=sammel)
+        _buchen_posten(con, dict(x, vert_reich=vr, vert_land=vl), k, monat, f"AK-{periode}", sammel=sammel)
         con.execute("UPDATE ak_posten SET ausgaben_reich=ausgaben_reich-?, ausgaben_land=ausgaben_land-?, vert_reich=?, vert_land=? WHERE id=?",
                     (vr, vl, vr, vl, a["id"]))
         summe += vr + vl
+    _reich_buchen(con, sammel, k, monat, f"AK-{periode}")
     con.execute("UPDATE ak_laeufe SET ausgaben=ausgaben-? WHERE id=?", (summe, l["id"]))
     geld.protokoll(con, k, "Verteidigungsetat nachgebucht", f"{monat}: {mark(summe)} aus den Pflichtausgaben an die Verteidigungskassen")
     con.commit()
@@ -356,7 +382,7 @@ def nachbuchen(con, periode, k):
     alt = {r["staat"]: r for r in con.execute("SELECT * FROM ak_posten WHERE lauf=?", (l["id"],))}
     p = dict(geld.einstellung(con, "aufkommen"), wechselkurs=geld.einstellung(con, "wechselkurs"))
     liste = berechnen(con, p, periode)
-    monat = sa._monatsname(periode)
+    monat, sammel = sa._monatsname(periode), {}
     for x in liste:
         a = alt.get(x["staat"])
         d = dict(x)
@@ -364,9 +390,9 @@ def nachbuchen(con, periode, k):
             d[f] = x[f] - (a[f] if a else 0)
         plus = {f: max(0, d[f]) for f in ("reich", "land", "ausgaben_reich", "ausgaben_land", "vert_reich", "vert_land")}
         minus = {f: max(0, -d[f]) for f in ("reich", "land", "ausgaben_reich", "ausgaben_land", "vert_reich", "vert_land")}
-        _buchen_posten(con, dict(x, **plus), k, monat, f"AK-{periode}")
+        _buchen_posten(con, dict(x, **plus), k, monat, f"AK-{periode}", sammel=sammel)
         if any(minus.values()):
-            _buchen_posten(con, dict(x, **minus), k, monat, f"AK-{periode}", faktor=-1)
+            _buchen_posten(con, dict(x, **minus), k, monat, f"AK-{periode}", faktor=-1, sammel=sammel)
         if a:
             con.execute("UPDATE ak_posten SET bip=?, summe=?, reich=?, land=?, ausgaben_reich=?, ausgaben_land=?, quote=?, vert_reich=?, vert_land=? WHERE id=?",
                         (x["bip"], x["summe"], x["reich"], x["land"], x["ausgaben_reich"], x["ausgaben_land"], x["quote"], x["vert_reich"], x["vert_land"], a["id"]))
@@ -375,6 +401,7 @@ def nachbuchen(con, periode, k):
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                         (l["id"], x["staat"], x["name"], x["bip"], x["summe"], x["reich"], x["land"], x["ausgaben_reich"], x["ausgaben_land"], x["quote"],
                      x["vert_reich"], x["vert_land"]))
+    _reich_buchen(con, sammel, k, monat, f"AK-{periode}")
     con.execute("UPDATE ak_laeufe SET summe=?, reich=?, laender=?, ausgaben=?, parameter=? WHERE id=?",
                 (sum(x["summe"] for x in liste), sum(x["reich"] for x in liste), sum(x["land"] for x in liste),
                  sum(x["ausgaben_reich"] + x["ausgaben_land"] for x in liste), json.dumps(p), l["id"]))
@@ -607,6 +634,7 @@ def registrieren(app):
     einrichten(app["db"])
     geld.einrichten(app["db"])   # Sonderkonto „volkswirtschaft“
     geld.BUCHUNGSART["staatsausgaben"] = "Pflichtausgaben (simuliert)"
+    geld.BUCHUNGSART["reichsabgabe"] = "Reichsabgabe"
     app.router.add_get(PFAD + "haushalt/", seite)
     app.router.add_post(PFAD + "haushalt/", speichern)
     app.router.add_post(PFAD + "haushalt/buchen", buchen)
