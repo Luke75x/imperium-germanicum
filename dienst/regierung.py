@@ -1144,9 +1144,12 @@ KOPFBILDER = {
 }
 KOPFBILDER_WEBSITE = {"crownestates": ("ikanzleramtberlin02", "Kronkanzleramt in Groß-Berlin"), "krs": ("id95204a0ee5b49e1", "Hauptquartier des KRS")}
 KOPF_CSS = """<style>
+.ks-held>.ks-wappen.ks-stern{height:clamp(110px,15vw,190px);filter:drop-shadow(0 8px 20px rgba(0,0,0,.5))}
+@media(max-width:760px){.ks-held>.ks-wappen.ks-stern{height:96px;justify-self:start}}
 .ks-held>.ks-wappen.ks-adler{height:clamp(90px,13vw,160px);filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 .ks-held>p.ks-nachweis{position:absolute;z-index:2;right:12px;bottom:6px;margin:0;max-width:calc(100% - 24px);font-size:11px;line-height:1.35;text-align:right;color:rgba(255,255,255,.75);text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .ks-held>p.ks-nachweis a{color:inherit;text-decoration:underline}
+@media(max-width:760px){.ks-held:has(>p.ks-nachweis){padding-bottom:52px}}
 @media(max-width:760px){.ks-held>.ks-wappen.ks-adler{height:80px;justify-self:start}}
 </style>"""
 
@@ -1157,6 +1160,10 @@ def _nachweise():
             return json.load(fh)
     except (OSError, ValueError):
         return {}
+
+
+# Eigenes Emblem im Kopfbild statt Adler mit Balken (amt_logos/<name>.png, Vorlagen in werkzeuge/logo_grundlage/), Nutzervorgabe 06.12.2026
+KOPF_EMBLEME = {"polizei": ("polizeistern", "Polizeistern"), "zoll": ("zollstern", "Zollstern")}
 
 
 def ministerium_kopf(schl, titel, lead, knoepfe):
@@ -1177,8 +1184,13 @@ def ministerium_kopf(schl, titel, lead, knoepfe):
         iid, unter = KOPFBILDER_WEBSITE[schl]
         bild = f'<img class="ks-foto" src="/assets/img/{iid}-1280.webp" alt="{esc(unter)}" fetchpriority="high">'
     kn = "".join(f'<a class="btn{" zweit" if i else ""}" href="{esc(u)}">{ic(s)}{esc(x)}</a>' for i, (s, x, u) in enumerate(knoepfe))
+    emblem = f'<img class="ks-wappen ks-adler" src="{PFAD}logo/kanzler-kurz.png" alt="">'
+    if schl in KOPF_EMBLEME and os.path.isfile(os.path.join(LOGO_ORDNER, KOPF_EMBLEME[schl][0] + ".png")):
+        name, alt = KOPF_EMBLEME[schl]
+        v = int(os.path.getmtime(os.path.join(LOGO_ORDNER, name + ".png")))
+        emblem = f'<img class="ks-wappen ks-stern" src="{PFAD}logo/{name}.png?v={v}" alt="{esc(alt)}">'
     return (KRONKANZLERAMT_CSS + KOPF_CSS + f'<section class="ks-held">{bild}<div><h2>{esc(titel)}</h2><p>{esc(lead)}</p>'
-            f'<div class="rg-knoepfe">{kn}</div></div><img class="ks-wappen ks-adler" src="{PFAD}logo/kanzler-kurz.png" alt="">{nachweis}</section>')
+            f'<div class="rg-knoepfe">{kn}</div></div>{emblem}{nachweis}</section>')
 
 
 def auf_der_karte(con, typ):
