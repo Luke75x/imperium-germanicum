@@ -506,6 +506,7 @@ button.link-arrow { background: none; border: 0; padding: 0; cursor: pointer; }
 .tile-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--ease); }
 .tile:hover .tile-media img { transform: scale(1.04); }
 .tile.has-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0, 16, 34, .78) 0%, rgba(0, 16, 34, .25) 38%, rgba(0, 16, 34, 0) 62%); }
+.t-b.has-photo { background: #fff; }   /* Souverän-Kachel: freigestelltes Porträt auf Weiß (Nutzervorgabe 06.12.2026) */
 .tile-text { position: relative; z-index: 1; padding: clamp(20px, 2.4vw, 30px); display: flex; flex-direction: column; align-items: flex-start; }
 .tile .eyebrow { color: #fff; margin-bottom: 16px; }
 .tile-title { font: 500 clamp(1.6rem, 2.5vw, 2.35rem)/1.1 var(--serif); color: #fff; }

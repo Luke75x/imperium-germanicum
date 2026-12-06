@@ -1215,7 +1215,7 @@ def page_souveraen():
   <div class="wrap">
     <div class="figure-row">
       {figure("iceaef15058c1dbef", "Seine Majestät Alexander IX.", group="kaiser")}
-      {figure("i50101bc1effeb76a", "Seine Majestät Alexander IX. in Uniform", group="kaiser")}
+      {figure("i84432f1fbc3f40b9", "Seine Majestät Alexander IX. in Uniform", group="kaiser")}
     </div>
     <section class="seat">
       <span class="eyebrow">Arbeitssitz &amp; Residenz</span>

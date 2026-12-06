@@ -947,7 +947,7 @@ def page_souveraen():
     <div class="tg-quad">
       <figure>{photo("icb9cbf1ec35c85a0", "Berliner Schloss", "(min-width: 900px) 25vw, 50vw")}<figcaption class="tg-cap"><span>Berliner Schloss – Arbeitssitz</span></figcaption></figure>
       <figure>{photo("if3da36451cad23de", "Schloss Charlottenburg", "(min-width: 900px) 25vw, 50vw")}<figcaption class="tg-cap"><span>Schloss Charlottenburg – Residenz</span></figcaption></figure>
-      {S.figure("i50101bc1effeb76a", "Seine Majestät Alexander IX. in Uniform", group="kaiser", sizes="(min-width: 900px) 25vw, 50vw")}
+      {S.figure("i84432f1fbc3f40b9", "Seine Majestät Alexander IX. in Uniform", group="kaiser", sizes="(min-width: 900px) 25vw, 50vw")}
       {S.figure("stilsouveraen", "Emblem des Kaisers", "Emblem des Kaisers: Schloss Charlottenburg mit dem Schriftzug Der Kaiser", group="kaiser", sizes="(min-width: 900px) 25vw, 50vw")}
     </div>
   </div>
