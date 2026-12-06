@@ -55,7 +55,7 @@ EHRENKONSULN = {
                           "nimmt Anträge in Form von Leckerlis entgegen und hat bislang keine einzige Möwe ins Reich einreisen lassen."},
 }
 # Porträts der Discord-Konsuln: Konto-ID -> Name in leitung_bilder/ (freigestellt, nur Buchstaben)
-KONSUL_BILDER = {"689861747020136464": "hast"}
+KONSUL_BILDER = {"689861747020136464": "hast", "745659193570230282": "richthofen"}
 ARTEN_LAND = ["Staat", "Gemeinschaft", "Organisation", "Sonstiges"]
 MELDUNGSARTEN = {"artikel": "Artikel", "pressemitteilung": "Pressemitteilung", "rede": "Rede", "reise": "Reise und Sicherheit"}
 ANTRAGSARTEN = {
