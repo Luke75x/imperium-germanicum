@@ -631,7 +631,77 @@ LOGO_POOL_CSS = """<style>
 .rg-pool>a:hover,.rg-pool>a:focus-visible{border-color:#c6ccd6;box-shadow:0 14px 30px -18px rgba(16,24,40,.45);transform:translateY(-2px)}
 .rg-pool img{display:block;height:60px;width:auto;max-width:100%;object-fit:contain}
 @media(max-width:560px){.rg-pool{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rg-pool>a{height:84px;padding:10px 8px}.rg-pool img{height:40px}}
+.rg-ebene{margin:30px 0 0}.rg-ebene:first-of-type{margin-top:8px}
+html:root main .rg-ebene>h3{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 4px;font-size:19px;font-weight:650;color:var(--ink);border:0;padding:0}
+.rg-ebene>p.rg-ebene-text{margin:0 0 14px;color:var(--grau);font-size:14.5px;max-width:70ch}
+.rg-ebene .rg-gruppe{margin:16px 0 10px}
+.rg-unter{display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;align-items:start;padding:16px 0;border-top:1px solid var(--linie)}
+.rg-unter:first-of-type{border-top:0;padding-top:4px}
+.rg-unter-kopf{display:flex;flex-direction:column;gap:3px;padding-top:6px}
+.rg-unter-kopf small{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--grau)}
+.rg-unter-kopf a{color:var(--ink);font-weight:650;font-size:15px;line-height:1.3;text-decoration:none}.rg-unter-kopf a:hover{color:var(--akzent)}
+.rg-pool.klein{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
+.rg-pool.klein>a{height:92px;padding:10px 14px}.rg-pool.klein img{height:54px}
+@media(max-width:760px){.rg-unter{grid-template-columns:1fr;gap:10px}.rg-unter-kopf{padding-top:0}}
+@media(max-width:560px){.rg-pool.klein{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rg-pool.klein>a{height:76px;padding:8px}.rg-pool.klein img{height:36px}}
 </style>"""
+
+
+def gliederung(alle):
+    """Aufbau der Reichsverwaltung aus den Listen „nachgeordnet“: (oberste Ebene, [(übergeordnete Stelle, [nachgeordnete])]).
+    Die nachgeordneten Paare stehen in Baumreihenfolge (Polizei → Innere Angelegenheiten → deren Reichsämter)."""
+    nach_name = {b["name"]: b for b in alle}
+    eltern = {}
+    for b in alle:
+        for n in b.get("nachgeordnet") or []:
+            if n in nach_name and nach_name[n]["schl"] not in eltern and nach_name[n] is not b:
+                eltern[nach_name[n]["schl"]] = b["schl"]
+    oben = [b for b in alle if b["schl"] not in eltern]
+    unter = []
+
+    def ab(p, tiefe=0):
+        ks = [b for b in alle if eltern.get(b["schl"]) == p["schl"]]
+        if ks and tiefe < 6:
+            unter.append((p, ks))
+            for k in ks:
+                ab(k, tiefe + 1)
+    for b in oben:
+        ab(b)
+    return oben, unter
+
+
+# Oberste Ebene der Übersicht: (Überschrift, Erläuterung, [(Zwischenzeile, Gruppen aus reichsbehoerden.py)])
+EBENEN = [
+    ("Kronkanzleramt und Reichsvertretung", "Die Zentrale der Reichsverwaltung und die Vertretung des Souveräns in den Teilstaaten ohne eigenen Regenten.",
+     [("", ("kanzlei", "vertretung"))]),
+    ("Die Reichsbehörden", "Die obersten Behörden des Reiches, jede unmittelbar dem Kronkanzler verantwortlich.",
+     [("Sicherheit und Ordnung", ("sicherheit",)), ("Verwaltung und Finanzen", ("verwaltung",))]),
+]
+UNTER_TITEL = ("Die Reichsämter und nachgeordneten Stellen", "Ämter und Stellen, die einer Reichsbehörde oder dem Kronkanzleramt nachgeordnet sind, jeweils unter ihrer übergeordneten Stelle.")
+
+
+def ministerien_uebersicht():
+    """Logo-Übersicht der Startseite, gegliedert in Ebenen statt eines einzigen Rasters."""
+    alle, _ = ressorts()
+    oben, unter = gliederung(alle)
+    teile, gezeigt = [], set()
+    for titel, text, zeilen in EBENEN:
+        inhalt = ""
+        for zeile, gs in zeilen:
+            bs = [b for b in oben if b["gruppe"] in gs]
+            gezeigt.update(b["schl"] for b in bs)
+            if bs:
+                inhalt += (f'<p class="rg-gruppe">{esc(zeile)}</p>' if zeile else "") + f'<div class="rg-pool">{"".join(_logo_kachel(b) for b in bs)}</div>'
+        if inhalt:
+            teile.append(f'<div class="rg-ebene"><h3>{esc(titel)}</h3><p class="rg-ebene-text">{esc(text)}</p>{inhalt}</div>')
+    rest = [b for b in oben if b["schl"] not in gezeigt]      # neue Gruppen ohne Eintrag in EBENEN gehen nicht verloren
+    if rest:
+        teile.append(f'<div class="rg-ebene"><h3>Weitere Stellen</h3><div class="rg-pool">{"".join(_logo_kachel(b) for b in rest)}</div></div>')
+    if unter:
+        zeilen = "".join(f'<div class="rg-unter"><div class="rg-unter-kopf"><small>Unter</small><a href="{ministerium_url(p)}">{esc(p["name"])}</a></div>'
+                         f'<div class="rg-pool klein">{"".join(_logo_kachel(b) for b in ks)}</div></div>' for p, ks in unter)
+        teile.append(f'<div class="rg-ebene"><h3>{esc(UNTER_TITEL[0])}</h3><p class="rg-ebene-text">{esc(UNTER_TITEL[1])}</p>{zeilen}</div>')
+    return LOGO_POOL_CSS + "".join(teile)
 
 
 def _logo_kachel(b):
@@ -663,7 +733,7 @@ async def start(request):
         except Exception:
             pass
     ministerien = (f'<section class="rg-abschnitt" id="ministerien"><h2>Die Ministerien <a href="{PFAD}ministerien/">Alle mit Beschreibung</a></h2>'
-                   + LOGO_POOL_CSS + f'<div class="rg-pool">{"".join(_logo_kachel(b) for b in alle)}</div></section>')
+                   + ministerien_uebersicht() + '</section>')
     ms = alle_meldungen(con)[:6]
     newsroom = (f'<section class="rg-abschnitt"><h2>Aktuelles <a href="{PFAD}aktuelles/">Alle Meldungen</a></h2>'
                 + (f'<div class="rg-karten">{"".join(_karte(m) for m in ms)}</div>' if ms else '<p class="leer">Noch keine Meldungen.</p>') + "</section>")
@@ -688,11 +758,21 @@ def _person(n, amt_):
 async def ministerien(request):
     k = await anmeldung.konto(request)
     alle, gruppen = ressorts()
-    teile = []
-    for g, gname in gruppen.items():
-        bs = [b for b in alle if b["gruppe"] == g]
-        if bs:
-            teile.append(f'<section class="rg-abschnitt"><h2>{esc(gname)}</h2><div class="rg-karten">{"".join(_ministerium_karte(b) for b in bs)}</div></section>')
+    oben, unter = gliederung(alle)
+    teile, gezeigt = [], set()
+    for titel, text, zeilen in EBENEN + [("Weitere Stellen", "", [("", tuple(gruppen))])]:
+        inhalt = ""
+        for zeile, gs in zeilen:
+            bs = [b for b in oben if b["gruppe"] in gs and b["schl"] not in gezeigt]
+            gezeigt.update(b["schl"] for b in bs)
+            if bs:
+                inhalt += (f'<p class="rg-gruppe">{esc(zeile)}</p>' if zeile else "") + f'<div class="rg-karten">{"".join(_ministerium_karte(b) for b in bs)}</div>'
+        if inhalt:
+            teile.append(f'<section class="rg-abschnitt"><h2>{esc(titel)}</h2>' + (f'<p class="rg-lead">{esc(text)}</p>' if text else "") + inhalt + "</section>")
+    if unter:
+        teile.append(f'<section class="rg-abschnitt"><h2>{esc(UNTER_TITEL[0])}</h2><p class="rg-lead">{esc(UNTER_TITEL[1])}</p>'
+                     + "".join(f'<p class="rg-gruppe">Unter: <a href="{ministerium_url(p)}">{esc(p["name"])}</a></p>'
+                               f'<div class="rg-karten">{"".join(_ministerium_karte(b) for b in ks)}</div>' for p, ks in unter) + "</section>")
     return rahmen(request, k, "Ministerien", "r-ministerien",
                   kopf("Die Ministerien", f"{len(alle)} Behörden und Ämter bilden die Reichsverwaltung. Jedes Ministerium hat hier seine eigene Seite.", "Reichsverwaltung") + "".join(teile))
 
