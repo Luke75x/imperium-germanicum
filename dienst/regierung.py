@@ -54,6 +54,11 @@ LEITUNG_ROLLEN = {"kanzlei": [amt.ROLLE_KANZLER], "generalkonsulat": ["152270261
 # Vizekronkanzler = ständiger Vertreter des Kronkanzlers (Nutzervorgabe 25.11.2026: Robin Marc von Schwalben, zugleich Generalkonsul).
 # Es gibt dafür keine Discord-Rolle, deshalb Konto-IDs. Porträt: leitung_bilder/vizekanzler.png (Kopie des Generalkonsul-Bildes).
 VIZEKANZLER_IDS = ["636314029760970772"]
+# Ein Tupel in einer Rollenliste heißt: alle Rollen des Tupels zusammen (siehe hat_rolle).
+# Reichsbehörde für das Verkehrswesen (07.12.2026): Behördenrolle + allgemeine Rolle „Generaldirektor“ = Generaldirektor für das Verkehrswesen.
+ROLLE_VERKEHRSWESEN = "1579613390895325234"
+ROLLE_GENERALDIREKTOR = "1555972124215353445"
+LEITUNG_ROLLEN["verkehr"] = [(ROLLE_VERKEHRSWESEN, ROLLE_GENERALDIREKTOR)]
 for _b in amt.BEHOERDEN:
     if _b["leitung"]:
         LEITUNG_ROLLEN.setdefault(_b["schl"], _b["leitung"])
@@ -931,11 +936,17 @@ LEBENSLAUF_SCHEMA = """CREATE TABLE IF NOT EXISTS regierung_lebenslauf (
     konto_id TEXT PRIMARY KEY, text TEXT NOT NULL DEFAULT '', aktualisiert INTEGER NOT NULL, autor_name TEXT NOT NULL DEFAULT '');"""
 
 
+def hat_rolle(eigene, rollen):
+    """Hat jemand mit den Rollen `eigene` eine der `rollen`? Ein Tupel darin zählt nur, wenn alle seine Rollen da sind."""
+    eigene = set(eigene or [])
+    return any(set(r) <= eigene if isinstance(r, tuple) else r in eigene for r in rollen or [])
+
+
 async def mitglieder_mit_rollen(request, rollen):
-    """[(Konto-ID, IC-Name)] aller Träger der Rollen; IC-Name aus der Bürgerakte, sonst Discord-Name."""
+    """[(Konto-ID, IC-Name)] aller Träger der Rollen (Tupel = alle zusammen); IC-Name aus der Bürgerakte, sonst Discord-Name."""
     try:
         con = request.app["db"]
-        return sorted(((m["id"], ic_name(con, m["id"], m["name"])) for m in await request.app["discord"].mitglieder() if set(rollen) & set(m["rollen"])),
+        return sorted(((m["id"], ic_name(con, m["id"], m["name"])) for m in await request.app["discord"].mitglieder() if hat_rolle(m["rollen"], rollen)),
                       key=lambda x: x[1])
     except Exception:
         return []
@@ -1088,7 +1099,7 @@ def darf_schreiben(k, ressort):
     """Redaktion eines Ministeriums: Kaiser, Kronkanzler, OOC-Admins und die Leitung des Ministeriums."""
     if ist_redaktion(k):
         return True
-    return bool(k) and bool(k["mitglied"]) and bool(ressort) and bool(set(ORGANE[ressort]["rollen"] if ressort in ORGANE else LEITUNG_ROLLEN.get(ressort, [])) & set(k["rollen"]))
+    return bool(k) and bool(k["mitglied"]) and bool(ressort) and hat_rolle(k["rollen"], ORGANE[ressort]["rollen"] if ressort in ORGANE else LEITUNG_ROLLEN.get(ressort, []))
 
 
 def _ministerium(request):
