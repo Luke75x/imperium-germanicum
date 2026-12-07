@@ -38,14 +38,18 @@ ZEILEN = {
     "inneres": ["Reichsbehörde für", "Innere", "Angelegenheiten"],
     "forschung": ["Reichsamt für", "Forschung"],
     "gesundheit": ["Reichsamt für das", "Gesundheitswesen"],
-    "verkehr": ["Reichsamt für das", "Verkehrs- und", "Transportwesen"],
+    "verkehr": ["Reichsbehörde für", "das Verkehrswesen"],
+    "eisenbahn": ["Reichsamt für", "Eisenbahnverkehr"],
+    "schifffahrt": ["Reichsamt für", "Schifffahrt"],
+    "autoverkehr": ["Reichsamt für", "Autoverkehr"],
+    "luftfahrt": ["Reichsamt für", "Luftfahrt"],
     "arbeit": ["Reichsamt für das", "Arbeits- und", "Sozialwesen"],
     "einwanderung": ["Reichsamt für", "Migration und", "Einwanderung"],
     "zentralbank": ["Zentralbank"],
     "reichskasse": ["Reichskasse"],
 }
 # Diese bekommen auch Kopf- und Kurzform im Einheitsstil (die übrigen behalten ihre bestehenden Logos)
-NEU_KOPF = ["crownestates", "kronstatthalterschaft", "heroldsamt", "inneres", "forschung", "gesundheit", "verkehr", "arbeit",
+NEU_KOPF = ["crownestates", "kronstatthalterschaft", "heroldsamt", "inneres", "forschung", "gesundheit", "verkehr", "eisenbahn", "schifffahrt", "autoverkehr", "luftfahrt", "arbeit",
             "einwanderung", "zentralbank", "reichskasse"]
 POOL_HOEHE = 3 * 100 + 26   # Platz für drei Zeilen
 

@@ -88,6 +88,13 @@
    "seite": "/regierung/heroldsamt/"
   },
   {
+   "id": "verkehr",
+   "name": "Reichsbehörde für das Verkehrswesen",
+   "gruppe": "verwaltung",
+   "farbe": 3,
+   "seite": "/regierung/verkehr/"
+  },
+  {
    "id": "inneres",
    "name": "Reichsbehörde für Innere Angelegenheiten",
    "gruppe": "amt",
@@ -109,11 +116,32 @@
    "seite": "/regierung/gesundheit/"
   },
   {
-   "id": "verkehr",
-   "name": "Reichsamt für das Verkehrs- und Transportwesen",
+   "id": "eisenbahn",
+   "name": "Reichsamt für Eisenbahnverkehr",
    "gruppe": "amt",
    "farbe": 5,
-   "seite": "/regierung/verkehr/"
+   "seite": "/regierung/eisenbahn/"
+  },
+  {
+   "id": "schifffahrt",
+   "name": "Reichsamt für Schifffahrt",
+   "gruppe": "amt",
+   "farbe": 5,
+   "seite": "/regierung/schifffahrt/"
+  },
+  {
+   "id": "autoverkehr",
+   "name": "Reichsamt für Autoverkehr",
+   "gruppe": "amt",
+   "farbe": 5,
+   "seite": "/regierung/autoverkehr/"
+  },
+  {
+   "id": "luftfahrt",
+   "name": "Reichsamt für Luftfahrt",
+   "gruppe": "amt",
+   "farbe": 5,
+   "seite": "/regierung/luftfahrt/"
   },
   {
    "id": "arbeit",
@@ -238,6 +266,14 @@
    "lat": 50.6695
   },
   {
+   "typ": "verkehr",
+   "name": "Reichsbehörde für das Verkehrswesen",
+   "ort": "Hamburg",
+   "text": "Sitz der Reichsbehörde für das Verkehrswesen",
+   "lon": 9.9937,
+   "lat": 53.5511
+  },
+  {
    "typ": "inneres",
    "name": "Reichsinnenamt Alt-Moabit",
    "text": "Sitz des Reichsamts des Innern",
@@ -257,14 +293,6 @@
    "text": "Sitz des Reichsamts für Gesundheit",
    "lon": 13.3875,
    "lat": 52.5236
-  },
-  {
-   "typ": "verkehr",
-   "name": "Reichsbehörde für Verkehr und Transportwesen",
-   "ort": "Hamburg",
-   "text": "Sitz des Reichsamts für Verkehr",
-   "lon": 9.9937,
-   "lat": 53.5511
   },
   {
    "typ": "arbeit",

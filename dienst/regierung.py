@@ -1122,7 +1122,7 @@ def _mkarte(b, m):
 
 # Kopfbereich der Ministeriumsseiten im Aufbau des Kronkanzleramts: Foto des Dienstsitzes, Name, Kurztext, Knöpfe, Adler.
 # Schlüssel -> (Bildunterschrift, Bildausschnitt). Fotos in statisch/gebaeude/<schl>-{1280,640}.webp, Nachweise in nachweise.json
-# (zentralbank, reichskasse, heroldsamt, polizei, katastrophenschutz, inneres, verkehr, arbeit: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
+# (zentralbank, reichskasse, heroldsamt, polizei, katastrophenschutz, inneres, verkehr samt Reichsämtern, arbeit: vom Nutzer gestellte Bilder ohne bekannte Quelle, daher ohne Eintrag).
 GEBAEUDE_ORDNER = os.path.join(config.HIER, "statisch", "gebaeude")
 KOPFBILDER = {
     "zentralbank": ("Hauptdienststelle der Zentralbank", "62% 40%"),
@@ -1130,7 +1130,12 @@ KOPFBILDER = {
     "kronstatthalterschaft": ("Berliner Schloss", "60% 50%"),
     "polizei": ("Reichspolizeipräsidium", "60% 55%"),
     "katastrophenschutz": ("Reichsleitstelle des Katastrophenschutzes", "50% 50%"),
-    "verkehr": ("Reichsbehörde für Verkehr und Transportwesen", "50% 35%"),
+    "verkehr": ("Reichsbehörde für das Verkehrswesen", "50% 35%"),
+    # seit 07.12.2026 der Verkehrsbehörde nachgeordnet, im selben Gebäude (Kopie des Verkehrsfotos)
+    "eisenbahn": ("Reichsbehörde für das Verkehrswesen", "50% 35%"),
+    "schifffahrt": ("Reichsbehörde für das Verkehrswesen", "50% 35%"),
+    "autoverkehr": ("Reichsbehörde für das Verkehrswesen", "50% 35%"),
+    "luftfahrt": ("Reichsbehörde für das Verkehrswesen", "50% 35%"),
     "zoll": ("Generalzolldirektion", "50% 50%"),
     "inquisition": ("Strafjustizgebäude Moabit", "60% 30%"),
     "generalkonsulat": ("Auswärtiges Amt", "50% 45%"),
@@ -1494,8 +1499,9 @@ async def ministerium_aufgaben(request):
     if b.get("gebaeude"):
         g = b["gebaeude"]
         daten.append(("Dienstsitz", g.get("name", "") + (", " + g["ort"] if g.get("ort") else ", Berlin")))
-    elif b.get("bestand"):
-        daten.append(("Dienstsitz", b["bestand"] + ", Berlin"))
+    elif b.get("bestand"):     # Gebäude einer anderen Behörde: deren Ort übernehmen (sonst Berlin)
+        g = next((x["gebaeude"] for x in ressorts()[0] if (x.get("gebaeude") or {}).get("name") == b["bestand"]), {})
+        daten.append(("Dienstsitz", b["bestand"] + ", " + (g.get("ort") or "Berlin")))
     if b.get("nachgeordnet"):
         daten.append(("Nachgeordnet", ", ".join(b["nachgeordnet"])))
     if b.get("zusammen"):
