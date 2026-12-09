@@ -245,10 +245,11 @@
   },
   {
    "typ": "generalkonsulat",
-   "name": "Auswärtiges Amt",
+   "name": "Haus des Generalkonsulats",
+   "ort": "Hannover",
    "text": "Sitz des Kaiserlichen Generalkonsulats",
-   "lon": 13.3965,
-   "lat": 52.5136
+   "lon": 9.732,
+   "lat": 52.3759
   },
   {
    "typ": "schatzamt",
