@@ -1229,7 +1229,7 @@ KOPFBILDER = {
     "luftfahrt": ("Reichsbehörde für das Verkehrswesen", "50% 35%"),
     "zoll": ("Generalzolldirektion", "50% 50%"),
     "inquisition": ("Strafjustizgebäude Moabit", "60% 30%"),
-    "generalkonsulat": ("Auswärtiges Amt", "50% 45%"),
+    "generalkonsulat": ("Generalkonsulat in Hannover", "50% 50%"),   # seit 09.12.2026 neues Haus in Hannover (Nutzerbild, ohne Quelle)
     "schatzamt": ("Detlev-Rohwedder-Haus", "50% 45%"),
     "heroldsamt": ("Schloss Drachenburg", "55% 30%"),
     "inneres": ("Reichsinnenamt", "50% 55%"),

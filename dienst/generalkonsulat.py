@@ -687,7 +687,7 @@ async def ueber(request):
                 "Gibt Reise- und Sicherheitshinweise heraus und führt die Krisenvorsorgeliste.",
                 "Entscheidet über Visa und Einreiseanträge von Ausländern und beglaubigt Urkunden für den Gebrauch im Ausland."]
     inhalt = (_abschnitt('<div class="gk-reisen"><div><h2>Aufgaben</h2><ul>' + "".join(f"<li>{esc(a)}</li>" for a in aufgaben) + "</ul></div>"
-                         '<div><h2>Sitz</h2><p>Auswärtiges Amt, Berlin – Sitz des Kaiserlichen Generalkonsulats.</p>'
+                         '<div><h2>Sitz</h2><p>Hannover – Sitz des Kaiserlichen Generalkonsulats.</p>'
                          '<p>Das Generalkonsulat gehört zu den <a href="/regierung/ministerien/">Reichsbehörden</a> und arbeitet eng mit dem Kronkanzleramt zusammen.</p></div></div>')
               + _abschnitt('<h2>Leitung und Konsuln</h2>' + regierung.KAB_CSS + leitung + '<h3>Die Konsuln</h3>'
                            + (f'<div class="kk-raster">{konsuln}</div>' if konsuln else '<p class="gk-hinweis">Zurzeit sind keine Konsuln ernannt.</p>')))
