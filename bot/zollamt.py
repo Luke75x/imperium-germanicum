@@ -1,9 +1,11 @@
 """Kaiserliches Zollamt (Kanal 🧳｜kaiserliches-zollamt).
 
-- Mitglied tritt bei  → Aufenthaltsvisum-Embed in den Thread „Erteilte Aufenthaltsvisen“.
+- Mitglied tritt bei  → Rolle Neuling (seit 10.12.2026; das Aufenthaltsvisum folgt erst, wenn die Server- und RP-Leitung
+                        das RP-Konzept genehmigt, siehe ticket.py).
 - Mitglied verlässt   → „Aufenthaltvisum abgelaufen“-Embed in den Thread „Abgelaufene Aufenthaltsvisen“.
-- /einbürgern @Person → Modal nach dem IC-Namen, danach Rollen vergeben, Person umbenannt und
-                        Einbürgerungs-Embed in den Thread „Erfolgreiche Einbürgerungen“.
+- einbuergern()       → gemeinsamer Abschluss für „Einbürgerung abschließen“ im Ticketkanal und /einbürgern: Rollen
+                        (+ Rolle des Teilstaats), Einwanderer/Neuling entfernen, Umbenennen, Embed in „Erfolgreiche Einbürgerungen“.
+- /einbürgern @Person → Rückfall ohne Ticketkanal (Modal nach dem IC-Namen).
 Die Texte entsprechen den Nachrichten des alten Bots (siehe Konstanten in config.py).
 """
 import logging
@@ -71,6 +73,35 @@ def embed_einbuergerung(member: discord.Member) -> discord.Embed:
     return e
 
 
+async def einbuergern(bot, guild: discord.Guild, ziel: discord.Member, name: str, beamter: discord.abc.User,
+                      thread_id=None, fraktion_rolle: str = "") -> list[str]:
+    """Bürgert ein: Rollen vergeben, Einwanderer/Neuling entfernen, umbenennen, Meldung + Amtsseite. Gibt Hinweise zurück.
+    Wirft discord.Forbidden, wenn die Rollen nicht vergeben werden dürfen."""
+    ids = list(config.EINBUERGERUNG_ROLLEN) + ([int(fraktion_rolle)] if str(fraktion_rolle).isdigit() else [])
+    rollen = [r for r in (guild.get_role(i) for i in ids) if r]
+    hinweise = []
+    fehlend = [i for i in ids if guild.get_role(i) is None]
+    if fehlend:
+        hinweise.append(f"Rollen nicht gefunden: {', '.join(map(str, fehlend))}")
+    await ziel.add_roles(*rollen, reason=f"Einbürgerung durch {beamter}")
+    weg = [r for r in ziel.roles if r.id in (config.EINWANDERER_ROLLE, config.NEULING_ROLLE)]
+    if weg:
+        try:
+            await ziel.remove_roles(*weg, reason=f"Einbürgerung durch {beamter}")
+        except discord.HTTPException:
+            hinweise.append("Rolle Einwanderer/Neuling konnte nicht entfernt werden.")
+    try:
+        await ziel.edit(nick=name, reason=f"Einbürgerung durch {beamter}")
+    except discord.Forbidden:
+        hinweise.append("Umbenennen nicht möglich (Rolle der Person steht über meiner oder sie ist Serverbesitzer).")
+    thread = bot.get_channel(config.THREAD_EINBUERGERUNGEN) or await bot.fetch_channel(config.THREAD_EINBUERGERUNGEN)
+    await thread.send(content=ziel.mention, embed=embed_einbuergerung(ziel))
+    await amt_api.melden("einbuergerung", {"konto_id": str(ziel.id), "name": ziel.name, "ic_name": name,
+                                           "thread_id": str(thread_id) if thread_id else None,
+                                           "beamter_id": str(beamter.id), "beamter_name": getattr(beamter, "display_name", beamter.name)})
+    return hinweise
+
+
 class NameModal(discord.ui.Modal, title="Einbürgerung"):
     ic_name = discord.ui.TextInput(label="IC-Name", placeholder="Name im Rollenspiel", min_length=1, max_length=32)
 
@@ -87,27 +118,11 @@ class NameModal(discord.ui.Modal, title="Einbürgerung"):
             await inter.followup.send("Ohne IC-Namen keine Einbürgerung.", ephemeral=True)
             return
 
-        rollen = [r for r in (guild.get_role(i) for i in config.EINBUERGERUNG_ROLLEN) if r]
-        fehlend = [i for i in config.EINBUERGERUNG_ROLLEN if guild.get_role(i) is None]
         try:
-            await ziel.add_roles(*rollen, reason=f"Einbürgerung durch {inter.user}")
+            hinweise = await einbuergern(self.cog.bot, guild, ziel, name, inter.user)
         except discord.Forbidden:
             await inter.followup.send("Ich darf diese Rollen nicht vergeben (Rollen-Hierarchie).", ephemeral=True)
             return
-
-        hinweise = []
-        if fehlend:
-            hinweise.append(f"Rollen nicht gefunden: {', '.join(map(str, fehlend))}")
-        try:
-            await ziel.edit(nick=name, reason=f"Einbürgerung durch {inter.user}")
-        except discord.Forbidden:
-            hinweise.append("Umbenennen nicht möglich (Rolle der Person steht über meiner oder sie ist Serverbesitzer).")
-
-        thread = self.cog.bot.get_channel(config.THREAD_EINBUERGERUNGEN) \
-            or await self.cog.bot.fetch_channel(config.THREAD_EINBUERGERUNGEN)
-        await thread.send(content=ziel.mention, embed=embed_einbuergerung(ziel))
-        await amt_api.melden("einbuergerung", {"konto_id": str(ziel.id), "name": ziel.name, "ic_name": name,
-                                               "beamter_id": str(inter.user.id), "beamter_name": inter.user.display_name})
 
         text = f"{ziel.mention} wurde als **{name}** eingebürgert."
         if hinweise:
@@ -134,11 +149,14 @@ class Zollamt(commands.Cog):
     async def on_member_join(self, member: discord.Member):
         if member.guild.id != config.GUILD_ID or member.bot:
             return
-        rolle = member.guild.get_role(config.EINWANDERER_ROLLE)
+        rolle = member.guild.get_role(config.NEULING_ROLLE)
         try:
-            await member.add_roles(rolle, reason="Beitritt: Einwanderer")
+            await member.add_roles(rolle, reason="Beitritt: Neuling")
         except (discord.HTTPException, AttributeError):
-            log.exception("Einwanderer-Rolle konnte %s nicht gegeben werden", member)
+            log.exception("Neuling-Rolle konnte %s nicht gegeben werden", member)
+
+    async def visum_melden(self, member: discord.Member):
+        """Aufenthaltsvisum, sobald die Server- und RP-Leitung das RP-Konzept genehmigt hat (ticket.py)."""
         for thread_id in config.THREAD_VISEN:
             try:
                 thread = await self._thread(thread_id)

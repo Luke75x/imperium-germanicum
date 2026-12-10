@@ -22,6 +22,20 @@ async def melden(pfad: str, daten: dict) -> bool:
         return False
 
 
+async def stand(konto_id, thread_id=None) -> dict | None:
+    """Stand der Einbürgerungs-Checkliste (einreise.py im Dienst). None, wenn der Dienst nicht erreichbar ist."""
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as s:
+            async with s.get(BASIS + "einbuergerung-stand", params={"konto_id": str(konto_id), "thread_id": str(thread_id or "")},
+                             headers={"X-Bot-Token": config.env("DISCORD_TOKEN")}) as r:
+                if r.status != 200:
+                    raise aiohttp.ClientError(f"HTTP {r.status}")
+                return await r.json()
+    except (aiohttp.ClientError, ValueError, OSError):
+        log.exception("Checkliste nicht abrufbar (%s)", konto_id)
+        return None
+
+
 GELD = "http://127.0.0.1:8090/intern-api/geld/gebuehr"
 
 

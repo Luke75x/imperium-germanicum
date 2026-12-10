@@ -69,9 +69,12 @@ ZUGANG_IDS = {config.KAISER_ID}
 ROLLEN_ZUGANG = {ROLLE_KANZLER}
 SEITE_GROESSE = 50
 
-STATUS_AKTE = {"staatsbuerger": "Staatsbürger", "einwanderer": "Einwanderer", "nicht_mehr": "Nicht mehr Staatsbürger"}
+STATUS_AKTE = {"staatsbuerger": "Staatsbürger", "einwanderer": "Einwanderer", "neuling": "Neuling", "nicht_mehr": "Nicht mehr Staatsbürger"}
 ERGEBNIS = {"offen": "Offen", "eingebuergert": "Eingebürgert", "abgelehnt": "Abgelehnt", "geschlossen": "Ohne Einbürgerung geschlossen"}
-PHASE = {1: "Phase I (OOC) – Prüfung", 2: "Phase II eingeleitet – wartet auf Antragsteller", 3: "Phase II ausgefüllt – Entscheidung offen"}
+PHASE = {1: "Phase I (OOC) – Prüfung durch die Server- und RP-Leitung", 2: "RP-Konzept genehmigt – Phase II offen",
+         3: "Phase II ausgefüllt – Zollverwaltung (IC)"}
+# Aufbau neuer Verfahren seit 10.12.2026: Neuling → (Leitung genehmigt RP-Konzept) Einwanderer → (Zollverwaltung, IC) Staatsbürger.
+# Der Bot fragt den Stand der Checkliste über /intern-api/amt/einbuergerung-stand ab (einreise.py).
 SCHICHTEN = ["Bürgerstand", "Adelsstand", "Klerus", "Bauernstand", "Sonstiges"]
 BERUFE = ["Militärischer Natur", "Beamter", "Sonstiges"]
 GESCHLECHTER = ["Männlich", "Weiblich", "Divers"]
@@ -110,6 +113,8 @@ def einrichten(con):
         con.execute("ALTER TABLE amt_akten ADD COLUMN geschlecht TEXT NOT NULL DEFAULT ''")
     if "verschluss" not in spalten:
         con.execute("ALTER TABLE amt_akten ADD COLUMN verschluss INTEGER NOT NULL DEFAULT 0")
+    if "herkunft" not in spalten:   # Auslandsstaat (Staatsangehörigkeit vor der Einreise), Pflege durch die Zollverwaltung
+        con.execute("ALTER TABLE amt_akten ADD COLUMN herkunft TEXT NOT NULL DEFAULT ''")
     con.commit()
 
 
@@ -511,6 +516,7 @@ NAV = [("uebersicht", "layout-dashboard", "Übersicht", ""), ("buerger", "book-u
 
 NAV_EXTRA = []    # [(Gruppentitel, fn(konto) -> [(schl, icon, text, pfad)])], von anderen Modulen gefüllt
 AKTE_ZUSATZ = []  # [fn(request, con, akte, schreiben) -> HTML], unter den Stammdaten der Bürgerakte
+VERFAHREN_ZUSATZ = []  # [fn(request, con, verfahren) -> HTML], unter Phase II der Einbürgerungsakte (einreise.py: Checkliste, Protokolle)
 
 # Persönliches: Postfach und das zentrale Profil im Schatzamt (Darstellung, Benachrichtigungen); die Postfach-Einstellungen liegen im Postfach selbst
 NAV_ALLE = [("post", "mail", "Postfach", "postfach/"), ("profil", "user", "Mein Profil", "/schatzamt/profil/")]
@@ -715,7 +721,7 @@ import re as _re
 _AEND = _re.compile(r"^(?:(?P<feld>[^:„“\n]{1,40}): )?„(?P<alt>.*)“ → „(?P<neu>.*)“$")
 # Lesbare Namen der Datenbankfelder in Änderungsprotokollen
 FELDNAMEN = {"ic_name": "Name (IC)", "ic_geburt": "Geburtsdatum (IC)", "fraktion": "Fraktion", "schicht": "Gesellschaftsschicht",
-             "beruf": "Berufliche Zugehörigkeit", "geschlecht": "Geschlecht", "position": "Beruf / Position", "titel": "Titel",
+             "beruf": "Berufliche Zugehörigkeit", "geschlecht": "Geschlecht", "herkunft": "Auslandsstaat", "position": "Beruf / Position", "titel": "Titel",
              "tatbestand": "Tatbestand", "tatzeit": "Tatzeit (IC)", "tatort": "Tatort", "gericht": "Gericht", "termin": "Termin",
              "strafe": "Strafe", "haft_von": "Haft von", "haft_bis": "Haft bis", "haft_ort": "Haftort", "urteil": "Urteil"}
 _PFEIL = ic("arrow-right").replace('class="icon"', 'class="icon pfeil"')
@@ -805,7 +811,7 @@ def status_marke(klasse, text):
 
 
 def akte_marke(s):
-    return status_marke({"staatsbuerger": "ok", "einwanderer": "offen"}.get(s, "neutral"), STATUS_AKTE.get(s, s))
+    return status_marke({"staatsbuerger": "ok", "einwanderer": "offen", "neuling": "offen"}.get(s, "neutral"), STATUS_AKTE.get(s, s))
 
 
 def ergebnis_marke(e):
@@ -965,10 +971,11 @@ async def _uebersicht(request):
     n = lambda sql, *a: con.execute(sql, a).fetchone()[0]
     kz = [("Bürgerakten", n("SELECT COUNT(*) FROM amt_akten")), ("Staatsbürger", n("SELECT COUNT(*) FROM amt_akten WHERE status='staatsbuerger'")),
           ("Einwanderer", n("SELECT COUNT(*) FROM amt_akten WHERE status='einwanderer'")),
+          ("Neulinge", n("SELECT COUNT(*) FROM amt_akten WHERE status='neuling'")),
           ("Offene Verfahren", n("SELECT COUNT(*) FROM amt_verfahren WHERE ergebnis='offen'")),
           ("Eingebürgert", n("SELECT COUNT(*) FROM amt_verfahren WHERE ergebnis='eingebuergert'"))]
     ziele = {"Bürgerakten": "buerger/", "Staatsbürger": "buerger/?status=staatsbuerger", "Einwanderer": "buerger/?status=einwanderer",
-             "Offene Verfahren": "verfahren/?status=offen", "Eingebürgert": "verfahren/?status=eingebuergert"}
+             "Neulinge": "buerger/?status=neuling", "Offene Verfahren": "verfahren/?status=offen", "Eingebürgert": "verfahren/?status=eingebuergert"}
     zahlen = "".join(f'<div><b>{z}</b><a href="{BASIS}{ziele[t]}">{esc(t)}{ic("chevron-right")}</a></div>' for t, z in kz)
     offen = con.execute("SELECT * FROM amt_verfahren WHERE ergebnis='offen' ORDER BY (phase=3) DESC, (phase=1) DESC, aktualisiert").fetchall()
     sa, sk = sperren(con, request["konto"])
@@ -1030,6 +1037,20 @@ async def buerger_liste(request):
     return _ant(request, "Bürgerakten", "buerger", inhalt, q)
 
 
+KEINE_FRAKTION = "Imperium Germanicum (kein Teilstaat)"
+
+
+def teilstaat_namen(con):
+    """Teilstaaten der Reichskarte (wie im Einreiseformular des Bots, ohne Reichsgebiete) + „Imperium Germanicum (kein Teilstaat)“."""
+    try:
+        import karte   # erst hier importieren, sonst Importzyklus
+        namen = sorted(s["name"] for s in karte.aktuell(con)["stand"]["staaten"] if s.get("name") and s["name"] != "Freie Reichsgebiete")
+    except Exception:
+        log.exception("Teilstaaten der Karte nicht lesbar")
+        namen = []
+    return namen + [KEINE_FRAKTION]
+
+
 def _optionen(liste, aktuell, leer="–"):
     o = f'<option value="">{leer}</option>' + "".join(f'<option{" selected" if x == aktuell else ""}>{esc(x)}</option>' for x in liste)
     if aktuell and aktuell not in liste:
@@ -1044,7 +1065,8 @@ def anzeige_name(z):
 
 def _stamm(z):
     return daten_tabelle([("Aktenzeichen", az_akte(z["id"])), ("Status", akte_marke(z["status"])), ("Name (IC)", esc(z["ic_name"] or "– (nicht erfasst)")),
-                           ("Geburtsdatum (IC)", esc(z["ic_geburt"] or "–")), ("Geschlecht", esc(z["geschlecht"] or "–")), ("Fraktion", esc(z["fraktion"] or "–")),
+                           ("Geburtsdatum (IC)", esc(z["ic_geburt"] or "–")), ("Geschlecht", esc(z["geschlecht"] or "–")), ("Auslandsstaat (Herkunft)", esc(z["herkunft"] or "–")),
+                           ("Teilstaat / Fraktion", esc(z["fraktion"] or "–")),
                            ("Gesellschaftsschicht", esc(z["schicht"] or "–")), ("Berufliche Zugehörigkeit", esc(z["beruf"] or "–")),
                            ("Aktueller Beruf / Position", esc(z["position"] or "–")),
                            ("Discord-Name (von Discord, nicht bearbeitbar)", esc(z["name"])), ("Discord-ID", esc(z["konto_id"])),
@@ -1104,7 +1126,8 @@ async def buerger_bearbeiten_seite(request):
               + _feld("n", "Name (IC)", t("n", "ic_name", 80), "Nicht der Discord-Name.")
               + _feld("g", "Geburtsdatum (IC)", t("g", "ic_geburt", 40))
               + _feld("ge", "Geschlecht", f'<select id="ge" name="geschlecht">{_optionen(GESCHLECHTER, z["geschlecht"])}</select>')
-              + _feld("f", "Fraktion", t("f", "fraktion", 80))
+              + _feld("h", "Auslandsstaat (Herkunft)", t("h", "herkunft", 80), "Staatsangehörigkeit vor der Einreise.")
+              + _feld("f", "Teilstaat / Fraktion", f'<select id="f" name="fraktion">{_optionen(teilstaat_namen(con), z["fraktion"])}</select>')
               + '</div></fieldset><fieldset><legend>Stand und Beruf</legend><div class="felder">'
               + _feld("s", "Gesellschaftsschicht", f'<select id="s" name="schicht">{_optionen(SCHICHTEN, z["schicht"])}</select>')
               + _feld("b", "Berufliche Zugehörigkeit", f'<select id="b" name="beruf">{_optionen(BERUFE, z["beruf"])}</select>')
@@ -1142,7 +1165,7 @@ def _verfahren_kopf(con, v):
                           ("Stand", esc(PHASE.get(v["phase"], "") if v["ergebnis"] == "offen" else "Abgeschlossen")), ("Ergebnis", ergebnis_marke(v["ergebnis"])),
                           ("Eingegangen", _zeit(v["erstellt"])), ("Abgeschlossen", _zeit(v["abgeschlossen"])),
                           ("Bürgerakte", f'<a href="{BASIS}buerger/{akte["id"]}/">{az_akte(akte["id"])}</a>' if akte else "–"),
-                          ("Ticket", esc(f"Discord-Thread {v['thread_id']}") if v["thread_id"] else "–")])
+                          ("Ticket", esc(f"Discord-Kanal/Thread {v['thread_id']}") if v["thread_id"] else "–")])
 
 
 @_beamter
@@ -1163,11 +1186,12 @@ async def verfahren_akte(request):
                       f'<option value="geschlossen">Ohne Einbürgerung geschlossen</option></select></div>'
                       f'<div><label for="g">Begründung</label><input type="text" id="g" name="grund" maxlength="300" required></div>'
                       f'<button class="btn gefahr" type="submit">{ic("file-x")}Verfahren beenden</button></form>'
-                      '<p class="az">Die Einbürgerung selbst erfolgt mit /einbürgern auf dem Discord-Server.</p>')
+                      '<p class="az">Die Einbürgerung selbst erfolgt im Ticketkanal auf dem Discord-Server („Einbürgerung abschließen“).</p>')
     inhalt = (f'<h1>{ic("folder-open")} Einbürgerungsakte {az_verfahren(v["id"], v["erstellt"])}</h1><p class="az">{esc(v["name"])}</p>{meldung(request)}'
               f'<div class="aktionen"><a class="btn zweit" href="{pfad}pdf">{ic("file-down")}Als PDF exportieren</a></div>'
               f'<h2>Akte</h2>{kopf}<h2>Phase I – außerhalb des Charakters</h2>{_felder(v["phase1"], PHASE1_FELDER)}'
-              f'<h2>Phase II – im Charakter</h2>{_felder(v["phase2"], PHASE2_FELDER)}{schliessen}'
+              f'<h2>Phase II – im Charakter</h2>{_felder(v["phase2"], PHASE2_FELDER)}'
+              + "".join(f(request, con, v) for f in VERFAHREN_ZUSATZ) + f'{schliessen}'
               f'<h2>Vorgänge</h2>{eintraege_html(con, "verfahren", v["id"])}' + (f'<h2>Vermerk</h2>{vermerk_formular(request, pfad)}' if w else ""))
     return _ant(request, f"Einbürgerungsakte {az_verfahren(v['id'], v['erstellt'])}", "verfahren", inhalt)
 
@@ -1238,6 +1262,7 @@ def statistik_inhalt(con, drucken=False):
     n = lambda sql, *a: con.execute(sql, a).fetchone()[0]
     kz = [("Bürgerakten", n("SELECT COUNT(*) FROM amt_akten")), ("Staatsbürger", n("SELECT COUNT(*) FROM amt_akten WHERE status='staatsbuerger'")),
           ("Einwanderer", n("SELECT COUNT(*) FROM amt_akten WHERE status='einwanderer'")),
+          ("Neulinge", n("SELECT COUNT(*) FROM amt_akten WHERE status='neuling'")),
           ("Nicht mehr Staatsbürger", n("SELECT COUNT(*) FROM amt_akten WHERE status='nicht_mehr'")),
           ("Einbürgerungsakten", n("SELECT COUNT(*) FROM amt_verfahren")), ("Offene Verfahren", n("SELECT COUNT(*) FROM amt_verfahren WHERE ergebnis='offen'"))]
     zahlen = "".join(f"<div><b>{z}</b>{esc(t)}</div>" for t, z in kz)
@@ -1591,12 +1616,12 @@ async def buerger_bearbeiten(request):
         raise web.HTTPForbidden(text="Diese Akte steht unter Verschluss.")
     neu = {"ic_name": _text(form, "ic_name", 80), "ic_geburt": _text(form, "ic_geburt", 40), "fraktion": _text(form, "fraktion", 80),
            "schicht": _text(form, "schicht", 40), "beruf": _text(form, "beruf", 40),
-           "geschlecht": _text(form, "geschlecht", 20), "position": _text(form, "position", 120)}
+           "geschlecht": _text(form, "geschlecht", 20), "position": _text(form, "position", 120), "herkunft": _text(form, "herkunft", 80)}
     aenderungen = [f"{f}: „{z[f]}“ → „{w}“" for f, w in neu.items() if z[f] != w]
     pfad = f"{BASIS}buerger/{i}/"
     if not aenderungen:
         _umleiten(pfad, "Keine Änderung.")
-    con.execute("UPDATE amt_akten SET ic_name=?, ic_geburt=?, fraktion=?, schicht=?, beruf=?, geschlecht=?, position=?, aktualisiert=? WHERE id=?",
+    con.execute("UPDATE amt_akten SET ic_name=?, ic_geburt=?, fraktion=?, schicht=?, beruf=?, geschlecht=?, position=?, herkunft=?, aktualisiert=? WHERE id=?",
                 (*neu.values(), int(time.time()), i))
     eintrag(con, "akte", z["id"], "Stammdaten geändert", "\n".join(aenderungen), k["id"], k["name"])
     con.commit()
@@ -1681,7 +1706,7 @@ async def api_einreise(request):
     con, jetzt = request.app["db"], int(time.time())
     konto_id, name, thread, phase = str(d["konto_id"]), str(d.get("name", ""))[:80], str(d.get("thread_id") or "") or None, int(d["phase"])
     daten = {k: str(v)[:2000] for k, v in (d.get("daten") or {}).items()}
-    akte = akte_sichern(con, konto_id, name, "einwanderer", "", "Akte angelegt (Einreiseantrag)")
+    akte = akte_sichern(con, konto_id, name, "neuling" if phase == 1 else "einwanderer", "", "Akte angelegt (Einreiseantrag)")
     v = _offenes_verfahren(con, konto_id, thread)
     if phase == 1 or not v:
         if not (v and v["thread_id"] == thread):
@@ -1692,7 +1717,11 @@ async def api_einreise(request):
             eintrag(con, "akte", akte["id"], "Einreiseantrag", f"Einbürgerungsakte {az_verfahren(v['id'], jetzt)} eröffnet.", konto_id, name)
     if phase == 2:
         con.execute("UPDATE amt_verfahren SET phase=2, aktualisiert=? WHERE id=?", (jetzt, v["id"]))
-        eintrag(con, "verfahren", v["id"], "Phase II eingeleitet", "Phase II (im Charakter) eingeleitet.", str(d.get("beamter_id") or ""), str(d.get("beamter_name") or ""))
+        eintrag(con, "verfahren", v["id"], "Phase II eingeleitet", str(d.get("text") or "Phase II (im Charakter) eingeleitet.")[:300],
+                str(d.get("beamter_id") or ""), str(d.get("beamter_name") or ""))
+        if akte["status"] == "neuling":
+            con.execute("UPDATE amt_akten SET status='einwanderer', aktualisiert=? WHERE id=?", (jetzt, akte["id"]))
+            eintrag(con, "akte", akte["id"], "Status", "Einwanderer (RP-Konzept genehmigt).", str(d.get("beamter_id") or ""), str(d.get("beamter_name") or ""))
     elif phase == 3:
         con.execute("UPDATE amt_verfahren SET phase=3, phase2=?, aktualisiert=? WHERE id=?", (json.dumps(daten, ensure_ascii=False), jetzt, v["id"]))
         eintrag(con, "verfahren", v["id"], "Phase II ausgefüllt", "Angaben im Charakter eingereicht.", konto_id, name)
@@ -1730,8 +1759,14 @@ async def api_ticket_geschlossen(request):
     con, jetzt = request.app["db"], int(time.time())
     v = con.execute("SELECT * FROM amt_verfahren WHERE thread_id=?", (str(d["thread_id"]),)).fetchone()
     if v and v["ergebnis"] == "offen":
-        con.execute("UPDATE amt_verfahren SET ergebnis='geschlossen', abgeschlossen=?, aktualisiert=? WHERE id=?", (jetzt, jetzt, v["id"]))
-        eintrag(con, "verfahren", v["id"], "Ticket geschlossen", "Ticket ohne Einbürgerung geschlossen.", str(d.get("beamter_id") or ""), str(d.get("beamter_name") or ""))
+        erg = "abgelehnt" if d.get("ergebnis") == "abgelehnt" else "geschlossen"
+        grund = str(d.get("grund") or "").strip()[:1000]
+        text = ("RP-Konzept von der Server- und RP-Leitung abgelehnt." if erg == "abgelehnt" else "Ticket ohne Einbürgerung geschlossen.") + (f" Begründung: {grund}" if grund else "")
+        con.execute("UPDATE amt_verfahren SET ergebnis=?, abgeschlossen=?, aktualisiert=? WHERE id=?", (erg, jetzt, jetzt, v["id"]))
+        eintrag(con, "verfahren", v["id"], "Abgelehnt" if erg == "abgelehnt" else "Ticket geschlossen", text, str(d.get("beamter_id") or ""), str(d.get("beamter_name") or ""))
+        akte = con.execute("SELECT id FROM amt_akten WHERE konto_id=?", (v["konto_id"],)).fetchone()
+        if akte:
+            eintrag(con, "akte", akte["id"], "Einbürgerungsverfahren", f"{az_verfahren(v['id'], v['erstellt'])}: {ERGEBNIS[erg]}.", str(d.get("beamter_id") or ""), str(d.get("beamter_name") or ""))
         con.commit()
     return web.json_response({"ok": True})
 

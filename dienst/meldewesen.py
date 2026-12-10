@@ -82,6 +82,15 @@ def staaten(con):
     return [{"id": s["id"], "name": s["name"]} for s in sorted(karte.aktuell(con)["stand"]["staaten"], key=lambda s: s["name"].lower())]
 
 
+def buergerpass_erlaubt(con, z):
+    """Pässe für Staatsbürger (Reisepass, Personalausweis …): Staatsbürger und – seit dem neuen Einbürgerungsverfahren (10.12.2026) –
+    Einwanderer in einem offenen Verfahren ab Genehmigung des RP-Konzepts, denn die Zollverwaltung stellt die Pässe vor der Einbürgerung aus."""
+    if z["status"] == "staatsbuerger":
+        return True
+    return z["status"] == "einwanderer" and bool(con.execute(
+        "SELECT 1 FROM amt_verfahren WHERE konto_id=? AND ergebnis='offen' AND phase>=2", (z["konto_id"],)).fetchone())
+
+
 def wohnsitz(con, akte_id):
     return con.execute("SELECT * FROM mw_meldungen WHERE akte_id=? ORDER BY id DESC LIMIT 1", (akte_id,)).fetchone()
 
@@ -261,7 +270,7 @@ def akte_abschnitt(request, con, z, schreiben):
         st = "".join(f'<option value="{esc(s["id"])}"{" selected" if ws and ws["staat"] == s["id"] else ""}>{esc(s["name"])}</option>' for s in staaten(con))
         arten = "".join(f'<option value="{x}"{" selected" if (x == "anmeldung") == (not ws) and x != "abmeldung" else ""}>{esc(t)}</option>'
                         for x, t in MELDEARTEN.items())
-        buerger = z["status"] == "staatsbuerger"
+        buerger = buergerpass_erlaubt(con, z)
         pa = "".join(f'<option value="{x}">{esc(v[0])} ({v[2]} Jahre)</option>' for x, v in PASSARTEN.items() if v[3] == buerger)
         f = amt._feld
         h += (f'<details class="mw-form"><summary class="btn zweit">{amt.ic("home")}Wohnsitz melden</summary>'
@@ -337,7 +346,7 @@ async def pass_ausstellen(request):
     name, praefix, jahre, nur_buerger = PASSARTEN[art]
     if not z["ic_name"]:
         amt._umleiten(ziel, "Ohne IC-Namen kann kein Pass ausgestellt werden.", True)
-    if nur_buerger != (z["status"] == "staatsbuerger"):
+    if nur_buerger != buergerpass_erlaubt(con, z):
         amt._umleiten(ziel, f"Ein {name} wird nur an {'Staatsbürger' if nur_buerger else 'Nicht-Staatsbürger'} ausgestellt.", True)
     heute = date.today()
     try:

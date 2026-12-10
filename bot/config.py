@@ -15,7 +15,13 @@ KAISER_ID = 463089934765391872
 ZOLLVERWALTUNG_ROLLE = 1557187375006875758  # darf /einbürgern
 THREAD_VISEN = [1565505165048553503,        # Erteilte Aufenthaltsvisen (Beitritt), Zollamt
                 1565505917829652613]        # dasselbe als Thread in der Einwanderungsbehörde
-EINWANDERER_ROLLE = 1522930374332780614     # Rolle für neu Beigetretene
+EINWANDERER_ROLLE = 1522930374332780614     # RP-Konzept von der Server- und RP-Leitung genehmigt (ab hier IC)
+# Einbürgerungsverfahren seit 10.12.2026: Neuling → (Leitung genehmigt RP-Konzept) Einwanderer → (Zollverwaltung, IC) Staatsbürger
+NEULING_ROLLE = 1580664316640628969         # Rolle beim Beitritt, sieht dasselbe wie Einwanderer
+LEITUNG_ROLLE = 1560100322326749214         # Server und RP Leitung: genehmigt/lehnt das RP-Konzept (Phase I) ab
+TICKET_KATEGORIE = 1580666141414785104      # 🛂 Einreiseverfahren: ein Ticketkanal je Antrag (statt Threads)
+TICKET_PROTOKOLLE = 1580666146502348930     # Thread „Einreise-Protokolle“ in 📄｜anträge: Verlauf geschlossener Ticketkanäle
+WARTEBEREICH = 1574804617487716433          # 🚩｜Wartebereich (Sprachkanal) für das Gespräch mit der Leitung
 AUDIENZ_KANAL = 1523025487847227402         # 🤴🏼｜Audienzzimmer (Sprachkanal), Beitritt des Kaisers löst die DM aus
 EIGENER_KANAL_WARTERAUM = 1560335284665843865  # » Eigener Kanal (Sprachkanal): Beitritt löst die Frage nach einem eigenen Kanal aus (kanal.py)
 NEWS_KANAL = 1522995542047723581            # 📰｜news, dort erscheint die Generalaudienz

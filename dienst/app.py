@@ -39,6 +39,7 @@ import energie
 import handel
 import krisen
 import bankkarte
+import einreise
 import rpleitung
 import organigramme
 import post
@@ -105,6 +106,7 @@ def erstellen():
     handel.registrieren(app)
     krisen.registrieren(app)
     bankkarte.registrieren(app)
+    einreise.registrieren(app)   # Einbürgerung: Checkliste der Zollverwaltung, Ticket-Protokolle (Bot)
     privatbesitz.registrieren(app)
     suche.registrieren(app)
     rpstell.registrieren(app)

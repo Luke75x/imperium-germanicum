@@ -34,6 +34,7 @@ def main():
         raise SystemExit("DISCORD_TOKEN fehlt in /root/.env")
     intents = discord.Intents.default()
     intents.members = True  # Beitritt/Austritt fürs Zollamt (privilegierter Intent, im Developer-Portal aktiv)
+    intents.message_content = True  # Verlauf der Einreise-Ticketkanäle als Protokoll (ticket.py), im Developer-Portal freigeschaltet
     bot = ImperiumBot(command_prefix=commands.when_mentioned, intents=intents)
     bot.run(token, root_logger=True)
 
