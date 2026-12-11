@@ -777,15 +777,31 @@ def rang_bild(k, caption, galerie, cls=""):
     w, h = RANG_MASSE[k]
     hoch = " is-hoch" if h > w else ""
     return (f'<a class="rg-zoom{hoch}{" " + cls if cls else ""}" href="{asset(f"img/raenge/{k}-l.webp")}" data-lightbox '
-            f'data-full="{asset(f"img/raenge/{k}-l.webp")}" data-caption="{esc(caption)}" data-gallery="{galerie}">'
+            f'data-full="{asset(f"img/raenge/{k}-l.webp")}" data-caption="{esc(caption)}"{f' data-gallery="{galerie}"' if galerie else ""}>'
             f'<img src="{asset(f"img/raenge/{k}-s.webp")}" width="{w}" height="{h}" alt="{esc(caption)}" loading="lazy" decoding="async">'
             f'<span class="sr-only"> – Bild vergrößern</span></a>')
 
 
+def rang_kragen(inst, stufe):
+    """Kragenspiegel zur Stufe: Einträge in inst["kragen"] gelten für „OF-10“, „OF-9 bis OF-6“ (einschließlich) oder „Alle Dienstgrade“."""
+    pos = {s: i for i, s in enumerate(RG.STUFEN)}
+    for k, von, wer in inst["kragen"]:
+        if " bis " in von:
+            a, b = von.split(" bis ")
+            if pos[a] <= pos[stufe] <= pos[b]:
+                return k, von
+        elif von == stufe or von == "Alle Dienstgrade":
+            return k, von
+    return None, None
+
+
 def rang_tabelle(inst):
     tressen = inst.get("tressen")
-    spalten = 4 if tressen else 3
-    kopf = ("<th>Schulterklappe bzw. Ärmelabzeichen</th><th>Armtresse</th>" if tressen else "<th>Schulterklappe</th>")
+    kragen = bool(inst["kragen"])
+    spalten = 3 + kragen + bool(tressen)
+    kopf = "<th>Schulterklappe bzw. Ärmelabzeichen</th>" if tressen else "<th>Schulterklappe</th>"
+    kopf += "<th>Kragenspiegel</th>" if kragen else ""
+    kopf += "<th>Armtresse</th>" if tressen else ""
     gruppen, aktuell = [], None
     for r in inst["raenge"]:
         g = RG.gruppe(r["stufe"], inst["gruppen"])
@@ -802,14 +818,19 @@ def rang_tabelle(inst):
             zellen = [f'<td class="rg-stufe"><span>{r["stufe"]}</span></td>',
                       f'<th scope="row" class="rg-name">{esc(r["name"])}{z}</th>',
                       f'<td class="rg-bild" data-label="Abzeichen">{rang_bild(r["schulter"], f"{inst["kurz"]} · {r["stufe"]} {titel}", inst["id"])}</td>']
+            if kragen:
+                kk, von = rang_kragen(inst, r["stufe"])
+                zellen.append(f'<td class="rg-bild is-schmal" data-label="Kragenspiegel">'
+                              + (rang_bild(kk, f'{inst["kurz"]} · Kragenspiegel {von} ({r["stufe"]} {titel})', "") if kk
+                                 else '<span class="rg-leer" aria-hidden="true">–</span>') + "</td>")
             if tressen:
-                zellen.append(f'<td class="rg-bild" data-label="Armtresse">'
+                zellen.append(f'<td class="rg-bild is-schmal" data-label="Armtresse">'
                               + (rang_bild(r["tresse"], f'{inst["kurz"]} · Armtresse {r["stufe"]} {titel}', inst["id"] + "-tresse")
                                  if r["stufe"].startswith("OF") else '<span class="rg-leer" aria-hidden="true">–</span>')
                               + "</td>")
             zeilen.append(f'<tr id="{rang_anker(inst["id"], r)}">{"".join(zellen)}</tr>')
         koerper.append("<tbody>" + "".join(zeilen) + "</tbody>")
-    return (f'<div class="rg-tabelle-wrap"><table class="rg-tabelle{" has-tresse" if tressen else ""}">'
+    return (f'<div class="rg-tabelle-wrap"><table class="rg-tabelle{" has-extra" if tressen or kragen else ""}">'
             f'<caption class="sr-only">Dienstgrade: {esc(inst["name"])}</caption>'
             f'<thead><tr><th>Stufe</th><th>Dienstgrad</th>{kopf}</tr></thead>{"".join(koerper)}</table></div>')
 
@@ -868,12 +889,6 @@ def page_ranggefuege():
         art = {"militaer": "Kaiserliches Militär", "vollzug": "Reichsbehörde"}[inst["art"]]
         if inst["id"] == "krs":
             art = "Reichsbehörde · Dienstgrade des Militärs"
-        kragen = ""
-        if inst["kragen"]:
-            karten = "".join(
-                f'<figure class="rg-kragen-karte">{rang_bild(k, f"{inst["kurz"]} · Kragenspiegel {von} ({wer})", inst["id"] + "-kragen")}'
-                f'<figcaption><span class="rg-von">{esc(von)}</span>{esc(wer)}</figcaption></figure>' for k, von, wer in inst["kragen"])
-            kragen = f'<div class="rg-kragen"><h3 class="rg-unter">Kragenspiegel</h3><div class="rg-kragen-reihe">{karten}</div></div>'
         abschnitte.append(f"""
 <section class="rg-inst rg-{inst["id"]}" id="{inst["id"]}" aria-labelledby="{inst["id"]}-titel">
   <div class="rg-inst-kopf">
@@ -881,8 +896,7 @@ def page_ranggefuege():
     <h2 id="{inst["id"]}-titel">{esc(inst["name"])}</h2>
     <p>{esc(inst["text"])}</p>
   </div>
-  <div class="rg-inst-inhalt{" has-kragen" if kragen else ""}">
-    {kragen}
+  <div class="rg-inst-inhalt">
     <div class="rg-dienstgrade"><h3 class="rg-unter">Dienstgrade</h3>{rang_tabelle(inst)}</div>
   </div>
 </section>""")
