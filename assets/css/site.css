@@ -1103,3 +1103,117 @@ a.zoom:hover .zoom-hint, a.zoom:focus-visible .zoom-hint { opacity: 1; }
 
 /* Handy: Institutionsseiten zeigen das Emblem schon im Text, im Kopf nicht doppelt */
 @media (max-width: 860px) { .b-staat .ph-side.is-emblem { display: none; } }
+
+/* ---------- Ranggefüge (informationen/ranggefuege/, _build/ranggefuege.py) ---------- */
+:root { --rg-platte: #eceff4; --rg-platte-rand: #dde2ea; }
+:root[data-theme="dark"] { --rg-platte: #dfe4ec; --rg-platte-rand: #c9d0dc; }
+:root[data-theme="dark"] .rg img, :root[data-theme="dark"] .rg-schaukasten img { filter: none; }
+
+.rg-einleitung { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px clamp(32px, 5vw, 72px); align-items: start; margin-bottom: clamp(40px, 5vw, 64px); }
+.rg-einleitung .lead { margin-top: 0; }
+.rg-sprung ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rg-sprung a { display: inline-block; padding: 9px 14px; border: 1px solid var(--rule-strong); font: 600 .875rem/1.2 var(--sans); color: var(--navy-800); text-decoration: none; transition: background .2s, color .2s, border-color .2s; }
+.rg-sprung a:hover, .rg-sprung a:focus-visible { background: var(--navy-900); border-color: var(--navy-900); color: #fff; }
+:root[data-theme="dark"] .rg-sprung a:hover, :root[data-theme="dark"] .rg-sprung a:focus-visible { background: var(--navy-700); border-color: var(--navy-700); }
+
+.rg-inst, .rg-oberbefehl { padding-top: clamp(40px, 5vw, 64px); margin-top: clamp(40px, 5vw, 64px); border-top: 1px solid var(--rule); scroll-margin-top: 20px; }
+.rg-oberbefehl { margin-top: 0; }
+.rg-inst-kopf { max-width: 780px; margin-bottom: 28px; }
+.rg-inst-kopf h2 { margin-bottom: 10px; }
+.rg-inst-kopf p { color: var(--ink-2); margin: 0; }
+.rg-unter { font: 600 .6875rem/1.4 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+
+/* Abzeichen auf heller Platte, damit dunkle und helle Grafiken gleich gut wirken */
+.rg-zoom { display: inline-flex; align-items: center; justify-content: center; background: var(--rg-platte); border: 1px solid var(--rg-platte-rand); padding: 8px 12px; cursor: zoom-in; transition: transform .2s var(--ease), box-shadow .2s; }
+.rg-zoom:hover, .rg-zoom:focus-visible { transform: translateY(-2px); box-shadow: var(--shadow); }
+.rg-zoom img { display: block; width: auto; height: auto; }
+.rg-fehlt { display: inline-block; padding: 6px 10px; border: 1px dashed var(--rule-strong); font: italic .8125rem/1.3 var(--sans); color: var(--muted); }
+.rg-leer { color: var(--muted); }
+
+/* Spitze: Oberbefehlshaber und Großmarschall */
+.rg-spitze-raster { display: grid; gap: 24px; }
+.rg-spitze { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 2fr); gap: 24px 40px; padding: clamp(22px, 3vw, 36px); background: var(--navy-900); color: var(--on-navy); scroll-margin-top: 20px; }
+.rg-spitze h3 { color: #fff; font-size: clamp(1.5rem, 2.4vw, 2rem); margin: 6px 0 10px; }
+.rg-spitze p { margin: 0; color: var(--on-navy); }
+.rg-stufe-gross { font: 600 .75rem/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.7); }
+.rg-abz-reihe { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.rg-abz { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rg-abz .rg-zoom { height: 150px; padding: 10px; }
+.rg-abz .rg-zoom img { max-height: 130px; max-width: 170px; }
+.rg-abz figcaption { font: .8125rem/1.3 var(--sans); text-align: center; color: rgba(255,255,255,.72); }
+.rg-abz figcaption strong { display: block; color: #fff; font-weight: 600; }
+
+/* Kragenspiegel und Dienstgradtabelle */
+.rg-inst-inhalt.has-kragen { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 32px clamp(32px, 4vw, 56px); align-items: start; }
+.rg-kragen { position: sticky; top: 24px; }
+.rg-kragen-reihe { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
+.rg-kragen-karte { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.rg-kragen-karte .rg-zoom { height: 140px; }
+.rg-kragen-karte .rg-zoom img { max-height: 120px; max-width: 100%; }
+.rg-kragen-karte figcaption { font: .8125rem/1.35 var(--sans); color: var(--ink-2); }
+.rg-von { display: block; font-weight: 600; color: var(--ink); }
+
+.rg-tabelle-wrap, .rg-matrix-wrap { overflow-x: auto; }
+.rg-tabelle { width: 100%; border-collapse: collapse; font-family: var(--sans); }
+.rg-tabelle thead th { text-align: left; font: 600 .6875rem/1.3 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); padding: 0 14px 10px; border-bottom: 2px solid var(--navy-900); }
+:root[data-theme="dark"] .rg-tabelle thead th { border-bottom-color: var(--rule-strong); }
+.rg-tabelle td, .rg-tabelle tbody th { padding: 10px 14px; border-bottom: 1px solid var(--rule); vertical-align: middle; text-align: left; }
+.rg-tabelle tbody tr:not(.rg-gruppe):hover { background: var(--paper); }
+.rg-tabelle tr:target { background: var(--navy-50); box-shadow: inset 3px 0 0 var(--navy-900); }
+.rg-tabelle tr[id] { scroll-margin-top: 90px; }
+.rg-gruppe th { padding: 22px 14px 8px; font: 600 1.25rem/1.2 var(--serif); color: var(--head); border-bottom: 1px solid var(--rule-strong); }
+.rg-tabelle tbody:first-of-type .rg-gruppe th { padding-top: 14px; }
+.rg-stufe { width: 1%; white-space: nowrap; }
+.rg-stufe span { display: inline-block; min-width: 3.6em; padding: 4px 8px; text-align: center; font: 600 .75rem/1.2 var(--sans); letter-spacing: .06em; color: #fff; background: var(--navy-900); }
+:root[data-theme="dark"] .rg-stufe span { background: var(--navy-700); }
+.rg-name { font: 500 1.125rem/1.3 var(--serif); color: var(--ink); }
+.rg-name small { display: block; font: 600 .6875rem/1.4 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.rg-bild { width: 1%; white-space: nowrap; }
+.rg-bild .rg-zoom { width: 216px; height: 84px; }
+.rg-bild .rg-zoom img { max-width: 190px; max-height: 66px; }
+.rg-bild .rg-zoom.is-hoch { width: 84px; }
+.rg-bild .rg-zoom.is-hoch img { max-height: 66px; }
+.rg-tabelle.has-tresse .rg-bild + .rg-bild .rg-zoom { width: 84px; }
+
+/* Gesamtübersicht */
+.rg-matrix { width: 100%; min-width: 980px; border-collapse: collapse; font-family: var(--sans); font-size: .875rem; background: var(--white); }
+.rg-matrix th, .rg-matrix td { border: 1px solid var(--rule); padding: 8px 10px; text-align: left; vertical-align: top; }
+.rg-matrix thead th { background: var(--navy-900); color: #fff; font-weight: 600; font-size: .8125rem; letter-spacing: .04em; border-color: var(--navy-900); position: sticky; top: 0; }
+.rg-matrix thead a { color: #fff; text-decoration: none; }
+.rg-matrix thead a:hover { text-decoration: underline; }
+.rg-matrix .rg-gruppe th { background: var(--paper); padding: 12px 10px 6px; font-size: 1.0625rem; }
+.rg-matrix td span { display: block; }
+.rg-matrix td span + span { margin-top: 3px; }
+.rg-matrix td a { color: var(--ink); text-decoration: none; }
+.rg-matrix td a:hover { color: var(--navy-800); text-decoration: underline; }
+.rg-matrix td small { margin-left: 4px; font-size: .6875rem; font-weight: 600; color: var(--muted); }
+.rg-matrix .rg-mitte { text-align: center; font-weight: 600; }
+.rg-hinweis { margin-top: 20px; color: var(--ink-2); font-size: .9375rem; }
+
+/* Startseite: Schaukasten */
+.rg-teaser .btn-light:hover { color: #fff; border-color: #fff; }
+.rg-schaukasten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; text-decoration: none; }
+.rg-schaukasten span { display: flex; align-items: center; justify-content: center; background: var(--rg-platte); padding: 14px 16px; aspect-ratio: 5 / 2; transition: transform .3s var(--ease); }
+.rg-schaukasten span:nth-child(even) { transform: translateY(18px); }
+.rg-schaukasten:hover span { transform: translateY(-3px); }
+.rg-schaukasten:hover span:nth-child(even) { transform: translateY(15px); }
+.rg-schaukasten img { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+
+@media (max-width: 1000px) {
+  .rg-einleitung, .rg-spitze, .rg-inst-inhalt.has-kragen { grid-template-columns: 1fr; }
+  .rg-kragen { position: static; }
+  .rg-kragen-reihe { grid-template-columns: repeat(auto-fill, minmax(120px, 160px)); }
+}
+@media (max-width: 640px) {
+  .rg-tabelle thead { display: none; }
+  .rg-tabelle tr:not(.rg-gruppe) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .rg-tabelle tr:not(.rg-gruppe) > * { border: 0; padding: 0; }
+  .rg-tabelle .rg-bild { grid-column: 1 / -1; width: auto; }
+  .rg-tabelle.has-tresse .rg-bild { grid-column: auto; }
+  .rg-bild .rg-zoom { width: 100%; max-width: 280px; }
+  .rg-abz .rg-zoom { height: 120px; }
+  .rg-abz .rg-zoom img { max-height: 100px; max-width: 130px; }
+  .rg-schaukasten span:nth-child(even) { transform: none; }
+}
+.rg-teaser .eyebrow { color: rgba(255,255,255,.78); border-color: rgba(255,255,255,.35); }
+.rg-spitze .rg-stufe-gross { color: rgba(255,255,255,.78); }

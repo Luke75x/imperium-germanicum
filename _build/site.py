@@ -12,6 +12,7 @@ import os
 import re
 
 import etikette
+import ranggefuege as RG
 import reichsbehoerden as RB
 import sitzordnung as SZ
 
@@ -542,6 +543,16 @@ def paras(*texts):
 # Seiten
 # ---------------------------------------------------------------------------
 
+def rang_schaukasten():
+    """Startseite: sechs Schulterklappen als Vorgeschmack auf das Ranggefüge."""
+    teile = []
+    for k in ("heer-of10", "m-of8", "lw-of6", "krs-of5b", "pol-of9", "zoll-of7"):
+        if k in RANG_MASSE:
+            w, h = RANG_MASSE[k]
+            teile.append(f'<span><img src="{asset(f"img/raenge/{k}-s.webp")}" width="{w}" height="{h}" alt="" loading="lazy" decoding="async"></span>')
+    return "".join(teile)
+
+
 def page_home():
     jsonld = {
         "@context": "https://schema.org",
@@ -658,6 +669,18 @@ def page_home():
   </div>
 </section>
 
+<section class="section navy rg-teaser" aria-labelledby="rang-titel">
+  <div class="wrap split wide-right">
+    <div class="prose reveal">
+      <span class="eyebrow">Dienstgrade und Abzeichen</span>
+      <h2 id="rang-titel">Ranggefüge der Reichsinstitutionen und des Kaiserlichen Militärs</h2>
+      <p>Vom Soldaten bis zum Großmarschall, vom Polizeiwachtmeister bis zum Leitenden Regierungsdirektor: alle Dienstgrade von Heer, Luftwaffe, Marine, Reichssicherheitsamt, Polizei, Zoll und Katastrophenschutz mit ihren Schulterklappen, Kragenspiegeln und Armtressen.</p>
+      <a class="btn btn-light" href="{u(RANG_PFAD)}">Zum Ranggefüge {icon("arrow")}</a>
+    </div>
+    <a class="rg-schaukasten reveal" href="{u(RANG_PFAD)}" aria-hidden="true" tabindex="-1">{rang_schaukasten()}</a>
+  </div>
+</section>
+
 <section class="section paper" aria-labelledby="gebiet-titel">
   <div class="wrap split wide-left">
     <div class="reveal">
@@ -714,10 +737,196 @@ def page_informationen():
       <div class="prose"><p>Das Organigramm zeigt alle Organe des Reiches mit ihren gegenwärtigen Amtsträgern und wer wen wählt, ernennt, kontrolliert oder überstimmen kann. Es lässt sich zoomen und durchsuchen; ein Klick auf ein Organ nennt Amtsträger, Beschreibung und alle Beziehungen.</p></div>
       <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u("informationen/organigramm/")}">Zum Organigramm {icon("arrow")}</a></div>
     </section>
+    <section class="seat">
+      <span class="eyebrow">Dienstgrade und Abzeichen</span>
+      <h2>Ranggefüge der Reichsinstitutionen und des Kaiserlichen Militärs</h2>
+      <div class="prose"><p>Alle Dienstgrade der Streitkräfte und der uniformierten Reichsbehörden mit ihren Schulterklappen, Kragenspiegeln und Armtressen, dazu eine Gesamtübersicht aller Stufen.</p></div>
+      <div class="hero-actions" style="margin-top:22px"><a class="btn btn-navy" href="{u(RANG_PFAD)}">Zum Ranggefüge {icon("arrow")}</a></div>
+    </section>
   </div>
 </section>"""
     render("informationen/", "Staatsaufbau",
            "Überblick über die Verfassung und alle staatlichen Institutionen des Imperium Germanicum: Charta, Etikette, Senat, Reichstag, Reichsgerichtshof, Stabschefs und KRS.",
+           body)
+
+
+# ---------------------------------------------------------------------------
+# Ranggefüge (Dienstgrade und Abzeichen aller Institutionen; Daten in ranggefuege.py, Grafiken in assets/img/raenge/)
+# ---------------------------------------------------------------------------
+
+RANG_PFAD = "informationen/ranggefuege/"
+RANG_TITEL = "Ranggefüge der Reichsinstitutionen und des Kaiserlichen Militärs"
+try:
+    with open(os.path.join(HERE, "raenge_bilder.json"), encoding="utf-8") as fh:
+        RANG_MASSE = json.load(fh)
+except FileNotFoundError:
+    RANG_MASSE = {}
+
+
+def rang_anker(inst, r):
+    s = (r["name"] + ("-mz" if r["zusatz"] else "")).lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        s = s.replace(a, b)
+    return inst + "-" + re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+def rang_bild(k, caption, galerie, cls=""):
+    """Ranggrafik als Vorschau mit Vergrößerung (Lightbox); fehlt sie, ein dezenter Hinweis."""
+    if k not in RANG_MASSE:
+        return '<span class="rg-fehlt">Grafik folgt</span>'
+    w, h = RANG_MASSE[k]
+    hoch = " is-hoch" if h > w else ""
+    return (f'<a class="rg-zoom{hoch}{" " + cls if cls else ""}" href="{asset(f"img/raenge/{k}-l.webp")}" data-lightbox '
+            f'data-full="{asset(f"img/raenge/{k}-l.webp")}" data-caption="{esc(caption)}" data-gallery="{galerie}">'
+            f'<img src="{asset(f"img/raenge/{k}-s.webp")}" width="{w}" height="{h}" alt="{esc(caption)}" loading="lazy" decoding="async">'
+            f'<span class="sr-only"> – Bild vergrößern</span></a>')
+
+
+def rang_tabelle(inst):
+    tressen = inst.get("tressen")
+    spalten = 4 if tressen else 3
+    kopf = ("<th>Schulterklappe bzw. Ärmelabzeichen</th><th>Armtresse</th>" if tressen else "<th>Schulterklappe</th>")
+    gruppen, aktuell = [], None
+    for r in inst["raenge"]:
+        g = RG.gruppe(r["stufe"], inst["gruppen"])
+        if g != aktuell:
+            gruppen.append((g, []))
+            aktuell = g
+        gruppen[-1][1].append(r)
+    koerper = []
+    for g, raenge in gruppen:
+        zeilen = [f'<tr class="rg-gruppe"><th colspan="{spalten}" scope="rowgroup">{esc(g)}</th></tr>']
+        for r in raenge:
+            z = f'<small>{r["zusatz"]}</small>' if r["zusatz"] else ""
+            titel = r["name"] + (f' ({r["zusatz"]})' if r["zusatz"] else "")
+            zellen = [f'<td class="rg-stufe"><span>{r["stufe"]}</span></td>',
+                      f'<th scope="row" class="rg-name">{esc(r["name"])}{z}</th>',
+                      f'<td class="rg-bild" data-label="Abzeichen">{rang_bild(r["schulter"], f"{inst["kurz"]} · {r["stufe"]} {titel}", inst["id"])}</td>']
+            if tressen:
+                zellen.append(f'<td class="rg-bild" data-label="Armtresse">'
+                              + (rang_bild(r["tresse"], f'{inst["kurz"]} · Armtresse {r["stufe"]} {titel}', inst["id"] + "-tresse")
+                                 if r["stufe"].startswith("OF") else '<span class="rg-leer" aria-hidden="true">–</span>')
+                              + "</td>")
+            zeilen.append(f'<tr id="{rang_anker(inst["id"], r)}">{"".join(zellen)}</tr>')
+        koerper.append("<tbody>" + "".join(zeilen) + "</tbody>")
+    return (f'<div class="rg-tabelle-wrap"><table class="rg-tabelle{" has-tresse" if tressen else ""}">'
+            f'<caption class="sr-only">Dienstgrade: {esc(inst["name"])}</caption>'
+            f'<thead><tr><th>Stufe</th><th>Dienstgrad</th>{kopf}</tr></thead>{"".join(koerper)}</table></div>')
+
+
+def rang_matrix():
+    """Gesamtübersicht: Stufen × Institutionen (Namen verlinken auf die Zeile in der jeweiligen Tabelle)."""
+    rv = RG.reichsverwaltung()
+    kopf = "".join(f'<th scope="col"><a href="#{i["id"]}">{esc(i["kurz"])}</a></th>' for i in RG.INSTITUTIONEN)
+    kopf += '<th scope="col">Reichs&shy;verwaltung</th>'
+    n = len(RG.INSTITUTIONEN) + 2
+    zeilen = [f'<tbody><tr class="rg-gruppe"><th colspan="{n}" scope="rowgroup">Oberbefehl</th></tr>'
+              f'<tr><td class="rg-stufe"><span>OF-11</span></td><td colspan="3" class="rg-mitte"><a href="#grossmarschall">Großmarschall</a></td>'
+              f'<td colspan="{n - 4}"></td></tr></tbody>']
+    lb_namen = [("Generalität · Höherer Dienst", 6, "OF"), ("Offiziere · Gehobener Dienst", 1, "OF"),
+                ("Unteroffiziere · Mittlerer Dienst", 5, "OR"), ("Mannschaften · Einfacher Dienst", 1, "OR")]
+    aktuell = None
+    teil = []
+    for stufe in RG.STUFEN:
+        g = RG.gruppe(stufe, lb_namen)
+        if g != aktuell:
+            if teil:
+                zeilen.append("<tbody>" + "".join(teil) + "</tbody>")
+            teil = [f'<tr class="rg-gruppe"><th colspan="{n}" scope="rowgroup">{esc(g)}</th></tr>']
+            aktuell = g
+        zellen = [f'<td class="rg-stufe"><span>{stufe}</span></td>']
+        for inst in RG.INSTITUTIONEN:
+            namen = [f'<a href="#{rang_anker(inst["id"], r)}">{esc(r["name"])}</a>' + ('<small>m. Z.</small>' if r["zusatz"] else "")
+                     for r in inst["raenge"] if r["stufe"] == stufe]
+            zellen.append(f'<td data-label="{esc(inst["kurz"])}">{"".join(f"<span>{x}</span>" for x in namen)}</td>')
+        zellen.append(f'<td data-label="Reichsverwaltung">{"".join(f"<span>{esc(x)}</span>" for x in rv.get(stufe, []))}</td>')
+        teil.append(f'<tr>{"".join(zellen)}</tr>')
+    zeilen.append("<tbody>" + "".join(teil) + "</tbody>")
+    return (f'<div class="rg-matrix-wrap"><table class="rg-matrix"><caption class="sr-only">Gesamtübersicht der Dienstgrade</caption>'
+            f'<thead><tr><th scope="col">Stufe</th>{kopf}</tr></thead>{"".join(zeilen)}</table></div>')
+
+
+def page_ranggefuege():
+    Ctx.prefix = "../../"
+    sprung = [("oberbefehl", "Oberbefehl")] + [(i["id"], i["kurz"]) for i in RG.INSTITUTIONEN] + [("uebersicht", "Gesamtübersicht")]
+    nav = "".join(f'<li><a href="#{a}">{esc(t)}</a></li>' for a, t in sprung)
+
+    spitze = []
+    for s in RG.SPITZE:
+        bilder = "".join(
+            f'<figure class="rg-abz">{rang_bild(k, f"{s["name"]} · {wo} · {was}", "spitze")}'
+            f'<figcaption><strong>{esc(was)}</strong>{esc(wo)}</figcaption></figure>' for k, wo, was in s["bilder"])
+        spitze.append(f"""
+<article class="rg-spitze reveal" id="{s["id"]}">
+  <div class="rg-spitze-kopf">
+    <span class="rg-stufe-gross">{esc(s["titel"])}</span>
+    <h3>{esc(s["name"])}</h3>
+    <p>{esc(s["text"])}</p>
+  </div>
+  <div class="rg-abz-reihe">{bilder}</div>
+</article>""")
+
+    abschnitte = []
+    for inst in RG.INSTITUTIONEN:
+        art = {"militaer": "Kaiserliches Militär", "vollzug": "Reichsbehörde"}[inst["art"]]
+        if inst["id"] == "krs":
+            art = "Reichsbehörde · Dienstgrade des Militärs"
+        kragen = ""
+        if inst["kragen"]:
+            karten = "".join(
+                f'<figure class="rg-kragen-karte">{rang_bild(k, f"{inst["kurz"]} · Kragenspiegel {von} ({wer})", inst["id"] + "-kragen")}'
+                f'<figcaption><span class="rg-von">{esc(von)}</span>{esc(wer)}</figcaption></figure>' for k, von, wer in inst["kragen"])
+            kragen = f'<div class="rg-kragen"><h3 class="rg-unter">Kragenspiegel</h3><div class="rg-kragen-reihe">{karten}</div></div>'
+        abschnitte.append(f"""
+<section class="rg-inst rg-{inst["id"]}" id="{inst["id"]}" aria-labelledby="{inst["id"]}-titel">
+  <div class="rg-inst-kopf">
+    <span class="eyebrow">{esc(art)}</span>
+    <h2 id="{inst["id"]}-titel">{esc(inst["name"])}</h2>
+    <p>{esc(inst["text"])}</p>
+  </div>
+  <div class="rg-inst-inhalt{" has-kragen" if kragen else ""}">
+    {kragen}
+    <div class="rg-dienstgrade"><h3 class="rg-unter">Dienstgrade</h3>{rang_tabelle(inst)}</div>
+  </div>
+</section>""")
+
+    body = page_head([("informationen/", "Staatsaufbau"), (RANG_PFAD, "Ranggefüge")], RANG_TITEL, "Dienstgrade und Abzeichen",
+                     "Alle Dienstgrade der Streitkräfte und der uniformierten Reichsbehörden mit ihren Schulterklappen, Kragenspiegeln und Armtressen.",
+                     emb="stilstreitkraefte") + f"""
+<div class="section tight rg">
+  <div class="wrap">
+    <div class="rg-einleitung">
+      <div class="prose">
+        <p class="lead">Das Ranggefüge ordnet jeden Dienstgrad einer Stufe zu: OF für Offiziere und den höheren und gehobenen Dienst, OR für Unteroffiziere, Mannschaften und den mittleren und einfachen Dienst.</p>
+        <p>Gleiche Stufen stehen im ganzen Reich auf einer Ebene, ganz gleich, ob ein Dienstgrad im Heer, bei der Polizei oder in der Zollverwaltung geführt wird. Ein Klick auf ein Abzeichen zeigt es groß.</p>
+      </div>
+      <nav class="rg-sprung" aria-label="Abschnitte des Ranggefüges"><ul>{nav}</ul></nav>
+    </div>
+
+    <section class="rg-oberbefehl" id="oberbefehl" aria-labelledby="oberbefehl-titel">
+      <div class="rg-inst-kopf">
+        <span class="eyebrow">Spitze der Streitkräfte</span>
+        <h2 id="oberbefehl-titel">Oberbefehl und Großmarschall</h2>
+      </div>
+      <div class="rg-spitze-raster">{"".join(spitze)}</div>
+    </section>
+    {"".join(abschnitte)}
+  </div>
+</div>
+
+<section class="section paper rg-uebersicht" id="uebersicht" aria-labelledby="uebersicht-titel">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Auf einen Blick</span>
+      <h2 id="uebersicht-titel">Gesamtübersicht der Dienstgrade</h2>
+      <p class="lead">Alle Institutionen nebeneinander, geordnet nach Stufe. „m. Z.“ steht für eine Stufe mit Zulage.</p>
+    </div>
+    {rang_matrix()}
+    <p class="rg-hinweis">Die Amtsbezeichnungen der Reichsverwaltung und ihre Einordnung erläutert die <a href="/regierung/organisation/">Reichsregierung</a>; die Anrede regelt der <a href="{u("informationen/etiketten-guide/")}">Etiketten-Guide</a>.</p>
+  </div>
+</section>"""
+    render(RANG_PFAD, "Ranggefüge",
+           "Ranggefüge der Reichsinstitutionen und des Kaiserlichen Militärs: alle Dienstgrade von Heer, Luftwaffe, Marine, KRS, Polizei, Zoll und Katastrophenschutz mit Schulterklappen, Kragenspiegeln und Armtressen.",
            body)
 
 
@@ -1613,6 +1822,7 @@ def main():
     page_404()          # zuerst, da es index.html kurzzeitig belegt
     page_home()
     page_informationen()
+    page_ranggefuege()
     page_charta()
     page_etikette()
     page_hand()
