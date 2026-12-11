@@ -108,6 +108,7 @@ QUELLE = {
     "m-tresse-of9": "Marine/Armtressen/Tresse_OF-9.png",
     "m-tresse-of8": "Marine/Armtressen/Tresse_OF-8.png",
     "m-tresse-of7": "Marine/Armtressen/Tresse_OF-7.png",
+    "m-tresse-of6": "Marine/Armtressen/Tresse_OF-6.png",    # am 11.12.2026 vom Nutzer im Chat geliefert (nicht im Drive)
     "m-tresse-of5k": "Marine/Armtressen/Tresse_OF-5.png",
     "m-tresse-of5": "Marine/Armtressen/Tresse_OF-5 Kpt. z. See.png",
     "m-tresse-of4": "Marine/Armtressen/Tresse_OF-4 & 3.png",
