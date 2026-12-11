@@ -79,7 +79,7 @@ QUELLE = {
     "lw-or2": "Luftwaffe/OR-2 Luftwaffe.png",
     "lw-or1o": "Luftwaffe/OR-1 Luftwaffe Oberflieger.png",
     "lw-or1": "Luftwaffe/OR-1 Flieger Luftwaffe.png",
-    # Marine (Mannschaften bis Obermaat: Ärmelabzeichen)
+    # Marine (Mannschaften bis Obermaat: Ärmelabzeichen, stehen in der Spalte Armtresse; keine Schulterklappe)
     "m-of10": "Marine/Schulterklappen/OF-10 Marine.png",
     "m-of9": "Marine/Schulterklappen/OF-9 Marine.png",
     "m-of8": "Marine/Schulterklappen/OF-8 Marine.png",
@@ -251,7 +251,7 @@ INSTITUTIONEN = [
                + [_r("OR-1", "Oberflieger", "lw-or1o"), _r("OR-1", "Flieger", "lw-or1")]},
     {"id": "marine", "name": "Kaiserliche Marine", "kurz": "Marine", "art": "militaer", "gruppen": GRUPPEN_MARINE, "tressen": True,
      "text": "Die Seestreitkräfte des Reiches. Offiziere tragen zur Schulterklappe die goldene Armtresse mit Stern; Mannschaften und "
-             "Maate führen ihren Dienstgrad als Ärmelabzeichen.",
+             "Maate führen ihren Dienstgrad allein am Ärmel.",
      "kragen": [],
      "raenge": [
          _r("OF-10", "Großadmiral", "m-of10", "m-tresse-of10"), _r("OF-9", "Flottenadmiral", "m-of9", "m-tresse-of9"),
@@ -261,10 +261,10 @@ INSTITUTIONEN = [
          _r("OF-3", "Korvettenkapitän", "m-of3", "m-tresse-of4"), _r("OF-2", "Kapitänleutnant", "m-of2", "m-tresse-of2"),
          _r("OF-1", "Oberleutnant zur See", "m-of1o", "m-tresse-of1o"), _r("OF-1", "Leutnant zur See", "m-of1", "m-tresse-of1"),
          _r("OR-9", "Stabsoberbootsmann", "m-or9o"), _r("OR-9", "Stabsbootsmann", "m-or9"), _r("OR-8", "Oberbootsmann", "m-or8"),
-         _r("OR-7", "Bootsmann", "m-or7"), _r("OR-6", "Obermaat", "m-or6"), _r("OR-5", "Maat", "m-or5"),
-         _r("OR-4", "Matrosenoberstabsgefreiter", "m-or4o"), _r("OR-4", "Matrosenstabsgefreiter", "m-or4"),
-         _r("OR-3", "Matrosenhauptgefreiter", "m-or3"), _r("OR-2", "Matrosenobergefreiter", "m-or2"),
-         _r("OR-1", "Matrosengefreiter", "m-or1o"), _r("OR-1", "Matrose", "m-or1")]},
+         _r("OR-7", "Bootsmann", "m-or7"), _r("OR-6", "Obermaat", None, "m-or6"), _r("OR-5", "Maat", None, "m-or5"),
+         _r("OR-4", "Matrosenoberstabsgefreiter", None, "m-or4o"), _r("OR-4", "Matrosenstabsgefreiter", None, "m-or4"),
+         _r("OR-3", "Matrosenhauptgefreiter", None, "m-or3"), _r("OR-2", "Matrosenobergefreiter", None, "m-or2"),
+         _r("OR-1", "Matrosengefreiter", None, "m-or1o"), _r("OR-1", "Matrose", None, "m-or1")]},
     {"id": "krs", "name": "Kaiserliches Reichssicherheitsamt", "kurz": "KRS", "art": "militaer", "gruppen": GRUPPEN_MIL,
      "text": "Der reichsweite Nachrichten- und Sicherheitsdienst führt die Dienstgrade des Heeres; seine Abzeichen sind schwarz unterlegt.",
      "kragen": [("krs-kragen-of10", "OF-10", "Generalfeldmarschall"), ("krs-kragen-of9", "OF-9 bis OF-6", "Generalität"),

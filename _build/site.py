@@ -799,7 +799,7 @@ def rang_tabelle(inst):
     tressen = inst.get("tressen")
     kragen = bool(inst["kragen"])
     spalten = 3 + kragen + bool(tressen)
-    kopf = "<th>Schulterklappe bzw. Ärmelabzeichen</th>" if tressen else "<th>Schulterklappe</th>"
+    kopf = "<th>Schulterklappe</th>"
     kopf += "<th>Kragenspiegel</th>" if kragen else ""
     kopf += "<th>Armtresse</th>" if tressen else ""
     gruppen, aktuell = [], None
@@ -817,7 +817,9 @@ def rang_tabelle(inst):
             titel = r["name"] + (f' ({r["zusatz"]})' if r["zusatz"] else "")
             zellen = [f'<td class="rg-stufe"><span>{r["stufe"]}</span></td>',
                       f'<th scope="row" class="rg-name">{esc(r["name"])}{z}</th>',
-                      f'<td class="rg-bild" data-label="Abzeichen">{rang_bild(r["schulter"], f"{inst["kurz"]} · {r["stufe"]} {titel}", inst["id"])}</td>']
+                      f'<td class="rg-bild" data-label="Abzeichen">'
+                      + (rang_bild(r["schulter"], f"{inst["kurz"]} · {r["stufe"]} {titel}", inst["id"]) if r["schulter"]
+                         else '<span class="rg-leer" aria-hidden="true">–</span>') + '</td>']
             if kragen:
                 kk, von = rang_kragen(inst, r["stufe"])
                 zellen.append(f'<td class="rg-bild is-schmal" data-label="Kragenspiegel">'
@@ -826,7 +828,7 @@ def rang_tabelle(inst):
             if tressen:
                 zellen.append(f'<td class="rg-bild is-schmal" data-label="Armtresse">'
                               + (rang_bild(r["tresse"], f'{inst["kurz"]} · Armtresse {r["stufe"]} {titel}', inst["id"] + "-tresse")
-                                 if r["stufe"].startswith("OF") else '<span class="rg-leer" aria-hidden="true">–</span>')
+                                 if r["tresse"] else '<span class="rg-leer" aria-hidden="true">–</span>')
                               + "</td>")
             zeilen.append(f'<tr id="{rang_anker(inst["id"], r)}">{"".join(zellen)}</tr>')
         koerper.append("<tbody>" + "".join(zeilen) + "</tbody>")
