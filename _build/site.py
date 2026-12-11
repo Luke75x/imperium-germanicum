@@ -816,10 +816,8 @@ def rang_tabelle(inst):
 
 def rang_matrix():
     """Gesamtübersicht: Stufen × Institutionen (Namen verlinken auf die Zeile in der jeweiligen Tabelle)."""
-    rv = RG.reichsverwaltung()
     kopf = "".join(f'<th scope="col"><a href="#{i["id"]}">{esc(i["kurz"])}</a></th>' for i in RG.INSTITUTIONEN)
-    kopf += '<th scope="col">Reichs&shy;verwaltung</th>'
-    n = len(RG.INSTITUTIONEN) + 2
+    n = len(RG.INSTITUTIONEN) + 1
     zeilen = [f'<tbody><tr class="rg-gruppe"><th colspan="{n}" scope="rowgroup">Oberbefehl</th></tr>'
               f'<tr><td class="rg-stufe"><span>OF-11</span></td><td colspan="3" class="rg-mitte"><a href="#grossmarschall">Großmarschall</a></td>'
               f'<td colspan="{n - 4}"></td></tr></tbody>']
@@ -839,7 +837,6 @@ def rang_matrix():
             namen = [f'<a href="#{rang_anker(inst["id"], r)}">{esc(r["name"])}</a>' + ('<small>m. Z.</small>' if r["zusatz"] else "")
                      for r in inst["raenge"] if r["stufe"] == stufe]
             zellen.append(f'<td data-label="{esc(inst["kurz"])}">{"".join(f"<span>{x}</span>" for x in namen)}</td>')
-        zellen.append(f'<td data-label="Reichsverwaltung">{"".join(f"<span>{esc(x)}</span>" for x in rv.get(stufe, []))}</td>')
         teil.append(f'<tr>{"".join(zellen)}</tr>')
     zeilen.append("<tbody>" + "".join(teil) + "</tbody>")
     return (f'<div class="rg-matrix-wrap"><table class="rg-matrix"><caption class="sr-only">Gesamtübersicht der Dienstgrade</caption>'
@@ -922,7 +919,7 @@ def page_ranggefuege():
       <p class="lead">Alle Institutionen nebeneinander, geordnet nach Stufe. „m. Z.“ steht für eine Stufe mit Zulage.</p>
     </div>
     {rang_matrix()}
-    <p class="rg-hinweis">Die Amtsbezeichnungen der Reichsverwaltung und ihre Einordnung erläutert die <a href="/regierung/organisation/">Reichsregierung</a>; die Anrede regelt der <a href="{u("informationen/etiketten-guide/")}">Etiketten-Guide</a>.</p>
+    <p class="rg-hinweis">Die Anrede regelt der <a href="{u("informationen/etiketten-guide/")}">Etiketten-Guide</a>.</p>
   </div>
 </section>"""
     render(RANG_PFAD, "Ranggefüge",

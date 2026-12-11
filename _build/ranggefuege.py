@@ -7,7 +7,6 @@ QUELLE ordnet jeder Grafik (Kennung) ihre Datei in diesem Ordner zu; _build/raen
 assets/img/raenge/<kennung>-s.webp (Tabelle) und -l.webp (Vergrößerung) sowie raenge_bilder.json (Maße).
 Fehlt eine Grafik, steht in der Tabelle „Grafik folgt“: Datei in QUELLE eintragen, raenge_bilder.py und deploy.sh laufen lassen.
 """
-import reichsbehoerden as RB
 
 # Kennung → Pfad im Drive-Ordner (Unterordner wie dort; „Heer/Schulterklappen“ usw.)
 QUELLE = {
@@ -307,17 +306,7 @@ INSTITUTIONEN = [
          _r("OR-1", "Schutzmann", "kks-or1")]},
 ]
 
-# Gesamtübersicht: Spalten = Institutionen + Reichsverwaltung (Beamtenlaufbahn, Stufen wie in der Rangübersicht der Reichsregierung)
+# Gesamtübersicht: Spalten = Institutionen (die Reichsverwaltung steht seit 11.12.2026 auf Nutzerwunsch nicht mehr darin)
 STUFEN = ["OF-10", "OF-9", "OF-8", "OF-7", "OF-6", "OF-5", "OF-4", "OF-3", "OF-2", "OF-1",
           "OR-9", "OR-8", "OR-7", "OR-6", "OR-5", "OR-4", "OR-3", "OR-2", "OR-1"]
 
-
-def reichsverwaltung():
-    """Stufe → Amtsbezeichnungen der Reichsämter (letzte Spalte von RB.RANG_LAUFBAHNEN)."""
-    aus = {}
-    for _lb, zeilen in RB.RANG_LAUFBAHNEN:
-        for stufe, spalten in zeilen:
-            namen = [n for n in spalten[-1] if not n.startswith("mZ:")]
-            if namen:
-                aus[stufe] = namen
-    return aus
