@@ -107,7 +107,7 @@ QUELLE = {
     "m-tresse-of10": "Marine/Armtressen/Tresse_OF-10.png",
     "m-tresse-of9": "Marine/Armtressen/Tresse_OF-9.png",
     "m-tresse-of8": "Marine/Armtressen/Tresse_OF-8.png",
-    "m-tresse-of7": "Marine/Armtressen/Tresse_OF-7.png",
+    "m-tresse-of7": "Marine/Armtressen/Tresse_OF-7.png",    # seit 11.12.2026 nicht verwendet: Admiral trägt die Tresse OF-9, Vizeadmiral die Tresse OF-8 (Nutzervorgabe)
     "m-tresse-of6": "Marine/Armtressen/Tresse_OF-6.png",    # am 11.12.2026 vom Nutzer im Chat geliefert (nicht im Drive)
     "m-tresse-of5k": "Marine/Armtressen/Tresse_OF-5.png",
     "m-tresse-of5": "Marine/Armtressen/Tresse_OF-5 Kpt. z. See.png",
@@ -255,7 +255,7 @@ INSTITUTIONEN = [
      "kragen": [],
      "raenge": [
          _r("OF-10", "Großadmiral", "m-of10", "m-tresse-of10"), _r("OF-9", "Flottenadmiral", "m-of9", "m-tresse-of9"),
-         _r("OF-8", "Admiral", "m-of8", "m-tresse-of8"), _r("OF-7", "Vizeadmiral", "m-of7", "m-tresse-of7"),
+         _r("OF-8", "Admiral", "m-of8", "m-tresse-of9"), _r("OF-7", "Vizeadmiral", "m-of7", "m-tresse-of8"),
          _r("OF-6", "Konteradmiral", "m-of6", "m-tresse-of6"), _r("OF-5", "Kommodore", "m-of5k", "m-tresse-of5k"),
          _r("OF-5", "Kapitän zur See", "m-of5", "m-tresse-of5"), _r("OF-4", "Fregattenkapitän", "m-of4", "m-tresse-of4"),
          _r("OF-3", "Korvettenkapitän", "m-of3", "m-tresse-of4"), _r("OF-2", "Kapitänleutnant", "m-of2", "m-tresse-of2"),
