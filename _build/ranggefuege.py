@@ -190,19 +190,20 @@ QUELLE = {
 
 MZ = "mit Zulage"
 
-# Spitze der Streitkräfte (eigener Abschnitt über den Tabellen)
+# Spitze der Streitkräfte (eigener Abschnitt über den Tabellen): je Teilstreitkraft (Schulterstück, Kragenspiegel, Armtresse); None = gibt es nicht
 SPITZE = [
-    {"id": "oberbefehlshaber", "stufe": "", "titel": "Der Souverän", "name": "Oberbefehlshaber der Streitkräfte",
+    {"id": "oberbefehlshaber", "titel": "Der Souverän", "name": "Oberbefehlshaber der Streitkräfte",
      "text": "Seine Majestät der Kaiser führt als Souverän den Oberbefehl über Heer, Luftwaffe und Marine. Seine Abzeichen sind die Schulterstücke "
              "mit Reichsadler und gekreuzten Marschallstäben auf goldenem Geflecht.",
-     "bilder": [("ob-heer", "Heer", "Schulterstück"), ("ob-luftwaffe", "Luftwaffe", "Schulterstück"), ("ob-marine", "Marine", "Schulterstück"),
-                ("ob-kragen-heer", "Heer", "Kragenspiegel"), ("ob-kragen-luftwaffe", "Luftwaffe", "Kragenspiegel"),
-                ("ob-tresse-marine", "Marine", "Armtresse"), ("ob-tresse-luftwaffe", "Luftwaffe", "Armtresse")]},
-    {"id": "grossmarschall", "stufe": "OF-11", "titel": "OF-11", "name": "Großmarschall",
+     "zeilen": [("Heer", "ob-heer", "ob-kragen-heer", None),
+                ("Luftwaffe", "ob-luftwaffe", "ob-kragen-luftwaffe", "ob-tresse-luftwaffe"),
+                ("Marine", "ob-marine", None, "ob-tresse-marine")]},
+    {"id": "grossmarschall", "titel": "OF-11", "name": "Großmarschall",
      "text": "Der höchste verleihbare Dienstgrad der kaiserlichen Streitkräfte steht über den Generalfeldmarschällen und dem Großadmiral "
              "und gilt teilstreitkraftübergreifend.",
-     "bilder": [("gm-heer", "Heer", "Schulterstück"), ("gm-luftwaffe", "Luftwaffe", "Schulterstück"), ("gm-marine", "Marine", "Schulterstück"),
-                ("gm-kragen", "Heer und Luftwaffe", "Kragenspiegel"), ("gm-tresse", "Marine", "Armtresse")]},
+     "zeilen": [("Heer", "gm-heer", "gm-kragen", None),
+                ("Luftwaffe", "gm-luftwaffe", "gm-kragen", None),
+                ("Marine", "gm-marine", None, "gm-tresse")]},
 ]
 
 # Laufbahngruppen (Stufe → Gruppe), militärisch und im Vollzugsdienst

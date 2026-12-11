@@ -870,10 +870,18 @@ def page_ranggefuege():
     nav = "".join(f'<li><a href="#{a}">{esc(t)}</a></li>' for a, t in sprung)
 
     spitze = []
+    leer = '<span class="rg-leer" aria-hidden="true">–</span>'
     for s in RG.SPITZE:
-        bilder = "".join(
-            f'<figure class="rg-abz">{rang_bild(k, f"{s["name"]} · {wo} · {was}", "spitze")}'
-            f'<figcaption><strong>{esc(was)}</strong>{esc(wo)}</figcaption></figure>' for k, wo, was in s["bilder"])
+        zeilen = []
+        for teil, schulter, kragen, tresse in s["zeilen"]:
+            zeilen.append(
+                f'<tr><th scope="row" class="rg-name">{esc(teil)}</th>'
+                f'<td class="rg-bild" data-label="Schulterstück">{rang_bild(schulter, f"{s["name"]} · {teil} · Schulterstück", s["id"])}</td>'
+                f'<td class="rg-bild is-schmal" data-label="Kragenspiegel">{rang_bild(kragen, f"{s["name"]} · {teil} · Kragenspiegel", "") if kragen else leer}</td>'
+                f'<td class="rg-bild is-schmal" data-label="Armtresse">{rang_bild(tresse, f"{s["name"]} · {teil} · Armtresse", "") if tresse else leer}</td></tr>')
+        tabelle = (f'<div class="rg-tabelle-wrap"><table class="rg-tabelle has-extra is-spitze"><caption class="sr-only">Abzeichen: {esc(s["name"])}</caption>'
+                   f'<thead><tr><th>Teilstreitkraft</th><th>Schulterstück</th><th>Kragenspiegel</th><th>Armtresse</th></tr></thead>'
+                   f'<tbody>{"".join(zeilen)}</tbody></table></div>')
         spitze.append(f"""
 <article class="rg-spitze reveal" id="{s["id"]}">
   <div class="rg-spitze-kopf">
@@ -881,7 +889,7 @@ def page_ranggefuege():
     <h3>{esc(s["name"])}</h3>
     <p>{esc(s["text"])}</p>
   </div>
-  <div class="rg-abz-reihe">{bilder}</div>
+  {tabelle}
 </article>""")
 
     abschnitte = []
