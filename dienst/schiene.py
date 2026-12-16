@@ -17,6 +17,9 @@ Fonds und Guthaben
   jeder benutzbaren Anlage. Reicht das Guthaben des Haushalts, wird der Betrag abgezogen (Fonds → Volkswirtschaft) und die Stufe bleibt. Reicht es
   nicht, wird in der Reihenfolge der Wichtigkeit (Schnellfahrstrecken, Personenbahnhöfe, Hauptstrecken, Güterbahnhöfe, Güter-, Nebenstrecken; je
   größerer Wert zuerst) instand gehalten, solange das Geld reicht – alles andere sinkt um EINE Stufe.
+- Plan des Generaldirektors (sv_plan, je Turnus und Haushalt): Reicht das Geld eines Haushalts bis zur Prüfung nicht, kann er die Instandhaltung
+  für diesen Turnus AUSSETZEN – dann sinkt bei der Prüfung alles um eine Stufe, ausgenommen die gewählten Gruppen (Strecken-Klassen, Personen-/
+  Güterbahnhöfe) und einzelnen Anlagen, die trotzdem instand gehalten werden. Nicht ausgegebenes Geld bleibt im Guthaben.
 - Modernisieren setzt eine Anlage auf „modern“: Kosten = Wert × mod_<stufe> %. Ein Teilstaat zahlt aus seinem Guthaben (Mein Teilstaat → Land →
   Verkehr), der Generaldirektor aus dem Guthaben des Reiches (in Teilstaaten = Ergänzung, sv_modernisierungen.rolle).
 
@@ -88,6 +91,8 @@ CREATE INDEX IF NOT EXISTS sv_modernisierungen_t ON sv_modernisierungen (turnus)
 CREATE TABLE IF NOT EXISTS sv_konto (id INTEGER PRIMARY KEY AUTOINCREMENT, zeit INTEGER NOT NULL, periode TEXT NOT NULL DEFAULT '', schl TEXT NOT NULL,
     betrag INTEGER NOT NULL, art TEXT NOT NULL, text TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS sv_konto_s ON sv_konto (schl);
+CREATE TABLE IF NOT EXISTS sv_plan (turnus TEXT NOT NULL, schl TEXT NOT NULL, ausgesetzt INTEGER NOT NULL DEFAULT 0, gruppen TEXT NOT NULL DEFAULT '[]',
+    objekte TEXT NOT NULL DEFAULT '[]', von_id TEXT, von_name TEXT NOT NULL DEFAULT '', zeit INTEGER NOT NULL, PRIMARY KEY (turnus, schl));
 CREATE TABLE IF NOT EXISTS sv_instandhaltung (turnus TEXT NOT NULL, schl TEXT NOT NULL, periode TEXT NOT NULL, bedarf INTEGER NOT NULL, bezahlt INTEGER NOT NULL,
     guthaben_vor INTEGER NOT NULL, anlagen INTEGER NOT NULL, gesunken INTEGER NOT NULL, zeit INTEGER NOT NULL, PRIMARY KEY (turnus, schl));
 """
@@ -413,20 +418,79 @@ def _verteilen(eigene, geld_da):
     return bez, sinken
 
 
+GRUPPEN_PLAN = [("hs", "Schnellfahrstrecken"), ("haupt", "Hauptstrecken"), ("gueter", "Güterstrecken"), ("neben", "Nebenstrecken"),
+                ("anker", "Personenbahnhöfe"), ("umschlag", "Güterbahnhöfe")]
+
+
+def plan_lesen(con, turnus, schl):
+    r = con.execute("SELECT * FROM sv_plan WHERE turnus=? AND schl=?", (turnus, schl)).fetchone()
+    if not r:
+        return None
+    return {"ausgesetzt": bool(r["ausgesetzt"]), "gruppen": set(json.loads(r["gruppen"])), "objekte": set(json.loads(r["objekte"])),
+            "von": r["von_name"], "zeit": r["zeit"]}
+
+
+def plaene(con, turnus):
+    return {r["schl"]: plan_lesen(con, turnus, r["schl"]) for r in con.execute("SELECT schl FROM sv_plan WHERE turnus=?", (turnus,))}
+
+
+def plan_setzen(con, k, turnus, schl, ausgesetzt, gruppen=(), objekte=()):
+    gruppen = sorted(g for g in set(gruppen) if g in dict(GRUPPEN_PLAN))
+    con.execute("INSERT OR REPLACE INTO sv_plan (turnus, schl, ausgesetzt, gruppen, objekte, von_id, von_name, zeit) VALUES (?,?,?,?,?,?,?,?)",
+                (turnus, schl, 1 if ausgesetzt else 0, json.dumps(gruppen), json.dumps(sorted(set(objekte))), k["id"], k["name"], int(time.time())))
+    geld.protokoll(con, k, "Instandhaltung", f"{quartal_text(turnus)}, {schl}: " + (f"ausgesetzt, Ausnahmen {', '.join(gruppen) or '–'} + {len(set(objekte))} Anlagen"
+                                                                                  if ausgesetzt else "automatisch"))
+    con.commit()
+
+
+def plan_loeschen(con, k, turnus, schl):
+    con.execute("DELETE FROM sv_plan WHERE turnus=? AND schl=?", (turnus, schl))
+    geld.protokoll(con, k, "Instandhaltung", f"{quartal_text(turnus)}, {schl}: Plan aufgehoben (automatisch)")
+    con.commit()
+
+
+def ausnahme(o, plan):
+    return _art(o) in plan["gruppen"] or o["id"] in plan["objekte"]
+
+
+def anwenden(eigene, geld_da, plan):
+    """(bezahlt, [Anlagen, die sinken]) mit Plan: ausgesetzt = nur Ausnahmen werden (nach Wichtigkeit, solange das Geld reicht) instand gehalten."""
+    if not plan or not plan["ausgesetzt"]:
+        return _verteilen(eigene, geld_da)
+    kand = [o for o in eigene if ausnahme(o, plan)]
+    bez, sinken = _verteilen(kand, geld_da)
+    return bez, sinken + [o for o in eigene if o["zustand"] > 0 and not ausnahme(o, plan)]
+
+
 def prognose(con, objs, liste, schl):
-    """Nächste Instandhaltung im Haushalt schl nach dem geltenden Haushalt: {periode, monate, bedarf, guthaben, zufluss, verfuegbar, bezahlt,
-    sinken (Anlagen), sinken_wert}. Bis dahin fließt der Transportetat noch `monate` Mal in sein Guthaben."""
+    """Nächste Prüfung im Haushalt schl nach dem geltenden Haushalt: {periode, turnus, monate, bedarf, guthaben, zufluss, verfuegbar, gedeckt, plan,
+    bezahlt, sinken (mit Plan), sinken_ohne (ohne Plan), sinken_wert}. Bis dahin fließt der Transportetat noch `monate` Mal in sein Guthaben."""
     import etatplan
     p = naechste_instandhaltung(con)
+    q = quartal_von(p)
     n = int(p[5:7]) - int(etatplan.naechster_lauf(con)[5:7]) + 1
     n = n if n > 0 else n + 12
     b = beitraege(liste).get(schl, ("", 0))[1]
     gh = guthaben(con, schl)
     eigene = [o for o in objs if o["schl"] == schl]
     verf = gh + n * b
-    bez, sinken = _verteilen(eigene, verf)
-    return {"periode": p, "monate": n, "bedarf": sum(o["instandhaltung"] for o in eigene), "guthaben": gh, "zufluss": n * b, "verfuegbar": verf,
-            "bezahlt": bez, "sinken": sinken, "sinken_wert": sum(o["wert"] for o in sinken)}
+    bedarf = sum(o["instandhaltung"] for o in eigene)
+    pl = plan_lesen(con, q, schl)
+    bez, sinken = anwenden(eigene, verf, pl)
+    _, ohne = _verteilen(eigene, verf)
+    return {"periode": p, "turnus": q, "monate": n, "bedarf": bedarf, "guthaben": gh, "zufluss": n * b, "beitrag": b, "verfuegbar": verf,
+            "gedeckt": verf >= bedarf, "plan": pl, "bezahlt": bez, "sinken": sinken, "sinken_ohne": ohne, "sinken_wert": sum(o["wert"] for o in sinken)}
+
+
+def pruefung(con, objs, liste):
+    """Die drei Prüfungen vor dem nächsten Turnus: Fonds gesamt, Haushalte einzeln. {periode, turnus, einzahlung_q, bedarf_q, deckung, je: {schl: prognose}}."""
+    je = {schl: prognose(con, objs, liste, schl) for schl in nach_staat(objs)}
+    bt = beitraege(liste)
+    ein = 3 * sum(b for _, b in bt.values())
+    bed = sum(p["bedarf"] for p in je.values())
+    p0 = next(iter(je.values()), None)
+    return {"periode": p0["periode"] if p0 else naechste_instandhaltung(con), "turnus": p0["turnus"] if p0 else "", "einzahlung_q": ein, "bedarf_q": bed,
+            "deckung": ein / bed if bed else None, "je": je}
 
 
 # ---------------------------------------------------------------- Monatslauf (aus aufkommen.ausfuehren)
@@ -444,7 +508,7 @@ def instandhaltung_lauf(con, periode, objs, s, k):
         gh = max(0, guthaben(con, schl))
         bedarf = sum(o["instandhaltung"] for o in eigene)
         n_anl = sum(1 for o in eigene if o["zustand"] > 0)
-        bez, sinken = _verteilen(eigene, gh)
+        bez, sinken = anwenden(eigene, gh, plan_lesen(con, q, schl))
         name = "Reichsunmittelbare Territorien" if schl == "reich" else eigene[0]["staat"]
         if bez > 0:
             geld.buchen(con, f["id"], vw["id"], bez, "unterhalt_verkehr", f"Instandhaltung {quartal_text(q)}: {name}", k, bezug=f"SV-{q}")
