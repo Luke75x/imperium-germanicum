@@ -341,6 +341,11 @@ def entwickeln(con, schl, anteile, richt, periode, kopf_ratio=1.0, ind_faktor=1.
     ex = ex + ex_en
     for i_, v_ in shift_en.items():
         shift[i_] = shift.get(i_, 0.0) + v_
+    import schiene
+    ex_s, shift_s = schiene.wirkungen_fuer(con, schl, periode)   # Zustand des Schienennetzes, Wirksamkeit des Transportwesens im ganzen Reich
+    ex = ex + ex_s
+    for i_, v_ in shift_s.items():
+        shift[i_] = shift.get(i_, 0.0) + v_
     neu, zust, effekte, sm = _schritt(alt, E, {"zuf": 80.0 if zu is None else zu, "shift": shift, "extra": ex})
     bev = _clamp(alt["bev_faktor"] * (1 + sm["bev_pp"] / 100), *BEV_GRENZEN)
     einkommen = _clamp(70 + 25 * math.log2(max(0.05, kopf_ratio * (1 + sm["kopf"] / 100))), 0, 100)

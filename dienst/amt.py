@@ -58,6 +58,7 @@ BEHOERDEN = [
 ]
 LOGOS = [(ROLLE_KANZLER, "kanzler", "Der Kronkanzler")] + [(r, b["schl"], b["name"]) for b in BEHOERDEN for r in b["rollen"]]
 LOGO_ORDNER = os.path.join(config.HIER, "amt_logos")
+LOGO_EXTRA = set()   # weitere Logos aus amt_logos/ für eigene Portale (z. B. verkehr: verkehrswesen.py)
 ROLLE_STAATSBUERGER = "1522929940885143683"
 # Zugang: Rollen oder Nutzer-IDs (Kaiser, Rolle 1526348059984789504, Hand des Kaisers 1522693216053235903); Server-Admins nicht
 # Kategorie „Akten“ (Bürger-/Einbürgerungsakten, Statistik, Löschprotokoll): NUR Rolle „Reichsverwaltung“ (Trenner 1561686761778716762),
@@ -1774,7 +1775,7 @@ async def api_ticket_geschlossen(request):
 async def logo_datei(request):
     name = request.match_info["name"]
     schl = name[:-4] if name.endswith(".png") else ""
-    erlaubt = {l[1] for l in LOGOS} | {"reichsbehoerden", "reichstag"} | {b["schl"] for b in BEHOERDEN}
+    erlaubt = {l[1] for l in LOGOS} | {"reichsbehoerden", "reichstag"} | {b["schl"] for b in BEHOERDEN} | LOGO_EXTRA
     if schl.rsplit("-", 1)[0] not in erlaubt and schl not in erlaubt:
         raise web.HTTPNotFound()
     pfad = os.path.join(LOGO_ORDNER, name)

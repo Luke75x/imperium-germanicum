@@ -36,6 +36,7 @@ import etatplan
 import teilstaat
 import entwicklung
 import energie
+import verkehrswesen
 import handel
 import krisen
 import bankkarte
@@ -103,6 +104,7 @@ def erstellen():
     teilstaaten_info.registrieren(app)
     entwicklung.registrieren(app)
     energie.registrieren(app)
+    verkehrswesen.registrieren(app)
     handel.registrieren(app)
     krisen.registrieren(app)
     bankkarte.registrieren(app)

@@ -330,6 +330,15 @@ def ausfuehren(con, periode, k):
     entwicklung.speichern(con, periode, liste)   # Entwicklung (Gesundheit, Bildung, Sicherheit, Bevölkerung) des Monats
     import energie
     energie.speichern(con, periode, liste)       # Energiebilanz des Monats
+    import schiene
+    con.execute("SAVEPOINT schiene")             # Fonds für das Transportwesen, Unterhalt und Zustand des Schienennetzes (Fehler dort halten den Lauf nicht auf)
+    try:
+        schiene.monatslauf(con, periode, liste, k)
+        con.execute("RELEASE schiene")
+    except Exception:
+        log.exception("Schienennetz: Monatslauf %s fehlgeschlagen", periode)
+        con.execute("ROLLBACK TO schiene")
+        con.execute("RELEASE schiene")
     import krisen
     krisen.pruefen(con, periode, liste)          # Krisen eröffnen: Handlungszwang für die Landesherren
     for kat, _ in etatplan.KATEGORIEN:
