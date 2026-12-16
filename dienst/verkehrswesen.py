@@ -39,6 +39,9 @@ amt.LOGO_EXTRA.add("verkehr")
 
 amt.ICONS.setdefault("train-front", '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/>'
                      '<path d="m8 19-2 3"/><path d="m16 19 2 3"/>')
+amt.ICONS.setdefault("trending-down", '<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>')
+amt.ICONS.setdefault("circle-check", '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>')
+amt.ICONS.setdefault("circle-minus", '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>')
 amt.ICONS.setdefault("map", '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/>'
                      '<path d="M15 5.764v15"/><path d="M9 3.236v15"/>')
 amt.ICONS.setdefault("route", '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>')
@@ -275,13 +278,24 @@ details.sv-saeumig{margin:6px 0 18px}details.sv-saeumig>summary{list-style:none;
 details.sv-saeumig>summary::-webkit-details-marker{display:none}
 details.sv-saeumig>summary .sv-zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#c62828;color:#fff;font-size:12.5px;font-weight:700}
 details.sv-saeumig>summary .sv-zahl.null{background:#2e7d32}
-.sv-kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:14px 0 6px}
-.sv-kachel{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start;padding:14px 16px;border:1px solid var(--linie);border-left:4px solid #c62828;border-radius:12px;background:#fff}
-.sv-kachel.knapp{border-left-color:#d99a00}
-.sv-kachel img{width:64px;height:72px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))}
-.sv-kachel .ohne{width:64px;height:72px;display:grid;place-items:center;border-radius:10px;background:#eef0f3;color:var(--grau);font-weight:700;font-size:20px}
-.sv-kachel b{display:block;font-size:15px;line-height:1.3;margin-bottom:4px}.sv-kachel p{margin:2px 0;font-size:13.5px;color:var(--grau)}
-.sv-kachel .gross{font-size:22px;font-weight:700;color:#c62828;line-height:1.1}.sv-kachel.knapp .gross{color:#b26a00}
+.sv-kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;margin:12px 0 6px}
+a.sv-kachel{display:grid;gap:7px;padding:11px 12px;border:1px solid var(--linie);border-top:3px solid #c62828;border-radius:11px;background:#fff;color:inherit;text-decoration:none;
+ transition:box-shadow .15s,transform .15s}
+a.sv-kachel:hover{box-shadow:0 6px 18px -10px rgba(16,24,40,.45);transform:translateY(-1px)}
+a.sv-kachel.knapp{border-top-color:#d99a00}
+.sv-k-kopf{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center}
+.sv-k-kopf img{width:34px;height:38px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.sv-k-kopf .ohne{width:34px;height:38px;display:grid;place-items:center;border-radius:8px;background:#eef0f3;color:var(--grau);font-weight:700}
+.sv-k-kopf b{font-size:13.5px;line-height:1.25}
+.sv-k-pz{font-size:17px;font-weight:750;color:#c62828;white-space:nowrap}.knapp .sv-k-pz{color:#b26a00}
+.sv-k-balken{height:6px;border-radius:3px;background:#eceef2;overflow:hidden}.sv-k-balken i{display:block;height:100%;background:#c62828;border-radius:3px}
+.knapp .sv-k-balken i{background:#d99a00}
+.sv-k-zeilen{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:12.5px;color:var(--grau)}
+.sv-k-zeilen span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.sv-k-zeilen svg{width:14px;height:14px;flex:none}
+.sv-k-zeilen b{color:var(--ink);font-weight:650}
+.sv-k-folge{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 8px;border-radius:7px;background:#fdecec;color:#b42318}
+.sv-k-folge.gut{background:#edf7ef;color:#2e7d32}.sv-k-folge svg{width:14px;height:14px;flex:none}
+.sv-k-leg{font-size:13px;color:var(--grau)}.sv-k-leg svg{width:14px;height:14px;vertical-align:-2px;margin-right:2px}
 </style>"""
 
 
@@ -300,18 +314,24 @@ def _saeumig_html(con, request):
 
     def kachel(z, klasse=""):
         sid = z["schl"][3:]
-        bild = (f'<img src="{wappen.URL}{wappen.datei(sid)}.png" alt="Wappen {esc(z["name"])}" loading="lazy">' if wappen.vorhanden(sid)
+        bild = (f'<img src="{wappen.URL}{wappen.datei(sid)}.png" alt="" loading="lazy">' if wappen.vorhanden(sid)
                 else f'<span class="ohne">{esc(z["name"][:1])}</span>')
         pg = schiene.prognose(con, objs, liste, z["schl"])
+        d = z["deckung"]
+        pz = (f'{int(d * 1000) / 10:.1f} %'.replace(".", ",") if d < 1 else _pz(d))   # abrunden: 99,9 % statt „100 %“, solange es nicht reicht
         fehlt = max(0, z["bedarf"] - z["beitrag"])
-        folge = (f'<p class="sv-rot">{esc(sa._monatsname(pg["periode"]))}: {len(pg["sinken"])} Anlagen sinken um eine Stufe '
-                 f'(Wert {mark_kurz(pg["sinken_wert"])})</p>' if pg["sinken"] else
-                 f'<p>Das Guthaben ({mark_kurz(pg["guthaben"])}) fängt es bei der nächsten Instandhaltung noch auf.</p>')
-        return (f'<div class="sv-kachel {klasse}">{bild}<div><b>{esc(z["name"])}</b><span class="gross">{_pz(z["deckung"])}</span>'
-                f'<p>der eigenen Instandhaltung gedeckt</p><p>Zahlt {mark_kurz(z["beitrag"])} im Monat, sein Netz braucht {mark_kurz(z["bedarf"])}</p>'
-                + (folge + f'<p>Es fehlen {mark_kurz(fehlt)} im Monat.</p>' if z["deckung"] < 1 else '<p>Knapp gedeckt.</p>')
-                + f'<p><a href="{PFAD}teilstaaten/{esc(z["schl"])}/">Einzelheiten</a></p></div></div>')
-    inhalt = (f'<p class="text">Nach den geltenden Etats. Jeder Teilstaat bezahlt die Instandhaltung seines eigenen Netzes aus seinem Transportetat (seinem Guthaben im Fonds). '
+        monat = sa._monatsname(pg["periode"]).split()[0]
+        folge = (f'<div class="sv-k-folge">{ic("trending-down")}<span>{monat}: <b>{len(pg["sinken"])}</b> {"Anlage sinkt" if len(pg["sinken"]) == 1 else "Anlagen sinken"}</span></div>'
+                 if pg["sinken"] else f'<div class="sv-k-folge gut">{ic("circle-check")}{monat}: Guthaben reicht noch</div>')
+        return (f'<a class="sv-kachel {klasse}" href="{PFAD}teilstaaten/{esc(z["schl"])}/" title="{esc(z["name"])}: Einzelheiten">'
+                f'<div class="sv-k-kopf">{bild}<b>{esc(z["name"])}</b><span class="sv-k-pz">{pz}</span></div>'
+                f'<div class="sv-k-balken" title="Deckung der eigenen Instandhaltung"><i style="width:{min(100, d * 100):.1f}%"></i></div>'
+                f'<div class="sv-k-zeilen"><span title="Transportetat je Monat">{ic("wallet")}<b>{mark_kurz(z["beitrag"])}</b></span>'
+                f'<span title="Instandhaltung je Monat (ein Drittel des Quartals)">{ic("wrench")}<b>{mark_kurz(z["bedarf"])}</b></span>'
+                + (f'<span title="Fehlt je Monat" style="grid-column:1/-1">{ic("circle-minus")}<span><b class="sv-rot">−{mark_kurz(fehlt)}</b> im Monat</span></span>' if fehlt else "")
+                + f'</div>{folge}</a>')
+    inhalt = (f'<p class="text sv-k-leg">{ic("wallet")}Transportetat je Monat · {ic("wrench")}Instandhaltung je Monat · {ic("circle-minus")}fehlt je Monat. '
+              f'Nach den geltenden Etats. Jeder Teilstaat bezahlt die Instandhaltung seines eigenen Netzes aus seinem Transportetat (seinem Guthaben im Fonds). '
               f'Deckt der Etat sie nicht, sinken bei der nächsten Instandhaltung ({esc(sa._monatsname(naechste))}) Anlagen dieses Teilstaats um eine Stufe, sobald '
               f'das Guthaben aufgebraucht ist.</p>'
               + (f'<div class="sv-kacheln">{"".join(kachel(z) for z in zu_wenig)}</div>' if zu_wenig else
