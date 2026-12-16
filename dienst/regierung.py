@@ -1196,6 +1196,8 @@ def portal_ministerium(b, k):
            ("Meldungen", "meldungen/", [("m-meldungen", "Meldungen", "meldungen/")])]
     if s in ("kanzlei", "krs"):
         nav.insert(1, ("Das Amt", "das-amt/", [("m-amt", "Das Amt", "das-amt/")]))
+    if s in REICHSAEMTER_SEITE and b.get("nachgeordnet"):
+        nav.insert(1, ("Die Reichsämter", "reichsaemter/", [("m-reichsaemter", "Die Reichsämter", "reichsaemter/")]))
     if darf_schreiben(k, s):
         nav.append(("Redaktion", "redaktion/", [("m-redaktion", "Redaktion", "redaktion/")]))
     return {"basis": f"{PFAD}{s}/", "logo": logo_von(s), "name": b["name"], "start": b.get("kurz") or b["name"], "nav": nav}
@@ -1317,9 +1319,13 @@ async def ministerium_start(request):
         knoepfe.append(("arrow-right", f'Zum Portal: {b.get("kurz") or b["name"]}', WEBAUFTRITTE[s]))
     if s == "krs":
         knoepfe.append(("landmark", "Das Amt", f"{PFAD}{s}/das-amt/"))
+    if s in REICHSAEMTER_SEITE and b.get("nachgeordnet"):
+        knoepfe.append(("building", "Die Reichsämter", f"{PFAD}{s}/reichsaemter/"))
     knoepfe += [("file-text", "Aufgaben und Organisation", f"{PFAD}{s}/aufgaben/"), ("users", "Meldungen", f"{PFAD}{s}/meldungen/")]
     if auf_der_karte(con, s):
         knoepfe.append(("map-pin", "Auf der Reichskarte", f"/karte/?typ={s}"))
+    if s in REICHSAEMTER_SEITE and len(knoepfe) > 3:   # Meldungen stehen schon in Navigation und Abschnitt, die Karte soll sichtbar bleiben
+        knoepfe = [x for x in knoepfe if x[1] != "Meldungen"]
     held = ministerium_kopf(s, b["name"], b.get("lead", ""), knoepfe[:3])
     kurz = b.get("kurz") or b["name"]
     basis = f'{PFAD}{b["schl"]}/'
@@ -1333,7 +1339,8 @@ async def ministerium_start(request):
     aufgaben = (f'<section class="rg-abschnitt"><h2>Aufgaben <a href="{PFAD}{b["schl"]}/aufgaben/">Mehr erfahren</a></h2><ul class="rg-text">'
                 + "".join(f"<li>{esc(a)}</li>" for a in auf[:4]) + "</ul></section>") if auf else ""
     bilder = GALERIE(con, b["schl"]) if GALERIE else ""
-    return rahmen(request, k, b["name"], "m-start", held + leitung + aufgaben + meld + bilder, portal=portal_ministerium(b, k), krumen=[])
+    aemter = _reichsaemter_kurz(b) if s in REICHSAEMTER_SEITE else ""
+    return rahmen(request, k, b["name"], "m-start", held + leitung + aemter + aufgaben + meld + bilder, portal=portal_ministerium(b, k), krumen=[])
 
 
 KRONKANZLERAMT_CSS = """<style>
@@ -1573,6 +1580,79 @@ async def krs_amt(request):
                           'von dort aus werden die Missionen und Operationen des KRS koordiniert (<a href="/karte/?typ=krs">auf der Reichskarte zeigen</a>).')
               + '</div><div class="ka-bilder">' + _web_bild("id95204a0ee5b49e1", "Hauptquartier des KRS") + "</div></section>")
     return rahmen(request, k, "Das Amt", "m-amt", inhalt, portal=portal_ministerium(b, k))
+
+
+# Reichsbehörden mit eigener Unterseite „Die Reichsämter“ (/regierung/<schl>/reichsaemter/) für ihre nachgeordneten Reichsämter.
+# Seit 16.12.2026 für das Verkehrswesen: je Reichsamt ein Leitender Regierungsdirektor (Titel in _build/reichsbehoerden.py, Feld leitung).
+REICHSAEMTER_SEITE = {"verkehr"}
+REICHSAEMTER_CSS = """<style>
+.va-raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 0 34px}
+.va-amt{display:flex;flex-direction:column;gap:12px;border:1px solid var(--linie);border-radius:calc(var(--r) + 2px);background:#fff;padding:22px 24px}
+.va-amt>a.va-logo{display:block;align-self:flex-start;max-width:100%}.va-amt>a.va-logo img{display:block;height:58px;width:auto;max-width:100%;object-fit:contain}
+.va-leitung{border-top:1px solid var(--linie);border-bottom:1px solid var(--linie);padding:10px 0;display:grid;gap:3px}
+.va-leitung small{font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--grau)}
+.va-leitung b{font-size:16px;line-height:1.35;color:var(--ink)}.va-leitung span{font-size:14px;color:#50555d}
+.va-amt>p{margin:0;font-size:15px;line-height:1.55;color:#3d4148}
+.va-amt ul{margin:0;padding-left:20px;font-size:14.5px;line-height:1.55}.va-amt ul li{margin:0 0 4px}
+.va-amt .rg-knoepfe{margin-top:auto;padding-top:4px}
+.va-pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px}
+.va-pool>a{display:flex;flex-direction:column;gap:10px;border:1px solid var(--linie);border-radius:var(--r);background:#fff;padding:16px 18px;color:var(--ink);
+ text-decoration:none;transition:border-color .15s,box-shadow .2s,transform .2s}
+.va-pool>a:hover,.va-pool>a:focus-visible{border-color:#c6ccd6;box-shadow:0 14px 30px -18px rgba(16,24,40,.45);transform:translateY(-2px)}
+.va-pool img{display:block;height:44px;width:auto;max-width:100%;object-fit:contain;object-position:left}
+.va-pool small{font-size:13.5px;line-height:1.4;color:#50555d}
+@media(max-width:860px){.va-raster{grid-template-columns:1fr}}
+@media(max-width:560px){.va-amt{padding:18px}.va-amt>a.va-logo img{height:46px}}
+</style>"""
+
+
+def _nachgeordnete(b):
+    """Die nachgeordneten Stellen einer Behörde in der Reihenfolge ihrer Liste „nachgeordnet“ (Namen müssen exakt passen)."""
+    alle, _ = ressorts()
+    nach_name = {x["name"]: x for x in alle}
+    return [nach_name[n] for n in b.get("nachgeordnet") or [] if n in nach_name]
+
+
+def _amt_logo(a):
+    lg = logo_von(a["schl"])
+    return f'<img src="{PFAD}logo/{lg}-kopf.png" alt="{esc(a["name"])}">' if lg else f'<b>{esc(a["name"])}</b>'
+
+
+def _reichsaemter_kurz(b):
+    """Abschnitt „Die Reichsämter“ auf der Startseite der übergeordneten Behörde."""
+    aemter = _nachgeordnete(b)
+    if not aemter:
+        return ""
+    karten = "".join(f'<a href="{ministerium_url(a)}">{_amt_logo(a)}<small>Leitung: {esc(a.get("leitung", ""))}</small></a>' for a in aemter)
+    return (REICHSAEMTER_CSS + f'<section class="rg-abschnitt"><h2>Die Reichsämter <a href="{PFAD}{b["schl"]}/reichsaemter/">Alle Reichsämter</a></h2>'
+            f'<div class="va-pool">{karten}</div></section>')
+
+
+async def reichsaemter(request):
+    k = await anmeldung.konto(request)
+    b, _ = _ministerium(request)
+    aemter = _nachgeordnete(b)
+    if b["schl"] not in REICHSAEMTER_SEITE or not aemter:
+        raise web.HTTPNotFound(text="Diese Behörde hat keine Seite für Reichsämter.")
+    karten = []
+    for a in aemter:
+        rollen = LEITUNG_ROLLEN.get(a["schl"])
+        namen = await namen_mit_rollen(request, rollen) if rollen else []
+        basis = ministerium_url(a)
+        auf = "".join(f"<li>{esc(x)}</li>" for x in a.get("aufgaben", []))
+        karten.append(
+            f'<article class="va-amt" id="{esc(a["schl"])}"><a class="va-logo" href="{basis}">{_amt_logo(a)}</a>'
+            f'<div class="va-leitung"><small>Leitung</small><b>{esc(a.get("leitung", ""))}</b>'
+            f'<span>{esc(", ".join(namen)) if namen else "Zurzeit unbesetzt"}</span></div>'
+            f'<p>{esc(a.get("lead", ""))}</p>' + (f"<ul>{auf}</ul>" if auf else "")
+            + f'<div class="rg-knoepfe"><a class="btn" href="{basis}">{ic("arrow-right")}Zum Reichsamt</a>'
+            f'<a class="btn zweit" href="{basis}meldungen/">{ic("newspaper")}Meldungen</a></div></article>')
+    zahl = {2: "zwei", 3: "drei", 4: "vier", 5: "fünf", 6: "sechs"}.get(len(aemter), str(len(aemter)))
+    lead = (f"Der {esc(b['name'])} sind {zahl} Reichsämter nachgeordnet. Jedes wird von einem Leitenden Regierungsdirektor geleitet, "
+            f"der dem {esc(ohne_artikel(b.get('leitung') or 'Leitung der Behörde'))} untersteht.")
+    inhalt = (REICHSAEMTER_CSS + kopf("Die Reichsämter", lead, b.get("kurz") or b["name"])
+              + f'<div class="va-raster">{"".join(karten)}</div>')
+    return rahmen(request, k, "Die Reichsämter", "m-reichsaemter", inhalt, portal=portal_ministerium(b, k))
 
 
 async def ministerium_aufgaben(request):
@@ -2066,6 +2146,7 @@ def registrieren_ministerien(app):
     r.add_get(s + "aufgaben/", ministerium_aufgaben)
     r.add_get(PFAD + "kanzlei/das-amt/", kanzlei_amt)
     r.add_get(PFAD + "krs/das-amt/", krs_amt)
+    r.add_get(s + "reichsaemter/", reichsaemter)
     r.add_get(s + "meldungen/", ministerium_meldungen)
     r.add_get(s + "meldungen/{id:\\d+}/", ministerium_meldung)
     r.add_get(s + "redaktion/", m_redaktion)
