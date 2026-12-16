@@ -82,12 +82,12 @@ def _portal():
         ("Reichsbehörde", [("v-start", "layout-dashboard", "Übersicht", ""), ("v-fonds", "wallet", "Fonds für das Transportwesen", "fonds/"),
                            ("v-ts", "landmark", "Investitionen der Teilstaaten", "teilstaaten/")]),
         ("Reichsamt für Eisenbahnverkehr", [("s-karte", "map", "Netzkarte", "schiene/"), ("s-strecken", "route", "Strecken", "schiene/strecken/"),
-                                            ("s-bhf", "building", "Bahnhöfe", "schiene/bahnhoefe/"), ("s-mod", "wrench", "Modernisierung", "schiene/modernisierung/")]),
+                                            ("s-bhf", "building", "Bahnhöfe", "schiene/bahnhoefe/"), ("s-mod", "wrench", "Instandhaltung", "schiene/modernisierung/")]),
         ("Allgemein", [("v-regeln", "book-open", "Regeln und Sätze", "regeln/"), ("v-web", "landmark", "Webauftritt", "/regierung/verkehr/"),
                        ("v-amt", "arrow-left", "Zur Amtsseite", amt.BASIS)]),
     ]
     haupt = [("v-start", "layout-dashboard", "Übersicht", ""), ("s-karte", "map", "Netzkarte", "schiene/"), ("s-strecken", "route", "Strecken", "schiene/strecken/"),
-             ("s-mod", "wrench", "Modernisierung", "schiene/modernisierung/")]
+             ("s-mod", "wrench", "Instandhaltung", "schiene/modernisierung/")]
     return {"basis": PFAD, "gruppen": gruppen, "haupt": haupt, "logo": ("verkehr", NAME), "name": "Interner Bereich"}
 
 
@@ -111,10 +111,24 @@ def _zahl(x, st=0):
     return f"{x:,.{st}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
 
 
-def _zustand_html(z):
-    schl, name, farbe = schiene.stufe(z)
-    return (f'<span class="sv-z" title="Zustand {round(z)} von 100"><span class="sv-zb"><i style="width:{max(2, min(100, z)):.0f}%;background:{farbe}"></i></span>'
-            f'<b style="color:{farbe}">{esc(name)}</b> <small>{round(z)}</small></span>')
+def _zustand_html(n):
+    """Stufe einer Anlage (0–3) als farbiges Kästchen mit Namen."""
+    schl, name, farbe = schiene.stufe(n)
+    return (f'<span class="sv-z" title="Zustand: {esc(name)}"><span class="sv-st">'
+            + "".join((f'<i style="background:{farbe}"></i>' if j < int(n) else
+                       f'<i style="background:#fff;box-shadow:inset 0 0 0 1.5px {farbe}"></i>' if int(n) == 0 else '<i style="background:#e1e4e9"></i>')
+                      for j in range(3))
+            + f'</span><b style="color:{farbe}">{esc(name)}</b></span>')
+
+
+def _netz_html(score):
+    """Netzzustand 0–100 (gewichtet nach Wert) als Balken."""
+    if score is None:
+        return "–"
+    st = 3 if score >= 82 else 2 if score >= 48 else 1 if score >= 15 else 0
+    _, name, farbe = schiene.stufe(st)
+    return (f'<span class="sv-z" title="Netzzustand {round(score)} von 100"><span class="sv-zb"><i style="width:{max(2, min(100, score)):.0f}%;background:{farbe}"></i></span>'
+            f'<b style="color:{farbe}">{round(score)}</b><small>/ 100</small></span>')
 
 
 def _staat_optionen(objs, wahl):
@@ -125,6 +139,7 @@ def _staat_optionen(objs, wahl):
 
 CSS = """<style>
 .sv-z{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.sv-z small{color:var(--grau)}
+.sv-st{display:inline-flex;gap:2px}.sv-st i{display:block;width:9px;height:9px;border-radius:2px}
 .sv-zb{display:inline-block;width:58px;height:7px;border-radius:4px;background:#e8eaee;overflow:hidden}.sv-zb i{display:block;height:100%;border-radius:4px}
 .sv-stapel{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e8eaee;margin:8px 0 6px}.sv-stapel i{display:block;height:100%}
 .sv-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--grau);margin:4px 0 0}.sv-leg span{display:inline-flex;align-items:center;gap:6px}
@@ -171,15 +186,15 @@ def _prognose(con, s, objs):
         return None
 
 
-def _status(z, s):
-    v = z["verhaeltnis"]
-    if z["schl"] == "reich" or v is None:
-        return '<span class="status s-neutral">Reichsetat</span>' if z["schl"] == "reich" else "–"
-    if v >= float(s["fair_schwelle"]) / 100 + 0.1:
-        return '<span class="status s-ok">Angemessen</span>'
-    if v >= float(s["fair_schwelle"]) / 100:
-        return '<span class="status s-offen">Knapp</span>'
-    return f'<span class="status s-nein">Zu wenig · −{_zahl(z["verfall"], 1)} Pkt./Monat</span>'
+def _status(z, s=None):
+    d = z.get("deckung")
+    if d is None:
+        return "–"
+    if d >= 1.1:
+        return '<span class="status s-ok">Gedeckt</span>'
+    if d >= 1:
+        return '<span class="status s-offen">Knapp gedeckt</span>'
+    return f'<span class="status s-nein">Nicht gedeckt · {_pz(d)}</span>'
 
 
 def _fair_tabelle(bew, s, verlinken=True):
@@ -187,11 +202,10 @@ def _fair_tabelle(bew, s, verlinken=True):
     for z in bew["zeilen"]:
         name = esc(z["name"])
         if verlinken and z["bedarf"]:
-            name = f'<a href="{PFAD}schiene/strecken/?{urlencode({"staat": z["schl"]})}">{name}</a>'
-        zeilen.append([name, mark_kurz(z["beitrag"]), mark_kurz(z["bedarf"]),
-                       _pz_kappe(z["beitrag"] / z["bedarf"]) if z["bedarf"] else "–", _pz_kappe(z["verhaeltnis"]),
-                       _zustand_html(z["netz"]) if z["netz"] is not None else "–", _status(z, s)])
-    return amt.tabelle(["Haushalt", "Beitrag (Transportetat)", "Bedarf je Monat", "Deckung", "Im Vergleich zum Schnitt", "Netzzustand", "Bewertung"], zeilen)
+            name = f'<a href="{PFAD}teilstaaten/{esc(z["schl"])}/">{name}</a>'
+        zeilen.append([name, mark_kurz(z["beitrag"]), mark_kurz(z["bedarf"] * 3), mark_kurz(z["guthaben"]),
+                       _pz_kappe(z["deckung"]), _netz_html(z["netz"]), _status(z)])
+    return amt.tabelle(["Haushalt", "Transportetat je Monat", "Instandhaltung je Quartal", "Guthaben im Fonds", "Deckung", "Netzzustand", "Bewertung"], zeilen)
 
 
 @_zugang
@@ -200,49 +214,52 @@ async def start(request):
     s = schiene.einstellungen(con)
     objs = schiene.objekte(con, s)
     f = schiene.fonds(con)
-    t = schiene.turnus_stand(con, s, objs)
     bew = _prognose(con, s, objs)
     letzter = con.execute("SELECT * FROM sv_laeufe ORDER BY periode DESC LIMIT 1").fetchone()
-    unterhalt = sum(o["unterhalt"] for o in objs)
-    bedarf = unterhalt + sum(o["pflicht"] for o in objs) // 3
+    ih = sum(o["instandhaltung"] for o in objs)
     idx = schiene.netzindex(objs)
+    import schatzamt as sa
+    naechste = schiene.naechste_instandhaltung(con)
+    unb = [o for o in objs if o["zustand"] == 0]
     kz = [("Fonds für das Transportwesen", mark_kurz(f["saldo"])),
-          ("Zufluss " + (letzter["periode"] if letzter else "im nächsten Monat"), mark_kurz(letzter["zufluss"] if letzter else (bew["beitrag"] if bew else 0))),
-          ("Bedarf je Monat (Unterhalt + Pflicht)", mark_kurz(bedarf)),
+          ("Zufluss " + (sa._monatsname(letzter["periode"]) if letzter else "im nächsten Monat"), mark_kurz(letzter["zufluss"] if letzter else (bew["beitrag"] if bew else 0))),
+          ("Instandhaltung je Quartal (alle Haushalte)", mark_kurz(ih)),
+          ("Nächste Instandhaltung", sa._monatsname(naechste)),
           ("Deckung des Reiches (Prognose)", _pz(bew["deckung"]) if bew else "–"),
-          ("Zustand des Schienennetzes", f"{round(idx)} / 100" if idx is not None else "–"),
-          ("Modernisierung offen (" + t["turnus"] + ")", mark_kurz(t["offen"]) if t["aktiv"] else "ab " + t["turnus"])]
+          ("Zustand des Schienennetzes", f"{round(idx)} / 100" if idx is not None else "–")]
     hinweise = ""
     if not objs:
         hinweise += '<div class="warnung">Das Schienennetz ist noch nicht eingelesen (karte_daten/schiene.json fehlt).</div>'
     if not letzter:
         hinweise += ('<div class="hinweis">Der Fonds füllt sich beim nächsten Haushaltslauf des Schatzamts: Dann fließt der Etat „Transportwesen“ aller '
-                     'Teilstaaten und des Reiches hinein, und der Unterhalt des Netzes wird bezahlt.</div>')
+                     'Teilstaaten und des Reiches hinein – jeder Haushalt hat darin sein eigenes Guthaben.</div>')
     if bew and bew["deckung"] < 1:
         hinweise += (f'<div class="warnung"><b>Zu wenig Geld für die Verkehrswege.</b> Nach den geltenden Etats deckt das Reich nur {_pz(bew["deckung"])} des Bedarfs. '
                      f'Dann wirkt das Transportwesen in allen Teilstaaten schwächer (Wirksamkeit {_pz(bew["wirksamkeit"])}).</div>')
-    if t["aktiv"] and t["offen"] > 0:
-        n_off = sum(1 for x in t["je"].values() if x["offen"] > 0)
-        hinweise += (f'<div class="hinweis"><b>Modernisierungspflicht {esc(t["text"])}:</b> Bei {n_off} Haushalten sind noch zusammen {mark(t["offen"])} offen bis '
-                     f'{t["ende"].strftime("%d.%m.%Y")}. Die Teilstaaten modernisieren selbst; was offen bleibt, kommt auf das nächste Quartal oben drauf. '
-                     f'<a href="{PFAD}schiene/modernisierung/">Stand je Haushalt</a></div>')
-    # Netz auf einen Blick
+    if bew:
+        n_nicht = sum(1 for z in bew["zeilen"] if z["deckung"] is not None and z["deckung"] < 1)
+        if n_nicht:
+            hinweise += (f'<div class="hinweis"><b>Instandhaltung {esc(sa._monatsname(naechste))}:</b> Bei {n_nicht} Haushalten deckt der Transportetat die '
+                         f'Instandhaltung nicht – dort sinken Anlagen um eine Stufe, wenn das Guthaben nicht reicht. '
+                         f'<a href="{PFAD}fonds/?zeigen=saeumig#saeumig">Wer zahlt zu wenig?</a></div>')
+    if unb:
+        hinweise += (f'<div class="warnung"><b>{len(unb)} unbenutzbare Anlagen.</b> Sie schaden Wirtschaft, Industrie und Zufriedenheit drastisch, bis sie '
+                     f'modernisiert werden. <a href="{PFAD}schiene/strecken/?stufe=unbenutzbar">Anzeigen</a></div>')
     km = {kl: sum(o["km"] for o in objs if o["art"] == "strecke" and o["k"] == kl) for kl in schiene.KLASSEN}
     gesamt_w = sum(o["wert"] for o in objs) or 1
     anteil = {st[1]: sum(o["wert"] for o in objs if o["stufe"] == st[1]) / gesamt_w for st in schiene.STUFEN}
     stapel = "".join(f'<i style="width:{anteil[st[1]] * 100:.2f}%;background:{st[3]}" title="{esc(st[2])} {_pz(anteil[st[1]])}"></i>' for st in schiene.STUFEN)
     leg = "".join(f'<span><i style="background:{st[3]}"></i>{esc(st[2])} {_pz(anteil[st[1]])}</span>' for st in schiene.STUFEN)
     netz = (f'<div class="kennzahlen">' + "".join(f'<div><b>{_zahl(km[kl])} km</b>{esc(m["mehrzahl"])}</div>' for kl, m in schiene.KLASSEN.items())
-            + f'<div><b>{sum(o["art"] == "anker" for o in objs)}</b>Ankerbahnhöfe</div><div><b>{sum(o["art"] == "umschlag" for o in objs)}</b>Umschlagbahnhöfe</div></div>'
+            + f'<div><b>{sum(o["art"] == "anker" for o in objs)}</b>Personenbahnhöfe</div><div><b>{sum(o["art"] == "umschlag" for o in objs)}</b>Güterbahnhöfe</div></div>'
             + f'<p style="margin:14px 0 0">Zustand nach Wert der Anlagen</p><div class="sv-stapel">{stapel}</div><div class="sv-leg">{leg}</div>'
             + f'<p><a class="btn" href="{PFAD}schiene/">{ic("map")}Zur Netzkarte</a> <a class="btn zweit" href="{PFAD}schiene/strecken/?stufe=marode">'
             f'{ic("route")}Marode Strecken</a></p>')
     fair = ""
     if bew:
-        fair = (f'<h2>Beiträge der Teilstaaten (nächster Haushaltsmonat)</h2><p class="text">Jeder Haushalt zahlt seinen Etat „Transportwesen“ in den Fonds. '
-                f'Verglichen wird, wie viel er im Verhältnis zu seiner eigenen Infrastruktur beiträgt, mit dem Schnitt aller Teilstaaten. Wer unter '
-                f'{s["fair_schwelle"]} % des Schnitts bleibt, ruht sich auf Kosten der anderen aus: Seine Infrastruktur verfällt schneller.</p>'
-                + _fair_tabelle(bew, s))
+        fair = (f'<h2>Haushalte: Etat und Instandhaltung (nach den geltenden Etats)</h2><p class="text">Jeder Haushalt zahlt seinen Etat „Transportwesen“ in den Fonds und '
+                f'hat dort ein eigenes Guthaben. Alle drei Monate wird daraus die Instandhaltung seines Netzes bezahlt. Reicht es nicht, sinken Anlagen um eine Stufe – '
+                f'nur in diesem Haushalt.</p>' + _fair_tabelle(bew, s))
     aemter = ('<h2>Reichsämter</h2>' + amt.tabelle(["Reichsamt", "Interner Bereich"], [
         ["Reichsamt für Eisenbahnverkehr", f'<a href="{PFAD}schiene/">Schienen- und Eisenbahnwesen</a>'],
         ["Reichsamt für Schifffahrt", '<span class="leerwert">folgt</span>'], ["Reichsamt für Autoverkehr", '<span class="leerwert">folgt</span>'],
@@ -269,33 +286,37 @@ details.sv-saeumig>summary .sv-zahl.null{background:#2e7d32}
 
 
 def _saeumig_html(con, request):
-    """Knopf „Wer zahlt zu wenig?“ mit Kacheln (Wappen) der Teilstaaten unter der Fairness-Schwelle – nach den geltenden Etats."""
+    """Knopf „Wer zahlt zu wenig?“ mit Kacheln (Wappen) der Teilstaaten, deren Transportetat die eigene Instandhaltung nicht deckt (geltende Etats)."""
+    import aufkommen
+    import schatzamt as sa
     import wappen
     s = schiene.einstellungen(con)
     objs = schiene.objekte(con, s)
-    bew = _prognose(con, s, objs)
-    if not bew or not bew["referenz"]:
-        return ""
-    schwelle = float(s["fair_schwelle"]) / 100
-    zu_wenig = sorted((z for z in bew["zeilen"] if z["verfall"] > 0), key=lambda z: z["verhaeltnis"])
-    knapp = sorted((z for z in bew["zeilen"] if z["schl"] != "reich" and z["verhaeltnis"] is not None and not z["verfall"]
-                    and z["verhaeltnis"] < schwelle + 0.1), key=lambda z: z["verhaeltnis"])
+    liste = aufkommen.berechnen(con)
+    bew = schiene.bewertung(con, liste, s, objs)
+    zu_wenig = sorted((z for z in bew["zeilen"] if z["schl"] != "reich" and z["deckung"] is not None and z["deckung"] < 1), key=lambda z: z["deckung"])
+    knapp = sorted((z for z in bew["zeilen"] if z["schl"] != "reich" and z["deckung"] is not None and 1 <= z["deckung"] < 1.1), key=lambda z: z["deckung"])
+    naechste = schiene.naechste_instandhaltung(con)
 
     def kachel(z, klasse=""):
         sid = z["schl"][3:]
         bild = (f'<img src="{wappen.URL}{wappen.datei(sid)}.png" alt="Wappen {esc(z["name"])}" loading="lazy">' if wappen.vorhanden(sid)
                 else f'<span class="ohne">{esc(z["name"][:1])}</span>')
-        fehlt = max(0, int(schwelle * bew["referenz"] * z["bedarf"]) - z["beitrag"])
-        return (f'<div class="sv-kachel {klasse}">{bild}<div><b>{esc(z["name"])}</b><span class="gross">{_pz(z["verhaeltnis"])}</span>'
-                f'<p>des Schnitts im Verhältnis zu seinem Netz</p><p>Zahlt {mark_kurz(z["beitrag"])} für ein Netz mit {mark_kurz(z["bedarf"])} Bedarf im Monat</p>'
-                + (f'<p class="sv-rot">Verfall −{_zahl(z["verfall"], 1)} Punkte im Monat · bis zur Schwelle fehlen {mark_kurz(fehlt)}</p>' if z["verfall"]
-                   else f'<p>Knapp über der Schwelle von {s["fair_schwelle"]}&nbsp;%</p>')
+        pg = schiene.prognose(con, objs, liste, z["schl"])
+        fehlt = max(0, z["bedarf"] - z["beitrag"])
+        folge = (f'<p class="sv-rot">{esc(sa._monatsname(pg["periode"]))}: {len(pg["sinken"])} Anlagen sinken um eine Stufe '
+                 f'(Wert {mark_kurz(pg["sinken_wert"])})</p>' if pg["sinken"] else
+                 f'<p>Das Guthaben ({mark_kurz(pg["guthaben"])}) fängt es bei der nächsten Instandhaltung noch auf.</p>')
+        return (f'<div class="sv-kachel {klasse}">{bild}<div><b>{esc(z["name"])}</b><span class="gross">{_pz(z["deckung"])}</span>'
+                f'<p>der eigenen Instandhaltung gedeckt</p><p>Zahlt {mark_kurz(z["beitrag"])} im Monat, sein Netz braucht {mark_kurz(z["bedarf"])}</p>'
+                + (folge + f'<p>Es fehlen {mark_kurz(fehlt)} im Monat.</p>' if z["deckung"] < 1 else '<p>Knapp gedeckt.</p>')
                 + f'<p><a href="{PFAD}teilstaaten/{esc(z["schl"])}/">Einzelheiten</a></p></div></div>')
-    inhalt = (f'<p class="text">Nach den geltenden Etats (nächster Haushaltslauf). Verglichen wird der Beitrag eines Teilstaats im Verhältnis zum Bedarf seines eigenen Netzes '
-              f'mit dem Schnitt aller Teilstaaten. Wer unter {s["fair_schwelle"]} % bleibt, ruht sich auf Kosten der anderen aus – sein Netz verfällt schneller.</p>'
+    inhalt = (f'<p class="text">Nach den geltenden Etats. Jeder Teilstaat bezahlt die Instandhaltung seines eigenen Netzes aus seinem Transportetat (seinem Guthaben im Fonds). '
+              f'Deckt der Etat sie nicht, sinken bei der nächsten Instandhaltung ({esc(sa._monatsname(naechste))}) Anlagen dieses Teilstaats um eine Stufe, sobald '
+              f'das Guthaben aufgebraucht ist.</p>'
               + (f'<div class="sv-kacheln">{"".join(kachel(z) for z in zu_wenig)}</div>' if zu_wenig else
-                 '<div class="hinweis">Zurzeit zahlt kein Teilstaat zu wenig.</div>')
-              + (f'<h3>Knapp darüber</h3><div class="sv-kacheln">{"".join(kachel(z, "knapp") for z in knapp)}</div>' if knapp else ""))
+                 '<div class="hinweis">Zurzeit deckt jeder Teilstaat seine Instandhaltung.</div>')
+              + (f'<h3>Knapp gedeckt</h3><div class="sv-kacheln">{"".join(kachel(z, "knapp") for z in knapp)}</div>' if knapp else ""))
     offen = " open" if request.query.get("zeigen") == "saeumig" else ""
     return (SAEUMIG_CSS + f'<details class="sv-saeumig" id="saeumig"{offen}><summary class="btn">{ic("triangle-alert")}Wer zahlt zu wenig?'
             f'<span class="sv-zahl{" null" if not zu_wenig else ""}">{len(zu_wenig)}</span></summary>{inhalt}</details>')
@@ -307,22 +328,26 @@ async def fonds_seite(request):
     f = schiene.fonds(con)
     laeufe = con.execute("SELECT * FROM sv_laeufe ORDER BY periode DESC LIMIT 36").fetchall()
     import schatzamt as sa
-    zl = [[esc(sa._monatsname(l["periode"])), mark(l["zufluss"]), mark(l["unterhalt_bezahlt"]) + (f' <small class="sv-rot">von {mark(l["unterhalt_soll"])}</small>'
-                                                                                                   if l["unterhalt_bezahlt"] < l["unterhalt_soll"] else ""),
-           _pz(l["deckung"]), _pz(l["wirksamkeit"]), mark(l["fonds_nach"]),
-           f'{round(l["netz_vor"] or 0)} → {round(l["netz_nach"] or 0)}'] for l in laeufe]
+    zl = [[esc(sa._monatsname(l["periode"])), mark(l["zufluss"]),
+           (mark(l["unterhalt_bezahlt"]) + (f' <small class="sv-rot">von {mark(l["unterhalt_soll"])}, {l["rueckstand"]} Anlagen gesunken</small>'
+                                             if l["rueckstand"] else "")) if l["turnus"] else "–",
+           _pz(l["deckung"]), mark(l["fonds_nach"]), f'{round(l["netz_vor"] or 0)} → {round(l["netz_nach"] or 0)}'] for l in laeufe]
+    namen = schiene_namen(con)
+    gh = schiene.guthaben(con)
+    zg = [[esc(namen.get(schl, schl)), mark(b)] for schl, b in sorted(gh.items(), key=lambda x: (x[0] != "reich", namen.get(x[0], x[0])))]
     bu = con.execute("SELECT * FROM gk_buchungen WHERE von=? OR an=? ORDER BY id DESC LIMIT 60", (f["id"], f["id"])).fetchall()
     zb = [[amt.zeit_lesbar(b["zeit"]), esc(b["zweck"]), esc(geld.BUCHUNGSART.get(b["art"], b["art"])),
            f'<span class="{"sv-ok" if b["an"] == f["id"] else "sv-rot"}">{mark(b["betrag"] if b["an"] == f["id"] else -b["betrag"], vorzeichen=True)}</span>'] for b in bu]
     inhalt = (_kopf(schiene.FONDS_NAME, f'Sonderkonto {geld.nummer_anzeige(f["nummer"])}', "wallet")
               + f'<div class="kennzahlen"><div><b>{mark_kurz(f["saldo"])}</b>Kontostand</div>'
               f'<div><b>{mark_kurz(sum(l["zufluss"] for l in laeufe))}</b>Zuflüsse (angezeigte Monate)</div>'
-              f'<div><b>{mark_kurz(sum(l["unterhalt_bezahlt"] for l in laeufe))}</b>Unterhalt bezahlt</div></div>'
-              + '<p class="text">In den Fonds fließt bei jedem Haushaltslauf der Etat „Transportwesen“ aller Teilstaaten und des Reiches. Daraus werden der Unterhalt '
-                'und die Modernisierung der Verkehrswege bezahlt. Was übrig bleibt, spart der Fonds an.</p>'
+              f'<div><b>{mark_kurz(sum(l["unterhalt_bezahlt"] for l in laeufe))}</b>Instandhaltung bezahlt</div></div>'
+              + '<p class="text">In den Fonds fließt bei jedem Haushaltslauf der Etat „Transportwesen“ aller Teilstaaten und des Reiches. Jeder Haushalt hat darin '
+                'ein eigenes Guthaben. Alle drei Monate (Haushaltslauf für März, Juni, September, Dezember) wird daraus die Instandhaltung seines Netzes bezahlt; '
+                'Modernisierungen bezahlt er ebenfalls aus seinem Guthaben. Was übrig bleibt, wird angespart.</p>'
               + _saeumig_html(con, request)
-              + "<h2>Monatsläufe</h2>" + amt.tabelle(["Monat", "Zufluss", "Unterhalt", "Deckung", "Wirksamkeit", "Fonds danach", "Netzzustand"], zl,
-                                                    "Noch kein Monat gebucht.")
+              + "<h2>Monatsläufe</h2>" + amt.tabelle(["Monat", "Zufluss", "Instandhaltung", "Deckung", "Fonds danach", "Netzzustand"], zl, "Noch kein Monat gebucht.")
+              + "<h2>Guthaben je Haushalt</h2>" + amt.tabelle(["Haushalt", "Guthaben"], zg, "Noch keine Einzahlungen.")
               + "<h2>Buchungen</h2>" + amt.tabelle(["Zeit", "Zweck", "Art", "Betrag"], zb, "Noch keine Buchungen."))
     return _seite(request, "Fonds", "v-fonds", inhalt)
 
@@ -349,8 +374,8 @@ async def karte_seite(request):
               '<aside class="sv-panel"><fieldset><legend>Ansicht</legend><div class="sv-seg" id="sv-modus"><button type="button" class="an" data-m="netz">Streckenart</button>'
               '<button type="button" data-m="zustand">Zustand</button></div><div class="sv-leg" id="sv-leg-z" style="display:none;margin-top:8px">' + leg_z + '</div></fieldset>'
               f'<fieldset><legend>Ebenen</legend>{leg_k}<label><input type="checkbox" data-ebene="anker" checked><i class="k" style="display:inline-block;border-radius:50%;'
-              'border:2px solid #1d2733;background:#fff;width:9px;height:9px"></i>Ankerbahnhöfe</label><label><input type="checkbox" data-ebene="umschlag" checked>'
-              '<i style="display:inline-block;border:2px solid #6b3d12;background:#f3d9b8;width:8px;height:8px;border-radius:2px"></i>Umschlagbahnhöfe</label></fieldset>'
+              'border:2px solid #1d2733;background:#fff;width:9px;height:9px"></i>Personenbahnhöfe</label><label><input type="checkbox" data-ebene="umschlag" checked>'
+              '<i style="display:inline-block;border:2px solid #6b3d12;background:#f3d9b8;width:8px;height:8px;border-radius:2px"></i>Güterbahnhöfe</label></fieldset>'
               f'<fieldset><legend>Teilstaat</legend><select id="sv-staat">{_staat_optionen(objs, request.query.get("staat", ""))}</select></fieldset>'
               '<div class="sv-info" id="sv-info"><p class="leer" style="margin:0">Strecke oder Bahnhof anklicken, um Zustand und Kosten zu sehen.</p></div></aside></div>'
               f'<p class="text" style="font-size:12.5px;color:var(--grau)">Schienennetz: {esc(schiene.netz().get("quelle", ""))}, Stand {esc(schiene.netz().get("gebaut", ""))}. '
@@ -392,9 +417,9 @@ async def netz_json(request):
     for s_ in st["staaten"]:
         schl = "reich" if geld.ist_reichsgebiet(s_) else "ts-" + s_["id"]
         staaten[schl] = {"n": s_["name"], "f": s_.get("farbe") or "#888888"}
-    strecken = [[o["id"], o["k"], o["d"], round(o["zustand"], 1), o["schl"], o["km"], o["n"], round(o["unterhalt"] / 100), round(o["mod_kosten"] / 100)]
+    strecken = [[o["id"], o["k"], o["d"], o["zustand"], o["schl"], o["km"], o["n"], round(o["unterhalt"] / 100), round(o["mod_kosten"] / 100)]
                 for o in objs if o["art"] == "strecke"]
-    bhf = [[o["id"], o["art"], o["x"], o["y"], round(o["zustand"], 1), o["schl"], o["n"], o.get("typ", ""), round(o["unterhalt"] / 100), round(o["mod_kosten"] / 100)]
+    bhf = [[o["id"], o["art"], o["x"], o["y"], o["zustand"], o["schl"], o["n"], o.get("typ", ""), round(o["unterhalt"] / 100), round(o["mod_kosten"] / 100)]
            for o in objs if o["art"] != "strecke"]
     body = json.dumps({"staaten": staaten, "gebiete": geb, "grenzen": grenzen, "strecken": strecken, "bahnhoefe": bhf,
                        "klassen": {k: v["farbe"] for k, v in schiene.KLASSEN.items()}, "stufen": [[g, n, f] for g, _, n, f in schiene.STUFEN]},
@@ -443,11 +468,11 @@ function markieren(){const g=svg.querySelector('#g-wahl');g.innerHTML='';if(!wah
   :`<rect data-x="${o[2]}" data-y="${o[3]}" x="${o[2]}" y="${o[3]}" width="1" height="1" fill="none" stroke="#111" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`}}
 function zeigen(t,i){wahl={t,i};markieren();setVB();
  const o=t==='s'?D.strecken[i]:D.bahnhoefe[i];const z=t==='s'?o[3]:o[4];const st=stufe(z);const schl=t==='s'?o[4]:o[5];
- const name=t==='s'?o[6]:o[6];const art=t==='s'?({hs:'Schnellfahrstrecke',haupt:'Hauptstrecke',gueter:'Güterstrecke',neben:'Nebenstrecke'}[o[1]]):(o[7]||(o[1]==='anker'?'Ankerbahnhof':'Umschlagbahnhof'));
+ const name=o[6];const art=t==='s'?({hs:'Schnellfahrstrecke',haupt:'Hauptstrecke',gueter:'Güterstrecke',neben:'Nebenstrecke'}[o[1]]):((o[1]==='anker'?'Personenbahnhof':'Güterbahnhof')+(o[7]?' ('+o[7]+')':''));
  const u=t==='s'?o[7]:o[8], m=t==='s'?o[8]:o[9];
  let h=`<h3>${esc(t==='s'?art+' '+name:name)}</h3><dl><dt>Art</dt><dd>${esc(art)}</dd><dt>Teilstaat</dt><dd>${esc((D.staaten[schl]||{}).n||'')}</dd>`;
  if(t==='s')h+=`<dt>Länge</dt><dd>${o[5].toLocaleString('de-DE')} km</dd>`;
- h+=`<dt>Zustand</dt><dd><b style="color:${st[2]}">${st[1]}</b> (${Math.round(z)} von 100)</dd><dt>Unterhalt</dt><dd>${kr(u)} je Monat</dd><dt>Modernisieren</dt><dd>${m>0?kr(m):'nicht nötig'}</dd></dl>`;
+ h+=`<dt>Zustand</dt><dd><b style="color:${st[2]}">${st[1]}</b></dd><dt>Instandhaltung</dt><dd>${kr(u)} je Quartal</dd><dt>Modernisieren</dt><dd>${m>0?kr(m):'nicht nötig'}</dd></dl>`;
  if(C.kann&&m>0)h+=`<form method="post" action="${C.post}" onsubmit="return confirm('Für ${kr(m)} aus dem Fonds modernisieren?')"><input type="hidden" name="csrf" value="${C.csrf}">
   <input type="hidden" name="ids" value="${o[0]}"><input type="hidden" name="weiter" value="${C.weiter}?o=${o[0]}"><button class="btn" type="submit">${schl==='reich'?'Modernisieren':'Ergänzung: modernisieren'}</button></form>`;
  if(C.kann&&m>0){const v=svVerh(C.verh,schl,m*100);if(v)h+=`<p class="sv-v-${v.st}" style="font-size:13px;margin:8px 0 0">${esc(v.t)}</p>`}
@@ -484,7 +509,7 @@ function start(){
  if(C.wahl){let i=D.strecken.findIndex(o=>o[0]===C.wahl);if(i>=0)zeigen('s',i);else{i=D.bahnhoefe.findIndex(o=>o[0]===C.wahl);if(i>=0)zeigen('b',i)}}
 }
 function hover(e){const t=e.target;if(t&&t.dataset&&t.dataset.i!==undefined){const b=!!t.closest('#g-bhf');const o=b?D.bahnhoefe[+t.dataset.i]:D.strecken[+t.dataset.i];
-  const z=b?o[4]:o[3];const r=box.getBoundingClientRect();tip.textContent=(b?o[6]:o[6])+' · '+stufe(z)[1]+' ('+Math.round(z)+')';tip.style.display='block';
+  const z=b?o[4]:o[3];const r=box.getBoundingClientRect();tip.textContent=o[6]+' · '+stufe(z)[1];tip.style.display='block';
   tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top+12)+'px'}else tip.style.display='none'}
 document.querySelectorAll('#sv-modus button').forEach(b=>b.onclick=()=>{modus=b.dataset.m;document.querySelectorAll('#sv-modus button').forEach(x=>x.classList.toggle('an',x===b));
  document.getElementById('sv-leg-z').style.display=modus==='zustand'?'flex':'none';if(D)zeichnen()});
@@ -544,9 +569,9 @@ def _liste_seite(request, titel, aktiv, arten, klassen, spalte_km):
                if kann and o["mod_kosten"] > 0 else "")
         name = f'<a href="{PFAD}schiene/?o={esc(o["id"])}">{esc(o["n"])}</a>'
         z = ([box] if kann else []) + [name, esc(_ksym(o)), esc(o["staat"])] + ([_zahl(o["km"], 1) + " km"] if spalte_km else []) + [
-            _zustand_html(o["zustand"]), mark_kurz(o["unterhalt"]), mark_kurz(o["mod_kosten"]) if o["mod_kosten"] else "–"]
+            _zustand_html(o["zustand"]), mark_kurz(o["instandhaltung"]), mark_kurz(o["mod_kosten"]) if o["mod_kosten"] else "–"]
         zeilen.append(z)
-    kopf = ([""] if kann else []) + ["Name", "Art", "Teilstaat"] + (["Länge"] if spalte_km else []) + ["Zustand", "Unterhalt / Monat", "Modernisieren"]
+    kopf = ([""] if kann else []) + ["Name", "Art", "Teilstaat"] + (["Länge"] if spalte_km else []) + ["Zustand", "Instandhaltung / Quartal", "Modernisieren"]
     seiten = ""
     n_seiten = max(1, (len(objs) + SEITE - 1) // SEITE)
     if n_seiten > 1:
@@ -557,7 +582,7 @@ def _liste_seite(request, titel, aktiv, arten, klassen, spalte_km):
         seiten = ('<p class="seiten">' + (f'<a class="btn zweit" href="{url(seite - 1)}">Zurück</a> ' if seite > 1 else "")
                   + f"Seite {seite} von {n_seiten}" + (f' <a class="btn zweit" href="{url(seite + 1)}">Weiter</a>' if seite < n_seiten else "") + "</p>")
     summe = (f'<p class="text">{_zahl(len(objs))} Treffer' + (f', zusammen {_zahl(sum(o["km"] for o in objs))} km' if spalte_km else "")
-             + f'. Unterhalt zusammen {mark_kurz(sum(o["unterhalt"] for o in objs))} je Monat, alle modernisieren {mark_kurz(sum(o["mod_kosten"] for o in objs))}.</p>')
+             + f'. Instandhaltung zusammen {mark_kurz(sum(o["instandhaltung"] for o in objs))} je Quartal, alle modernisieren {mark_kurz(sum(o["mod_kosten"] for o in objs))}.</p>')
     tab = amt.tabelle(kopf, zeilen, "Keine Treffer.")
     weiter = request.path_qs
     if kann:
@@ -578,9 +603,9 @@ def _verh_daten(con, objs=None):
     return d
 
 
-def auswahl_form(aktion, csrf, weiter, tabelle, fonds_saldo, verh=None, offen=None, ziel=None, knopf="Auswahl modernisieren"):
+def auswahl_form(aktion, csrf, weiter, tabelle, fonds_saldo, verh=None, offen=None, ziel=None, knopf="Auswahl modernisieren", grenze="offene Pflicht"):
     """Tabelle mit Kontrollkästchen (name=ids, data-k = Kosten, data-s = Haushalt) und Leiste: Summe, Fonds, offene Pflicht oder Verhältnismäßigkeit."""
-    attr = (f' data-verh="{esc(json.dumps(verh))}"' if verh else "") + (f' data-offen="{offen}"' if offen is not None else "")
+    attr = (f' data-verh="{esc(json.dumps(verh))}"' if verh else "") + (f' data-offen="{offen}" data-grenze="{esc(grenze)}"' if offen is not None else "")
     return (f'<form method="post" action="{esc(aktion)}" id="sv-wahl-form"{attr}><input type="hidden" name="csrf" value="{esc(csrf)}">'
             f'<input type="hidden" name="weiter" value="{esc(weiter)}">' + (f'<input type="hidden" name="ziel" value="{esc(ziel)}">' if ziel else "") + tabelle
             + f'<div class="sv-auswahl"><span id="sv-wahl-text">Nichts ausgewählt</span><span class="raum"></span><span>Fonds: {mark_kurz(fonds_saldo)}</span>'
@@ -601,7 +626,7 @@ vb=document.getElementById('sv-wahl-verh');const V=f.dataset.verh?JSON.parse(f.d
 const kr=n=>{n=n/100;return n>=1e9?(n/1e9).toLocaleString('de-DE',{maximumFractionDigits:2})+' Mrd. Kr':n>=1e6?(n/1e6).toLocaleString('de-DE',{maximumFractionDigits:2})+' Mio. Kr':Math.round(n).toLocaleString('de-DE')+' Kr'};
 function neu(){const c=[...f.querySelectorAll('input[name=ids]:checked')];const s=c.reduce((a,x)=>a+(+x.dataset.k),0);
 let txt=c.length?c.length+' ausgewählt · '+kr(s):'Nichts ausgewählt',zu=false;
-if(offen!==null){const mx=c.reduce((a,x)=>Math.max(a,+x.dataset.k),0);zu=c.length&&(s-mx>=offen);txt+=' · offene Pflicht '+kr(offen)+(zu?' – zu viel ausgewählt':'')}
+if(offen!==null){zu=c.length&&s>offen;txt+=' · '+(f.dataset.grenze||'Grenze')+' '+kr(offen)+(zu?' – zu viel ausgewählt':'')}
 t.textContent=txt;t.className=zu?'sv-rot':'';k.disabled=!c.length||zu;f.dataset.s=kr(s);
 if(vb){const je={};c.forEach(x=>{je[x.dataset.s]=(je[x.dataset.s]||0)+(+x.dataset.k)});const h=[];
  for(const schl in je){const v=svVerh(V,schl,je[schl]);if(v)h.push('<span class="sv-v-'+v.st+'">'+v.t.replace(/[&<>]/g,'')+'</span>')}vb.innerHTML=h.join('')}}
@@ -620,38 +645,30 @@ async def bahnhoefe_seite(request):
 
 # ---------------------------------------------------------------- Modernisierung
 
-def _pflicht_status(x, aktiv):
-    if not aktiv:
-        return "–"
-    if x["offen"] <= 0:
-        return '<span class="status s-ok">Erfüllt</span>'
-    if x["uebertrag"] > 0:
-        return f'<span class="status s-nein">Rückstand {mark_kurz(x["uebertrag"])}</span>'
-    return '<span class="status s-offen">Offen</span>'
-
-
-def _quartal_tabelle(con, schl=None):
+def _ih_tabelle(con, schl=None):
+    """Bisherige Instandhaltungen (je Quartal; mit schl für einen Haushalt)."""
     if schl:
-        rows = con.execute("SELECT turnus, pflicht, uebertrag, bezahlt, rueckstand, abgeschlossen FROM sv_turnus_ts WHERE schl=? ORDER BY turnus DESC LIMIT 12",
-                           (schl,)).fetchall()
+        rows = con.execute("SELECT turnus, bedarf, bezahlt, gesunken, anlagen FROM sv_instandhaltung WHERE schl=? ORDER BY turnus DESC LIMIT 12", (schl,)).fetchall()
     else:
-        rows = con.execute("SELECT turnus, SUM(pflicht), SUM(uebertrag), SUM(bezahlt), SUM(rueckstand), MIN(abgeschlossen), "
-                           "SUM(CASE WHEN rueckstand>0 THEN 1 ELSE 0 END) FROM sv_turnus_ts GROUP BY turnus ORDER BY turnus DESC LIMIT 12").fetchall()
+        rows = con.execute("SELECT turnus, SUM(bedarf), SUM(bezahlt), SUM(gesunken), SUM(anlagen), SUM(CASE WHEN gesunken>0 THEN 1 ELSE 0 END) "
+                           "FROM sv_instandhaltung GROUP BY turnus ORDER BY turnus DESC LIMIT 12").fetchall()
     z = []
-    for r in rows:
-        bez = r[3] if r[3] is not None else schiene.bezahlt_im(con, r[0], schl)
-        erg = ("läuft" if r[5] is None else (f'<span class="sv-rot">Rückstand {mark(r[4])}' + (f' ({r[6]} Haushalte)' if not schl else "") + "</span>")
-               if r[4] else '<span class="sv-ok">erfüllt</span>')
-        z.append([esc(schiene.quartal_text(r[0])), mark(r[1]), mark(r[2]), mark(bez), erg])
-    return amt.tabelle(["Quartal", "Pflicht", "Übertrag", "Modernisiert", "Ergebnis"], z, "Noch kein Quartal.")
+    for r_ in rows:
+        erg = ('<span class="sv-ok">vollständig</span>' if not r_[3] else
+               f'<span class="sv-rot">{r_[3]} von {r_[4]} Anlagen gesunken' + (f' ({r_[5]} Haushalte)' if not schl else "") + "</span>")
+        z.append([esc(schiene.quartal_text(r_[0])), mark(r_[1]), mark(r_[2]), erg])
+    return amt.tabelle(["Quartal", "Bedarf", "Bezahlt", "Ergebnis"], z, "Noch keine Instandhaltung.")
+
+
+ROLLEN = {"pflicht": "Eigene", "modernisierung": "Eigene", "ergaenzung": "<b>Ergänzung</b>"}
 
 
 def _mod_verlauf(con, schl=None, n=100):
     sql = "SELECT * FROM sv_modernisierungen" + (" WHERE schl=?" if schl else "") + " ORDER BY id DESC LIMIT ?"
     namen = schiene_namen(con)
-    zm = [[amt.zeit_lesbar(m["zeit"]), esc(m["name"]), esc(namen.get(m["schl"], m["schl"])),
-           "Pflicht" if m["rolle"] == "pflicht" else '<b>Ergänzung</b>', f'{round(m["zustand_vor"])} → 100', mark(m["kosten"]), esc(m["autor_name"])]
-          for m in con.execute(sql, ((schl, n) if schl else (n,)))]
+    zm = [[amt.zeit_lesbar(m["zeit"]), esc(m["name"]), esc(namen.get(m["schl"], m["schl"])), ROLLEN.get(m["rolle"], esc(m["rolle"])),
+           f'{esc(schiene.stufe(int(m["zustand_vor"]) if m["zustand_vor"] <= 3 else schiene._aus_punkten(m["zustand_vor"]))[1])} → Modern',
+           mark(m["kosten"]), esc(m["autor_name"])] for m in con.execute(sql, ((schl, n) if schl else (n,)))]
     return amt.tabelle(["Zeit", "Anlage", "Haushalt", "Art", "Zustand", "Kosten", "Veranlasst von"], zm, "Noch nichts modernisiert.")
 
 
@@ -664,56 +681,53 @@ def schiene_namen(con):
 
 @_zugang
 async def modernisierung_seite(request):
+    import aufkommen
+    import schatzamt as sa
     con = request.app["db"]
     k = request["konto"]
     s = schiene.einstellungen(con)
     objs = schiene.objekte(con, s)
-    t = schiene.turnus_stand(con, s, objs)
     f = schiene.fonds(con)
     kann = darf_handeln(k)
     namen = schiene_namen(con)
     je_obj = schiene.nach_staat(objs)
-    if t["aktiv"]:
-        fort = min(1.0, t["bezahlt"] / t["soll"]) if t["soll"] else 1.0
-        kopf = (f'<div class="kennzahlen"><div><b>{mark_kurz(t["pflicht"])}</b>Pflicht aller Haushalte</div><div><b>{mark_kurz(t["uebertrag"])}</b>Übertrag aus Vorquartalen</div>'
-                f'<div><b>{mark_kurz(t["bezahlt"])}</b>Schon modernisiert</div><div><b>{mark_kurz(t["offen"])}</b>Noch offen bis {t["ende"].strftime("%d.%m.%Y")}</div>'
-                f'<div><b>{mark_kurz(f["saldo"])}</b>Im Fonds</div></div><div class="sv-fort"><i style="width:{fort * 100:.1f}%"></i></div>'
-                f'<p class="text">{esc(t["text"])}: {_pz(fort)} der Pflicht erfüllt.</p>')
-    else:
-        kopf = (f'<div class="hinweis">Die Modernisierungspflicht beginnt mit dem {esc(t["text"])}.</div><div class="kennzahlen"><div><b>{mark_kurz(f["saldo"])}</b>Im Fonds</div>'
-                f'<div><b>{mark_kurz(sum(o["pflicht"] for o in objs))}</b>Pflicht je Quartal, alle Haushalte (nach heutigem Netz)</div></div>')
-    erkl = ('<p class="text">Jeder Teilstaat modernisiert sein eigenes Netz selbst (Schatzamt → Mein Teilstaat → Land → Verkehr); bezahlt wird aus dem Fonds, '
-            'höchstens bis zu seiner offenen Pflicht. Was in einem Quartal offen bleibt, kommt auf das nächste oben drauf, und das Netz des Teilstaats verfällt schneller. '
-            'Die Pflicht der Reichsunmittelbaren Territorien erfüllt die Reichsbehörde. Darüber hinaus kann der Generaldirektor in jedem Teilstaat '
-            f'<a href="{PFAD}teilstaaten/">Ergänzungen</a> veranlassen.</p>')
+    liste = aufkommen.berechnen(con)
+    naechste = schiene.naechste_instandhaltung(con)
+    progs = {schl: schiene.prognose(con, objs, liste, schl) for schl in je_obj}
+    kopf = (f'<div class="kennzahlen"><div><b>{esc(sa._monatsname(naechste))}</b>Nächste Instandhaltung</div>'
+            f'<div><b>{mark_kurz(sum(p["bedarf"] for p in progs.values()))}</b>Bedarf aller Haushalte</div>'
+            f'<div><b>{sum(len(p["sinken"]) for p in progs.values())}</b>Anlagen sinken voraussichtlich</div>'
+            f'<div><b>{mark_kurz(f["saldo"])}</b>Im Fonds</div></div>')
+    erkl = (f'<p class="text">Alle drei Monate wird die Instandhaltung jedes Haushalts aus seinem Guthaben im Fonds bezahlt ({_zahl(float(s["instandhaltung"]), 1)} % des Werts '
+            'jeder benutzbaren Anlage). Reicht das Guthaben nicht, werden die wichtigsten Anlagen zuerst instand gehalten (Schnellfahrstrecken, Personenbahnhöfe, '
+            'Hauptstrecken, Güterbahnhöfe, Güter- und Nebenstrecken) – der Rest sinkt um eine Stufe. Modernisieren hebt eine Anlage wieder auf „modern“. '
+            f'Der Generaldirektor bezahlt aus dem Guthaben des Reiches; in Teilstaaten ist das eine <a href="{PFAD}teilstaaten/">Ergänzung</a>.</p>')
     zeilen = []
     for schl in sorted(je_obj, key=lambda x: (x != "reich", namen.get(x, x))):
-        x = t["je"].get(schl) or {"pflicht": sum(o["pflicht"] for o in je_obj[schl]), "uebertrag": 0, "soll": 0, "bezahlt": 0, "offen": 0}
-        fort = min(1.0, x["bezahlt"] / x["soll"]) if x["soll"] else (1.0 if t["aktiv"] else 0)
-        zeilen.append([f'<a href="{PFAD}teilstaaten/{esc(schl)}/">{esc(namen.get(schl, schl))}</a>', mark_kurz(x["pflicht"]), mark_kurz(x["uebertrag"]),
-                       mark_kurz(x["bezahlt"]), mark_kurz(x["offen"]), f'<span class="sv-zb" style="width:90px"><i style="width:{fort * 100:.0f}%;background:var(--kopf)"></i></span>',
-                       _pflicht_status(x, t["aktiv"])])
-    tabelle = amt.tabelle(["Haushalt", "Pflicht", "Übertrag", "Modernisiert", "Offen", "Fortschritt", "Stand"], zeilen)
-    # Pflicht der Reichsunmittelbaren Territorien (Reichsbehörde)
+        p = progs[schl]
+        st = ('<span class="status s-ok">Gedeckt</span>' if not p["sinken"] else f'<span class="status s-nein">{len(p["sinken"])} Anlagen sinken</span>')
+        zeilen.append([f'<a href="{PFAD}teilstaaten/{esc(schl)}/">{esc(namen.get(schl, schl))}</a>', mark_kurz(p["bedarf"]), mark_kurz(p["guthaben"]),
+                       mark_kurz(p["zufluss"]), mark_kurz(p["verfuegbar"]), st])
+    tabelle = amt.tabelle(["Haushalt", "Bedarf", "Guthaben heute", f"Zufluss bis dahin", "Verfügbar", "Voraussichtlich"], zeilen)
+    # Modernisieren der Reichsunmittelbaren Territorien (Guthaben des Reiches, abzüglich der nächsten eigenen Instandhaltung)
     reich = je_obj.get("reich", [])
-    xr = t["je"].get("reich", {"offen": 0})
-    ziel = xr["offen"] if t["aktiv"] else sum(o["pflicht"] for o in reich)
-    vor, summe = schiene.vorschlag(reich, ziel)
+    pr = progs.get("reich")
+    frei = max(0, schiene.guthaben(con, "reich") - (pr["bedarf"] if pr else 0))
+    vor, summe = schiene.vorschlag(reich, frei)
     zv = [[esc(o["n"]), esc(_ksym(o)), _zustand_html(o["zustand"]), mark_kurz(o["mod_kosten"])] for o in vor[:100]]
-    reich_html = (f'<h2>Pflicht der Reichsunmittelbaren Territorien</h2><p class="text">Vorschlag für {"die offene Pflicht" if t["aktiv"] else "eine Quartalspflicht"} '
-                  f'({mark_kurz(summe)}): zuerst die maroden Anlagen, Schnellfahrstrecken und Ankerbahnhöfe vorn.</p>'
-                  + amt.tabelle(["Name", "Art", "Zustand", "Kosten"], zv, "Nichts offen.") + (f'<p class="text">… und {len(vor) - 100} weitere.</p>' if len(vor) > 100 else ""))
+    reich_html = (f'<h2>Reichsunmittelbare Territorien modernisieren</h2><p class="text">Frei im Guthaben des Reiches (nach der nächsten eigenen Instandhaltung): '
+                  f'<b>{mark(frei)}</b>. Vorschlag: zuerst unbenutzbare, dann marode Anlagen, Wichtiges vorn ({mark_kurz(summe)}).</p>'
+                  + amt.tabelle(["Name", "Art", "Zustand", "Kosten"], zv, "Nichts vorzuschlagen.") + (f'<p class="text">… und {len(vor) - 100} weitere.</p>' if len(vor) > 100 else ""))
     if kann and vor:
-        ok = f["saldo"] >= summe
-        reich_html += (f'<form method="post" action="{PFAD}schiene/modernisieren" onsubmit="return confirm(\'Vorschlag für {mark_kurz(summe)} aus dem Fonds modernisieren?\')">'
+        reich_html += (f'<form method="post" action="{PFAD}schiene/modernisieren" onsubmit="return confirm(\'Vorschlag für {mark_kurz(summe)} aus dem Guthaben des Reiches modernisieren?\')">'
                        f'<input type="hidden" name="csrf" value="{esc(request["csrf"])}"><input type="hidden" name="weiter" value="{PFAD}schiene/modernisierung/">'
                        + "".join(f'<input type="hidden" name="ids" value="{esc(o["id"])}">' for o in vor)
-                       + f'<p><button class="btn" type="submit"{"" if ok else " disabled"}>{ic("wrench")}Vorschlag modernisieren</button>'
-                       + ("" if ok else f' <span class="sv-rot">Der Fonds reicht dafür nicht ({mark_kurz(f["saldo"])}).</span>') + "</p></form>")
-    inhalt = (_kopf("Modernisierung", "Reichsamt für Eisenbahnverkehr · Pflicht je Haushalt, Turnus von drei Monaten", "wrench") + amt.meldung(request) + kopf + erkl
-              + f'<h2>{esc(t["text"])} – Pflicht je Haushalt</h2>' + tabelle + reich_html
-              + "<h2>Quartale</h2>" + _quartal_tabelle(con) + "<h2>Zuletzt modernisiert</h2>" + _mod_verlauf(con))
-    return _seite(request, "Modernisierung", "s-mod", inhalt)
+                       + f'<p><button class="btn" type="submit">{ic("wrench")}Vorschlag modernisieren</button></p></form>')
+    inhalt = (_kopf("Instandhaltung und Modernisierung", "Reichsamt für Eisenbahnverkehr · alle drei Monate aus dem Guthaben jedes Haushalts", "wrench")
+              + amt.meldung(request) + kopf + erkl
+              + f'<h2>Nächste Instandhaltung ({esc(sa._monatsname(naechste))}) – nach den geltenden Etats</h2>' + tabelle + reich_html
+              + "<h2>Bisherige Instandhaltungen</h2>" + _ih_tabelle(con) + "<h2>Zuletzt modernisiert</h2>" + _mod_verlauf(con))
+    return _seite(request, "Instandhaltung", "s-mod", inhalt)
 
 
 async def modernisieren(request):
@@ -760,41 +774,50 @@ def _quote(x):
     return "–" if x is None else f"{x:.2f} Kr".replace(".", ",")
 
 
+def _wirk_html(objs, s):
+    """Wirkungen eines Haushalts (Stufen der Strecken und Bahnhöfe) als Tabelle."""
+    zeilen = []
+    for g, hebel, w, titel, teile in schiene.wirkungen_liste(schiene.anteile(objs), s):
+        farbe = "sv-ok" if w > 0 else "sv-rot"
+        zeilen.append([esc(titel), esc(teile), f'<b class="{farbe}">{"+" if w > 0 else "−"}{_zahl(abs(w), 2)}</b> {esc(schiene.EINHEIT[hebel])}'])
+    return amt.tabelle(["Wirkung", "Anteile am Wert", "Stärke"], zeilen, "Keine Wirkung (alles gemäßigt).")
+
+
 @_zugang
 async def teilstaaten_seite(request):
+    import aufkommen
     con = request.app["db"]
     s = schiene.einstellungen(con)
     objs = schiene.objekte(con, s)
     inv = schiene.investitionen(con, s, objs)
-    t = schiene.turnus_stand(con, s, objs)
+    liste = aufkommen.berechnen(con)
     schnitt = inv["_schnitt"]
     zeilen = []
     for schl, x in sorted(((a, b) for a, b in inv.items() if not a.startswith("_")), key=lambda ab: (ab[0] != "reich", ab[1]["name"])):
         rel = (x["quote"] / schnitt) if (x["quote"] is not None and schnitt and schl != "reich") else None
         st = ("" if rel is None else '<span class="status s-ok">Im Rahmen</span>' if rel <= schiene.GRENZE_SCHNITT else
               '<span class="status s-offen">Über dem Schnitt</span>' if rel <= schiene.GRENZE_HOCH else '<span class="status s-nein">Weit über dem Schnitt</span>')
-        pf = t["je"].get(schl)
+        pg = schiene.prognose(con, objs, liste, schl)
+        ih = ('<span class="status s-ok">Gedeckt</span>' if not pg["sinken"] else f'<span class="status s-nein">{len(pg["sinken"])} sinken</span>')
         zeilen.append([f'<a href="{PFAD}teilstaaten/{esc(schl)}/">{esc("Reichsunmittelbare Territorien" if schl == "reich" else x["name"])}</a>',
-                       mark_kurz(x["eingezahlt"]), mark_kurz(x["anspruch"]), mark_kurz(x["pflicht"]), mark_kurz(x["ergaenzung"]),
-                       _quote(x["quote"]), (_pz(rel) if rel is not None else "–"), st,
-                       (_pflicht_status(pf, t["aktiv"]) if pf else "–")])
-    zeitraum = ("Prognose für einen Monat nach dem geltenden Haushalt (es gab noch keinen Monatslauf)" if inv["_prognose"]
-                else "seit dem ersten Monatslauf")
+                       mark_kurz(x["eingezahlt"]), mark_kurz(x["guthaben"]), mark_kurz(x["eigene"]), mark_kurz(x["ergaenzung"]),
+                       _quote(x["quote"]), (_pz(rel) if rel is not None else "–"), st, ih])
+    zeitraum = ("Prognose für einen Monat nach dem geltenden Haushalt (es gab noch keinen Monatslauf)" if inv["_prognose"] else "seit dem ersten Monatslauf")
     inhalt = (_kopf("Investitionen der Teilstaaten", "Reichsbehörde für das Verkehrswesen · Was jeder Haushalt einzahlt und was in ihn zurückfließt", "landmark")
               + amt.meldung(request)
               + f'<p class="text">Eingezahlt ist der Etat „Transportwesen“, der in den Fonds geflossen ist. Zurück fließt, was das eigene Netz braucht '
-                f'(Anspruch: Unterhalt und die anteilige Modernisierungspflicht – egal, wann der Teilstaat sie erledigt), dazu die Ergänzungen der Reichsbehörde. '
-                f'Zeitraum: {esc(zeitraum)}. Schnitt der Teilstaaten: '
+                f'(Anspruch: seine Instandhaltung), dazu die Ergänzungen der Reichsbehörde. Zeitraum: {esc(zeitraum)}. Schnitt der Teilstaaten: '
                 f'<b>{_quote(schnitt)}</b> je eingezahlter Krone. Eine Ergänzung gilt bis {round(schiene.GRENZE_SCHNITT * 100)} % des Schnitts als verhältnismäßig.</p>'
-              + amt.tabelle(["Haushalt", "Eingezahlt", "Anspruch", "Modernisiert", "Ergänzungen", "Rückfluss je Kr", "Im Vergleich", "Bewertung",
-                             "Pflicht " + t["turnus"]], zeilen))
+              + amt.tabelle(["Haushalt", "Eingezahlt", "Guthaben", "Eigene Modern.", "Ergänzungen", "Rückfluss je Kr", "Im Vergleich", "Bewertung",
+                             "Nächste Instandhaltung"], zeilen))
     return _seite(request, "Teilstaaten", "v-ts", inhalt)
 
 
 @_zugang
 async def teilstaat_seite(request):
+    import aufkommen
+    import schatzamt as sa
     con = request.app["db"]
-    k = request["konto"]
     schl = request.match_info["schl"]
     s = schiene.einstellungen(con)
     objs = schiene.objekte(con, s)
@@ -802,39 +825,41 @@ async def teilstaat_seite(request):
     if not eigene:
         raise web.HTTPNotFound(text="Kein Schienennetz in diesem Haushalt.")
     inv = schiene.investitionen(con, s, objs)
-    x = inv.get(schl) or {"name": eigene[0]["staat"], "eingezahlt": 0, "unterhalt": 0, "anspruch": 0, "pflicht": 0, "ergaenzung": 0, "rueckfluss": 0,
-                          "quote": None, "verfall": 0}
+    x = inv.get(schl) or {"name": eigene[0]["staat"], "eingezahlt": 0, "unterhalt": 0, "anspruch": 0, "eigene": 0, "ergaenzung": 0, "rueckfluss": 0,
+                          "quote": None, "guthaben": 0}
     name = "Reichsunmittelbare Territorien" if schl == "reich" else eigene[0]["staat"]
-    t = schiene.turnus_stand(con, s, objs, schl)
-    kz = [("Eingezahlt", mark_kurz(x["eingezahlt"])), ("Anspruch (Unterhalt + Pflicht)", mark_kurz(x["anspruch"])), ("Pflicht schon modernisiert", mark_kurz(x["pflicht"])),
+    pg = schiene.prognose(con, objs, aufkommen.berechnen(con), schl)
+    kz = [("Eingezahlt", mark_kurz(x["eingezahlt"])), ("Guthaben im Fonds", mark_kurz(x["guthaben"])), ("Eigene Modernisierungen", mark_kurz(x["eigene"])),
           ("Ergänzungen der Reichsbehörde", mark_kurz(x["ergaenzung"])), ("Rückfluss je eingezahlter Krone", _quote(x["quote"])),
           ("Schnitt der Teilstaaten", _quote(inv["_schnitt"])), ("Netzzustand", f'{round(schiene.netzindex(eigene))} / 100')]
     v0 = schiene.verhaeltnis(inv, schl, 0)
-    marode = [o for o in eigene if o["stufe"] == "marode"]
+    schlecht = [o for o in eigene if o["zustand"] <= 1]
     beispiele = []
-    for betrag in sorted({sum(o["mod_kosten"] for o in marode), max((o["mod_kosten"] for o in eigene), default=0), int(x["eingezahlt"] * 0.25)} - {0}):
+    for betrag in sorted({sum(o["mod_kosten"] for o in schlecht), max((o["mod_kosten"] for o in eigene), default=0), int(x["eingezahlt"] * 0.25)} - {0}):
         v = schiene.verhaeltnis(inv, schl, betrag)
         if v.get("rel") is not None:
             beispiele.append([mark_kurz(betrag), _quote(v["quote_nach"]), _pz(v["rel"]),
                               {"ok": '<span class="status s-ok">Verhältnismäßig</span>', "hoch": '<span class="status s-offen">Über dem Schnitt</span>',
                                "zu_hoch": '<span class="status s-nein">Unverhältnismäßig</span>'}[v["stufe"]]])
-    pf = (f'<p class="text">{esc(t["text"])}: Pflicht {mark(t["pflicht"])}, Übertrag {mark(t["uebertrag"])}, modernisiert {mark(t["bezahlt"])}, '
-          f'<b>offen {mark(t["offen"])}</b> bis {t["ende"].strftime("%d.%m.%Y")}.</p>' if t["aktiv"] else
-          f'<p class="text">Die Modernisierungspflicht beginnt mit dem {esc(t["text"])}.</p>')
+    ih = (f'<p class="text">{esc(sa._monatsname(pg["periode"]))}: Bedarf {mark(pg["bedarf"])}, verfügbar {mark(pg["verfuegbar"])} '
+          f'(Guthaben {mark(pg["guthaben"])} + Transportetat {mark(pg["zufluss"])}). '
+          + (f'<b class="sv-rot">{len(pg["sinken"])} Anlagen sinken voraussichtlich um eine Stufe.</b>' if pg["sinken"] else '<b class="sv-ok">Gedeckt.</b>') + '</p>')
     km = sum(o["km"] for o in eigene if o["art"] == "strecke")
+    st_txt = ", ".join(f'{sum(1 for o in eigene if o["stufe"] == st)} {n.lower()}' for _, st, n, _ in schiene.STUFEN)
     inhalt = (_kopf(name, "Investitionen und Netz · Ergänzungen der Reichsbehörde", "landmark") + amt.meldung(request)
               + f'<div class="kennzahlen">{"".join(f"<div><b>{esc(v)}</b>{esc(t_)}</div>" for t_, v in kz)}</div>'
               + (f'<div class="warnung">{esc(v0["text"])}</div>' if v0.get("stufe") in ("hoch", "zu_hoch") else
                  f'<div class="hinweis">{esc(v0["text"])}</div>' if v0.get("text") else "")
-              + "<h2>Modernisierungspflicht</h2>" + pf
+              + "<h2>Nächste Instandhaltung</h2>" + ih
+              + "<h2>Wirkungen des Netzes</h2>" + _wirk_html(eigene, s)
               + (("<h2>Was wäre eine Ergänzung?</h2><p class=\"text\">So verändert eine Ergänzung den Rückfluss je eingezahlter Krone:</p>"
                   + amt.tabelle(["Ergänzung", "Rückfluss je Kr danach", "Im Vergleich zum Schnitt", "Bewertung"], beispiele)) if beispiele and schl != "reich" else "")
-              + f'<h2>Netz</h2><p class="text">{_zahl(km)} km Strecke, {sum(o["art"] == "anker" for o in eigene)} Ankerbahnhöfe, '
-                f'{sum(o["art"] == "umschlag" for o in eigene)} Umschlagbahnhöfe; davon marode: {len(marode)} Anlagen ({mark_kurz(sum(o["mod_kosten"] for o in marode))} zu modernisieren).</p>'
+              + f'<h2>Netz</h2><p class="text">{_zahl(km)} km Strecke, {sum(o["art"] == "anker" for o in eigene)} Personenbahnhöfe, '
+                f'{sum(o["art"] == "umschlag" for o in eigene)} Güterbahnhöfe; Anlagen: {esc(st_txt)}.</p>'
               + f'<p><a class="btn" href="{PFAD}schiene/strecken/?{urlencode({"staat": schl})}">{ic("route")}Strecken auswählen</a> '
                 f'<a class="btn zweit" href="{PFAD}schiene/bahnhoefe/?{urlencode({"staat": schl})}">{ic("building")}Bahnhöfe auswählen</a> '
                 f'<a class="btn zweit" href="{PFAD}schiene/?staat={esc(schl)}">{ic("map")}Auf der Netzkarte</a></p>'
-              + "<h2>Quartale</h2>" + _quartal_tabelle(con, schl) + "<h2>Modernisierungen</h2>" + _mod_verlauf(con, schl, 50))
+              + "<h2>Instandhaltungen</h2>" + _ih_tabelle(con, schl) + "<h2>Modernisierungen</h2>" + _mod_verlauf(con, schl, 50))
     return _seite(request, name, "v-ts", inhalt)
 
 
@@ -846,20 +871,22 @@ TS_POST = "/schatzamt/teilstaat/verkehr/modernisieren"
 def ts_zeile(con, schl):
     """Zeile für „Auf einen Blick“ (Mein Teilstaat): (Klasse, Text, Zusatz) oder None."""
     try:
-        t = schiene.turnus_stand(con, schl=schl)
+        import aufkommen
+        import schatzamt as sa
+        objs = schiene.objekte(con)
+        if not any(o["schl"] == schl for o in objs):
+            return None
+        pg = schiene.prognose(con, objs, aufkommen.berechnen(con), schl)
+        unb = sum(1 for o in objs if o["schl"] == schl and o["zustand"] == 0)
     except Exception:
-        log.exception("Verkehr: Turnus")
+        log.exception("Verkehr: Prognose")
         return None
-    if not t["aktiv"] or not t["soll"]:
-        return None
-    if t["offen"] <= 0:
-        return ("ok", f"<b>Schienennetz:</b> Modernisierungspflicht für das {esc(t['text'])} erfüllt.", "")
-    from datetime import date
-    knapp = (t["ende"] - date.today()).days <= 31
-    return ("warn" if (knapp or t["uebertrag"]) else "",
-            f"<b>Schienennetz:</b> Modernisierungspflicht – noch {esc(mark(t['offen']))} offen bis {t['ende'].strftime('%d.%m.%Y')}.",
-            ("Darin ist ein Rückstand aus dem Vorquartal: Das Netz verfällt schneller. " if t["uebertrag"] else "")
-            + "Bezahlt wird aus dem Fonds für das Transportwesen; was offen bleibt, kommt auf das nächste Quartal oben drauf.")
+    monat = esc(sa._monatsname(pg["periode"]))
+    zus = f" {unb} Anlagen sind unbenutzbar und schaden Wirtschaft und Zufriedenheit drastisch." if unb else ""
+    if pg["sinken"]:
+        return ("warn", f"<b>Schienennetz:</b> Ihr Transportetat reicht nicht für die Instandhaltung ({monat}) – {len(pg['sinken'])} Anlagen sinken um eine Stufe.",
+                f"Bedarf {esc(mark(pg['bedarf']))}, verfügbar {esc(mark(pg['verfuegbar']))}. Abhilfe: den Etat „Transportwesen“ erhöhen." + zus)
+    return ("warn" if unb else "ok", f"<b>Schienennetz:</b> Die Instandhaltung ({monat}) ist gedeckt.", zus.strip())
 
 
 def ts_markierung(con, schl):
@@ -868,63 +895,53 @@ def ts_markierung(con, schl):
 
 
 def ts_rumpf(request, k, con, sid, liste=None):
-    """Abschnitt „Verkehr“ im Reiter Land: eigenes Schienennetz, Beitrag, Fairness, Modernisierungspflicht (selbst auslösen, Geld aus dem Fonds)."""
+    """Abschnitt „Verkehr“ im Reiter Land: eigenes Schienennetz, Guthaben, Instandhaltung, Wirkungen, Modernisieren aus dem eigenen Guthaben."""
     import etatplan
+    import schatzamt as sa
     schl = "ts-" + sid
     s = schiene.einstellungen(con)
     alle = schiene.objekte(con, s)
-    objs = sorted((o for o in alle if o["schl"] == schl), key=lambda o: o["zustand"])
+    objs = sorted((o for o in alle if o["schl"] == schl), key=lambda o: (o["zustand"], schiene.RANG.get(schiene._art(o), 9)))
     if not objs:
         return '<h2>Verkehr</h2><p class="sa-hinweis">In diesem Teilstaat liegt kein Schienennetz des Reiches.</p>'
-    t = schiene.turnus_stand(con, s, alle, schl)
-    f = schiene.fonds(con)
-    darf = etatplan.darf_aendern(con, k, schl, "verkehr")
     if liste is None:
         import aufkommen
         liste = aufkommen.berechnen(con)
-    bew = schiene.bewertung(con, liste, s, alle)
-    z = next((z for z in bew["zeilen"] if z["schl"] == schl), None)
+    darf = etatplan.darf_aendern(con, k, schl, "verkehr")
+    pg = schiene.prognose(con, alle, liste, schl)
+    gh = pg["guthaben"]
+    beitrag = schiene.beitraege(liste).get(schl, ("", 0))[1]
     km = sum(o["km"] for o in objs if o["art"] == "strecke")
-    unterhalt = sum(o["unterhalt"] for o in objs)
-    kz = [("Streckennetz", f"{_zahl(km)} km"), ("Anker- / Umschlagbahnhöfe", f'{sum(o["art"] == "anker" for o in objs)} / {sum(o["art"] == "umschlag" for o in objs)}'),
-          ("Zustand", f"{round(schiene.netzindex(objs))} / 100"), ("Unterhalt je Monat (aus dem Fonds)", mark_kurz(unterhalt)),
-          ("Ihr Transportetat je Monat (in den Fonds)", mark_kurz(z["beitrag"]) if z else "–")]
-    if z and z["verhaeltnis"] is not None:
-        kz.append(("Im Vergleich zum Schnitt", _pz(z["verhaeltnis"])))
+    monat = esc(sa._monatsname(pg["periode"]))
+    kz = [("Streckennetz", f"{_zahl(km)} km"), ("Personen- / Güterbahnhöfe", f'{sum(o["art"] == "anker" for o in objs)} / {sum(o["art"] == "umschlag" for o in objs)}'),
+          ("Netzzustand", f"{round(schiene.netzindex(objs))} / 100"), ("Ihr Guthaben im Fonds", mark_kurz(gh)),
+          ("Ihr Transportetat je Monat", mark_kurz(beitrag)), ("Instandhaltung je Quartal", mark_kurz(pg["bedarf"]))]
+    zaehl = " · ".join(f'<span style="color:{f_}">■</span> {sum(1 for o in objs if o["stufe"] == st)} {esc(n.lower())}' for _, st, n, f_ in schiene.STUFEN)
     teile = [f'<h2>{ic("train-front")} Verkehr · Schienennetz</h2>',
-             '<p class="az">Ihr Etat „Transportwesen“ fließt jeden Monat in den gemeinsamen Fonds für das Transportwesen des Reiches. Daraus wird der Unterhalt '
-             'Ihres Netzes automatisch bezahlt. Die regelmäßige Modernisierung übernimmt der Teilstaat selbst: Jedes Quartal muss er Anlagen im Wert von '
-             f'{_zahl(float(s["pflicht"]), 1)} % seines Netzes modernisieren – bezahlt ebenfalls aus dem Fonds.</p>',
-             f'<div class="kennzahlen">{"".join(f"<div><b>{esc(v)}</b>{esc(t_)}</div>" for t_, v in kz)}</div>']
-    if z and z["verfall"] > 0:
-        teile.append(f'<div class="warnung"><b>Zu geringer Beitrag.</b> Im Verhältnis zu seinem Netz zahlt der Teilstaat nur {_pz(z["verhaeltnis"])} des Schnitts '
-                     f'aller Teilstaaten ein. Wer sich auf Kosten der anderen ausruht, dessen Infrastruktur verfällt schneller: '
-                     f'−{_zahl(z["verfall"], 1)} Zustandspunkte im Monat zusätzlich. Abhilfe: den Etat „Transportwesen“ erhöhen.</div>')
-    if t["aktiv"]:
-        fort = min(1.0, t["bezahlt"] / t["soll"]) if t["soll"] else 1.0
-        teile.append(f'<h3>Modernisierungspflicht · {esc(t["text"])}</h3><div class="kennzahlen"><div><b>{mark_kurz(t["pflicht"])}</b>Pflicht</div>'
-                     f'<div><b>{mark_kurz(t["uebertrag"])}</b>Übertrag (Rückstand)</div><div><b>{mark_kurz(t["bezahlt"])}</b>Schon modernisiert</div>'
-                     f'<div><b>{mark_kurz(t["offen"])}</b>Offen bis {t["ende"].strftime("%d.%m.%Y")}</div></div>'
-                     f'<div class="sv-fort"><i style="width:{fort * 100:.1f}%"></i></div>')
-        if t["uebertrag"]:
-            teile.append('<div class="warnung">Aus dem Vorquartal ist Pflicht offen geblieben. Solange der Rückstand besteht, verfällt Ihr Netz schneller.</div>')
+             '<p class="az">Ihr Etat „Transportwesen“ fließt jeden Monat in den Fonds für das Transportwesen des Reiches und wird dort Ihrem Guthaben '
+             'gutgeschrieben. Alle drei Monate wird daraus die Instandhaltung Ihres Netzes bezahlt. Reicht das Guthaben nicht, sinken Anlagen um eine Stufe '
+             '(modern → gemäßigt → marode → unbenutzbar). Modernisieren hebt eine Anlage wieder auf „modern“, ebenfalls aus Ihrem Guthaben.</p>',
+             f'<div class="kennzahlen">{"".join(f"<div><b>{esc(v)}</b>{esc(t_)}</div>" for t_, v in kz)}</div><p class="az">Anlagen: {zaehl}</p>']
+    if pg["sinken"]:
+        teile.append(f'<div class="warnung"><b>Die Instandhaltung im {monat} ist nicht gedeckt.</b> Bedarf {mark(pg["bedarf"])}, verfügbar voraussichtlich '
+                     f'{mark(pg["verfuegbar"])} (Guthaben + {pg["monate"]} × Transportetat). {len(pg["sinken"])} Anlagen sinken dann um eine Stufe – '
+                     f'zuerst die weniger wichtigen. Abhilfe: den Etat „Transportwesen“ erhöhen.</div>')
     else:
-        teile.append(f'<div class="hinweis">Die Modernisierungspflicht beginnt mit dem {esc(t["text"])}: Dann sind je Quartal '
-                     f'{mark(sum(o["pflicht"] for o in objs))} fällig.</div>')
-    kann = darf and t["aktiv"] and t["offen"] > 0
+        teile.append(f'<div class="hinweis">Die Instandhaltung im {monat} ist gedeckt (Bedarf {mark(pg["bedarf"])}, verfügbar voraussichtlich {mark(pg["verfuegbar"])}).</div>')
+    teile.append("<h3>Wirkungen Ihres Netzes</h3>" + _wirk_html(objs, s)
+                 + '<p class="sa-hinweis">Moderne Strecken stärken Wirtschaft und Zufriedenheit, marode schwächen sie, unbenutzbare drastisch (auch die Industrie). '
+                   'Personenbahnhöfe wirken nur auf die Zufriedenheit, Güterbahnhöfe nur auf die Wirtschaft. Gemäßigt wirkt nicht.</p>')
+    frei = max(0, gh - pg["bedarf"]) if pg["monate"] <= 1 else gh
+    kann = darf and gh > 0
     weiter = f"/schatzamt/teilstaat/land/?ziel={schl}#verkehr"
     if kann:
-        vor, summe = schiene.vorschlag(objs, t["offen"])
-        ok = f["saldo"] >= summe
-        teile.append(f'<form method="post" action="{TS_POST}" onsubmit="return confirm(\'Vorschlag für {mark_kurz(summe)} aus dem Fonds modernisieren?\')">'
-                     f'<input type="hidden" name="csrf" value="{esc(request["csrf"])}"><input type="hidden" name="ziel" value="{schl}">'
-                     f'<input type="hidden" name="weiter" value="{esc(weiter)}">' + "".join(f'<input type="hidden" name="ids" value="{esc(o["id"])}">' for o in vor)
-                     + f'<p><button class="btn" type="submit"{"" if ok else " disabled"}>{ic("wrench")}Vorschlag modernisieren: {len(vor)} '
-                       f'{"Anlage" if len(vor) == 1 else "Anlagen"} für {mark_kurz(summe)}</button> <span class="az">Marode zuerst, wichtige Strecken vorn.</span>'
-                     + ("" if ok else ' <span class="sv-rot">Der Fonds reicht zurzeit nicht.</span>') + "</p></form>")
-    elif darf and t["aktiv"]:
-        teile.append('<p class="sa-hinweis">Die Pflicht dieses Quartals ist erfüllt. Weitere Modernisierungen veranlasst bei Bedarf die Reichsbehörde für das '
-                     'Verkehrswesen.</p>')
+        vor, summe = schiene.vorschlag(objs, frei)
+        if vor:
+            teile.append(f'<form method="post" action="{TS_POST}" onsubmit="return confirm(\'Vorschlag für {mark_kurz(summe)} aus Ihrem Guthaben modernisieren?\')">'
+                         f'<input type="hidden" name="csrf" value="{esc(request["csrf"])}"><input type="hidden" name="ziel" value="{schl}">'
+                         f'<input type="hidden" name="weiter" value="{esc(weiter)}">' + "".join(f'<input type="hidden" name="ids" value="{esc(o["id"])}">' for o in vor)
+                         + f'<p><button class="btn" type="submit">{ic("wrench")}Vorschlag modernisieren: {len(vor)} {"Anlage" if len(vor) == 1 else "Anlagen"} '
+                           f'für {mark_kurz(summe)}</button> <span class="az">Unbenutzbare und marode zuerst; die nächste Instandhaltung bleibt gedeckt.</span></p></form>')
     alle_zeigen = request.query.get("sv") == "alle"
     zeig = objs if alle_zeigen else objs[:40]
     zeilen = []
@@ -932,18 +949,23 @@ def ts_rumpf(request, k, con, sid, liste=None):
         box = ([f'<input type="checkbox" name="ids" value="{esc(o["id"])}" data-k="{o["mod_kosten"]}" data-s="{schl}" aria-label="Auswählen">'
                 if o["mod_kosten"] > 0 else ""] if kann else [])
         zeilen.append(box + [esc(o["n"]), esc(_ksym(o)), (_zahl(o["km"], 1) + " km") if o["art"] == "strecke" else "–", _zustand_html(o["zustand"]),
-                             mark_kurz(o["unterhalt"]), mark_kurz(o["mod_kosten"]) if o["mod_kosten"] else "–"])
-    tab = amt.tabelle(([""] if kann else []) + ["Anlage", "Art", "Länge", "Zustand", "Unterhalt / Monat", "Modernisieren"], zeilen)
+                             mark_kurz(o["instandhaltung"]), mark_kurz(o["mod_kosten"]) if o["mod_kosten"] else "–"])
+    tab = amt.tabelle(([""] if kann else []) + ["Anlage", "Art", "Länge", "Zustand", "Instandhaltung / Quartal", "Modernisieren"], zeilen)
     if kann:
-        tab = auswahl_form(TS_POST, request["csrf"], weiter, tab, f["saldo"], offen=t["offen"], ziel=schl, knopf="Auswahl modernisieren")
+        tab = auswahl_form(TS_POST, request["csrf"], weiter, tab, schiene.fonds(con)["saldo"], offen=gh, ziel=schl, knopf="Auswahl modernisieren",
+                           grenze="Ihr Guthaben")
     # eigener Block: Das Schatzamt macht aus „Überschrift + Formular mit Feldern“ sonst ein Dialogfenster (rp_glas.sheets_js)
     teile.append(f'<h3>Anlagen ({"alle " + str(len(objs)) if alle_zeigen else "die 40 schlechtesten von " + str(len(objs))})</h3><div class="sv-liste">{tab}</div>')
     if not alle_zeigen and len(objs) > 40:
         teile.append(f'<p><a href="/schatzamt/teilstaat/land/?ziel={schl}&sv=alle#verkehr">Alle {len(objs)} Anlagen zeigen</a></p>')
-    namen = {"pflicht": "Pflicht", "ergaenzung": "Ergänzung der Reichsbehörde"}
-    zm = [[amt.zeit_lesbar(m["zeit"]), esc(m["name"]), namen.get(m["rolle"], m["rolle"]), f'{round(m["zustand_vor"])} → 100', mark(m["kosten"]), esc(m["autor_name"])]
+    zi = [[esc(schiene.quartal_text(r_["turnus"])), mark(r_["bedarf"]), mark(r_["bezahlt"]),
+           '<span class="sv-ok">vollständig</span>' if not r_["gesunken"] else f'<span class="sv-rot">{r_["gesunken"]} Anlagen gesunken</span>']
+          for r_ in con.execute("SELECT * FROM sv_instandhaltung WHERE schl=? ORDER BY turnus DESC LIMIT 8", (schl,))]
+    teile.append("<h3>Bisherige Instandhaltungen</h3>" + amt.tabelle(["Quartal", "Bedarf", "Bezahlt", "Ergebnis"], zi, "Noch keine Instandhaltung."))
+    namen = {"pflicht": "Eigene", "modernisierung": "Eigene", "ergaenzung": "Ergänzung der Reichsbehörde"}
+    zm = [[amt.zeit_lesbar(m["zeit"]), esc(m["name"]), namen.get(m["rolle"], m["rolle"]), mark(m["kosten"]), esc(m["autor_name"])]
           for m in con.execute("SELECT * FROM sv_modernisierungen WHERE schl=? ORDER BY id DESC LIMIT 20", (schl,))]
-    teile.append("<h3>Zuletzt modernisiert</h3>" + amt.tabelle(["Zeit", "Anlage", "Art", "Zustand", "Kosten", "Veranlasst von"], zm, "Noch nichts modernisiert."))
+    teile.append("<h3>Zuletzt modernisiert</h3>" + amt.tabelle(["Zeit", "Anlage", "Art", "Kosten", "Veranlasst von"], zm, "Noch nichts modernisiert."))
     return CSS + "".join(teile)
 
 
@@ -957,31 +979,36 @@ async def ts_modernisieren(request):
     con = request.app["db"]
     schl = str(form.get("ziel", ""))
     if not schl.startswith("ts-") or not etatplan.darf_aendern(con, k, schl, "verkehr"):
-        raise web.HTTPForbidden(text="Die Pflichtmodernisierung löst der Regent aus oder wer dafür die Befugnis „Verkehr bearbeiten“ hat.")
+        raise web.HTTPForbidden(text="Modernisieren darf der Regent oder wer dafür die Befugnis „Verkehr bearbeiten“ hat.")
     back = f"/schatzamt/teilstaat/land/?ziel={schl}#verkehr"
     try:
         n, summe = schiene.modernisieren(con, k, form.getall("ids", []), schl=schl)
     except geld.Fehler as e:
         con.rollback()
         sa.weiter(back, str(e), True)
-    sa.weiter(back, f"{n} {'Anlage' if n == 1 else 'Anlagen'} für {mark(summe)} aus dem Fonds modernisiert.")
+    sa.weiter(back, f"{n} {'Anlage' if n == 1 else 'Anlagen'} für {mark(summe)} aus Ihrem Guthaben modernisiert.")
 
 
 # ---------------------------------------------------------------- Regeln und Sätze
 
 SATZ_NAMEN = [("wert_hs", "Wert je km Schnellfahrstrecke", "Kr"), ("wert_haupt", "Wert je km Hauptstrecke", "Kr"), ("wert_gueter", "Wert je km Güterstrecke", "Kr"),
-              ("wert_neben", "Wert je km Nebenstrecke", "Kr"), ("wert_anker", "Wert je Ankerbahnhof", "Kr"), ("wert_umschlag", "Wert je Umschlagbahnhof", "Kr"),
-              ("unterhalt", "Unterhalt je Monat", "% des Werts"), ("pflicht", "Modernisierungspflicht je Quartal", "% des Werts"),
-              ("modernisierung", "Kosten einer Modernisierung von Zustand 0", "% des Werts"),
-              ("alterung_hs", "Alterung Schnellfahrstrecke", "Pkt./Monat"), ("alterung_haupt", "Alterung Hauptstrecke", "Pkt./Monat"),
-              ("alterung_gueter", "Alterung Güterstrecke", "Pkt./Monat"), ("alterung_neben", "Alterung Nebenstrecke", "Pkt./Monat"),
-              ("alterung_anker", "Alterung Ankerbahnhof", "Pkt./Monat"), ("alterung_umschlag", "Alterung Umschlagbahnhof", "Pkt./Monat"),
-              ("verfall_unterhalt", "Zusätzlicher Verfall, wenn der Unterhalt fehlt (ganz)", "Pkt./Monat"),
-              ("verfall_fair", "Zusätzlicher Verfall bei zu geringem Beitrag (höchstens)", "Pkt./Monat"),
-              ("verfall_rueckstand", "Zusätzlicher Verfall bei Modernisierungsrückstand (höchstens)", "Pkt./Monat"),
-              ("fair_schwelle", "Fairness: Verfall unter … des Schnitts", "%"), ("fair_voll", "Fairness: voller Verfall ab … des Schnitts", "%"),
-              ("netz_neutral", "Netzzustand ohne Wirkung", "Punkte"), ("netz_staerke", "Wirkung je Punkt Netzzustand auf das Transportniveau", "Punkte"),
-              ("wirk_max", "Transportniveau bei Wirksamkeit 0", "−Punkte"), ("start_turnus", "Erstes Pflichtquartal", "JJJJ-Qn")]
+              ("wert_neben", "Wert je km Nebenstrecke", "Kr"), ("wert_anker", "Wert je Personenbahnhof", "Kr"), ("wert_umschlag", "Wert je Güterbahnhof", "Kr"),
+              ("instandhaltung", "Instandhaltung je Quartal", "% des Werts"),
+              ("mod_gemaessigt", "Modernisieren von gemäßigt", "% des Werts"), ("mod_marode", "Modernisieren von marode", "% des Werts"),
+              ("mod_unbenutzbar", "Modernisieren von unbenutzbar", "% des Werts"),
+              ("s_kopf_modern", "Strecken modern → Wirtschaft", "% BIP pro Kopf"), ("s_kopf_marode", "Strecken marode → Wirtschaft", "% BIP pro Kopf"),
+              ("s_kopf_unbenutzbar", "Strecken unbenutzbar → Wirtschaft", "% BIP pro Kopf"),
+              ("s_zuf_modern", "Strecken modern → Zufriedenheit", "Punkte"), ("s_zuf_marode", "Strecken marode → Zufriedenheit", "Punkte"),
+              ("s_zuf_unbenutzbar", "Strecken unbenutzbar → Zufriedenheit", "Punkte"), ("s_ind_unbenutzbar", "Strecken unbenutzbar → Industrieniveau", "Punkte"),
+              ("s_trans_modern", "Strecken modern → Transportniveau", "Punkte"), ("s_trans_marode", "Strecken marode → Transportniveau", "Punkte"),
+              ("s_trans_unbenutzbar", "Strecken unbenutzbar → Transportniveau", "Punkte"),
+              ("p_zuf_modern", "Personenbahnhöfe modern → Zufriedenheit", "Punkte"), ("p_zuf_marode", "Personenbahnhöfe marode → Zufriedenheit", "Punkte"),
+              ("p_zuf_unbenutzbar", "Personenbahnhöfe unbenutzbar → Zufriedenheit", "Punkte"),
+              ("g_kopf_modern", "Güterbahnhöfe modern → Wirtschaft", "% BIP pro Kopf"), ("g_kopf_marode", "Güterbahnhöfe marode → Wirtschaft", "% BIP pro Kopf"),
+              ("g_kopf_unbenutzbar", "Güterbahnhöfe unbenutzbar → Wirtschaft", "% BIP pro Kopf"),
+              ("g_ind_modern", "Güterbahnhöfe modern → Industrieniveau", "Punkte"), ("g_ind_marode", "Güterbahnhöfe marode → Industrieniveau", "Punkte"),
+              ("g_ind_unbenutzbar", "Güterbahnhöfe unbenutzbar → Industrieniveau", "Punkte"),
+              ("wirk_max", "Transportniveau bei Wirksamkeit 0 (Reich deckt seinen Bedarf nicht)", "−Punkte")]
 
 
 @_zugang
@@ -991,29 +1018,28 @@ async def regeln_seite(request):
     s = schiene.einstellungen(con)
     regeln = f"""<h2>So funktioniert es</h2><div class="text">
 <p><b>Fonds für das Transportwesen.</b> Beim Haushaltslauf des Schatzamts (einmal im Monat) fließt der Etat „Transportwesen“ jedes Teilstaats und des Reiches in eine
-gemeinsame Kasse. Daraus bezahlt die Reichsbehörde den Unterhalt und die Modernisierung der Verkehrswege. Was nicht ausgegeben wird, spart der Fonds an.</p>
-<p><b>Netz.</b> Strecken (Schnellfahr-, Haupt-, Güter- und Nebenstrecken), Ankerbahnhöfe (Hauptbahnhöfe und Verkehrsknoten) und Umschlagbahnhöfe (Rangier- und
-Güterbahnhöfe, Terminals) haben je einen Zustand von 0 bis 100: <b>modern</b> ab 70, <b>gemäßigt</b> ab 40, darunter <b>marode</b>. Jede Anlage altert jeden Monat ein wenig.</p>
-<p><b>Unterhalt.</b> Jeden Monat {_zahl(float(s["unterhalt"]), 2)} % des Werts einer Anlage. Er wird beim monatlichen Haushaltslauf automatisch aus dem Fonds
-bezahlt. Reicht der Fonds dafür nicht, verfällt das ganze Netz schneller.</p>
-<p><b>Modernisierung.</b> Modernisieren setzt eine Anlage auf Zustand 100 und kostet umso mehr, je schlechter sie ist. Die regelmäßige Modernisierung übernimmt
-jeder Teilstaat selbst (Schatzamt → Mein Teilstaat → Land → Verkehr): Jedes Kalenderquartal muss er Anlagen seines eigenen Netzes im Wert von
-{_zahl(float(s["pflicht"]), 1)} % des Netzwerts modernisieren. Bezahlt wird aus dem Fonds, höchstens bis zur offenen Pflicht. Was im Quartal nicht erledigt wird,
-kommt auf das nächste Quartal oben drauf; solange ein Rückstand besteht, verfällt das Netz dieses Teilstaats zusätzlich. Die Pflicht der Reichsunmittelbaren
-Territorien erfüllt die Reichsbehörde.</p>
-<p><b>Ergänzungen.</b> Darüber hinaus kann der Generaldirektor in jedem Teilstaat aus dem Fonds modernisieren. Dabei sieht er, wie viel der Teilstaat eingezahlt hat
-und was ihm zusteht (Unterhalt und anteilige Pflicht seines Netzes) samt früheren Ergänzungen, und ob die Ergänzung im Vergleich zum Schnitt der Teilstaaten verhältnismäßig wäre
-(bis {round(schiene.GRENZE_SCHNITT * 100)} % des Schnitts; über {round(schiene.GRENZE_HOCH * 100)} % gilt sie als unverhältnismäßig).</p>
-<p><b>Fairness.</b> Für jeden Teilstaat wird verglichen, wie viel er im Verhältnis zu seiner eigenen Infrastruktur (Unterhalt und anteilige Pflicht) einzahlt, mit dem Schnitt
-aller Teilstaaten. Liegt er unter {s["fair_schwelle"]} % des Schnitts, verfällt seine Infrastruktur – nur in diesem Teilstaat – schneller, bis zu
-{_zahl(float(s["verfall_fair"]), 1)} Punkte im Monat (ab {s["fair_voll"]} % und weniger).</p>
-<p><b>Wirksamkeit.</b> Decken die Beiträge des ganzen Reiches den Bedarf nicht, wirkt das Transportwesen in allen Teilstaaten schwächer: Transportniveau und BIP pro Kopf
-sinken (siehe Entwicklung im Schatzamt). Auch der Zustand des eigenen Netzes wirkt auf das Transportniveau eines Teilstaats.</p>
-<p><b>Daten.</b> Das Netz stammt aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL); der Startzustand der Anlagen ist eine Annahme.</p></div>"""
+gemeinsame Kasse. Jeder Haushalt hat darin ein eigenes Guthaben. Was nicht ausgegeben wird, bleibt angespart.</p>
+<p><b>Zustand.</b> Jede Strecke, jeder Personenbahnhof (Hauptbahnhöfe, Verkehrsknoten) und jeder Güterbahnhof (Rangier-, Güterbahnhöfe, Terminals) hat eine von vier
+Stufen: <b>modern</b>, <b>gemäßigt</b>, <b>marode</b> oder <b>unbenutzbar</b>. Unbenutzbare Anlagen lassen sich reparieren (modernisieren).</p>
+<p><b>Instandhaltung alle drei Monate.</b> Beim Haushaltslauf für März, Juni, September und Dezember wird die Instandhaltung jedes Haushalts aus seinem Guthaben bezahlt
+({_zahl(float(s["instandhaltung"]), 1)} % des Werts jeder benutzbaren Anlage; das Geld geht in die Volkswirtschaft). Reicht das Guthaben, bleibt die Stufe. Reicht es nicht,
+sinken die Anlagen um eine Stufe – sind es nur Teile, werden die wichtigsten zuerst instand gehalten (Schnellfahrstrecken, Personenbahnhöfe, Hauptstrecken,
+Güterbahnhöfe, Güter- und Nebenstrecken). Das trifft nur den Haushalt, dessen Etat nicht reicht.</p>
+<p><b>Modernisierung.</b> Modernisieren hebt eine Anlage auf „modern“: von gemäßigt {s["mod_gemaessigt"]} %, von marode {s["mod_marode"]} %, von unbenutzbar
+{s["mod_unbenutzbar"]} % ihres Werts. Ein Teilstaat bezahlt aus seinem Guthaben (Schatzamt → Mein Teilstaat → Land → Verkehr), der Generaldirektor aus dem Guthaben
+des Reiches.</p>
+<p><b>Ergänzungen.</b> Modernisiert der Generaldirektor in einem Teilstaat, ist das eine Ergänzung. Dabei sieht er, wie viel der Teilstaat eingezahlt hat und was ihm
+zusteht, und ob die Ergänzung im Vergleich zum Schnitt der Teilstaaten verhältnismäßig wäre (bis {round(schiene.GRENZE_SCHNITT * 100)} % des Schnitts; über
+{round(schiene.GRENZE_HOCH * 100)} % gilt sie als unverhältnismäßig).</p>
+<p><b>Wirkungen.</b> Je größer der Anteil moderner Strecken eines Teilstaats (nach Wert), desto besser Wirtschaft und Zufriedenheit; gemäßigte wirken nicht, marode
+schaden, unbenutzbare schaden drastisch – auch der Industrie. Personenbahnhöfe wirken nach demselben Prinzip nur auf die Zufriedenheit, Güterbahnhöfe nur auf die
+Wirtschaft (BIP pro Kopf und Industrie). Die Sätze unten gelten bei einem Anteil von 100 %.</p>
+<p><b>Wirksamkeit.</b> Decken die Beiträge des ganzen Reiches den Bedarf nicht, wirkt das Transportwesen in allen Teilstaaten schwächer.</p>
+<p><b>Daten.</b> Das Netz stammt aus OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL); die Startstufen der Anlagen sind eine Annahme.</p></div>"""
     zeilen = []
     for schl, name, einheit in SATZ_NAMEN:
         w = s.get(schl)
-        anz = _zahl(float(w), 2 if isinstance(w, float) and float(w) % 1 else 0) if isinstance(w, (int, float)) else esc(str(w))
+        anz = (("−" if float(w) < 0 else "") + _zahl(abs(float(w)), 2 if isinstance(w, float) and float(w) % 1 else 0)) if isinstance(w, (int, float)) else esc(str(w))
         if darf_saetze(k):
             anz = f'<input name="{schl}" value="{esc(str(w))}" style="width:150px;font:inherit;padding:5px 8px;border:1px solid var(--linie);border-radius:7px">'
         zeilen.append([esc(name), anz, esc(einheit)])
@@ -1048,7 +1074,7 @@ async def saetze_speichern(request):
             v = float(roh.replace(".", "").replace(",", ".")) if schl.startswith("wert_") else float(roh.replace(",", "."))
         except ValueError:
             amt._umleiten(PFAD + "regeln/", f"{name}: keine Zahl.", True)
-        if v < 0:
+        if v < 0 and not schl[:2] in ("s_", "p_", "g_"):
             amt._umleiten(PFAD + "regeln/", f"{name}: darf nicht negativ sein.", True)
         neu[schl] = int(v) if schl.startswith("wert_") else v
     geld.einstellung_setzen(con, "verkehr", neu, k)
