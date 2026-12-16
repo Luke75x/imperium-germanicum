@@ -253,6 +253,54 @@ async def start(request):
     return _seite(request, "Übersicht", "v-start", inhalt)
 
 
+SAEUMIG_CSS = """<style>
+details.sv-saeumig{margin:6px 0 18px}details.sv-saeumig>summary{list-style:none;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+details.sv-saeumig>summary::-webkit-details-marker{display:none}
+details.sv-saeumig>summary .sv-zahl{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#c62828;color:#fff;font-size:12.5px;font-weight:700}
+details.sv-saeumig>summary .sv-zahl.null{background:#2e7d32}
+.sv-kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:14px 0 6px}
+.sv-kachel{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start;padding:14px 16px;border:1px solid var(--linie);border-left:4px solid #c62828;border-radius:12px;background:#fff}
+.sv-kachel.knapp{border-left-color:#d99a00}
+.sv-kachel img{width:64px;height:72px;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))}
+.sv-kachel .ohne{width:64px;height:72px;display:grid;place-items:center;border-radius:10px;background:#eef0f3;color:var(--grau);font-weight:700;font-size:20px}
+.sv-kachel b{display:block;font-size:15px;line-height:1.3;margin-bottom:4px}.sv-kachel p{margin:2px 0;font-size:13.5px;color:var(--grau)}
+.sv-kachel .gross{font-size:22px;font-weight:700;color:#c62828;line-height:1.1}.sv-kachel.knapp .gross{color:#b26a00}
+</style>"""
+
+
+def _saeumig_html(con, request):
+    """Knopf „Wer zahlt zu wenig?“ mit Kacheln (Wappen) der Teilstaaten unter der Fairness-Schwelle – nach den geltenden Etats."""
+    import wappen
+    s = schiene.einstellungen(con)
+    objs = schiene.objekte(con, s)
+    bew = _prognose(con, s, objs)
+    if not bew or not bew["referenz"]:
+        return ""
+    schwelle = float(s["fair_schwelle"]) / 100
+    zu_wenig = sorted((z for z in bew["zeilen"] if z["verfall"] > 0), key=lambda z: z["verhaeltnis"])
+    knapp = sorted((z for z in bew["zeilen"] if z["schl"] != "reich" and z["verhaeltnis"] is not None and not z["verfall"]
+                    and z["verhaeltnis"] < schwelle + 0.1), key=lambda z: z["verhaeltnis"])
+
+    def kachel(z, klasse=""):
+        sid = z["schl"][3:]
+        bild = (f'<img src="{wappen.URL}{wappen.datei(sid)}.png" alt="Wappen {esc(z["name"])}" loading="lazy">' if wappen.vorhanden(sid)
+                else f'<span class="ohne">{esc(z["name"][:1])}</span>')
+        fehlt = max(0, int(schwelle * bew["referenz"] * z["bedarf"]) - z["beitrag"])
+        return (f'<div class="sv-kachel {klasse}">{bild}<div><b>{esc(z["name"])}</b><span class="gross">{_pz(z["verhaeltnis"])}</span>'
+                f'<p>des Schnitts im Verhältnis zu seinem Netz</p><p>Zahlt {mark_kurz(z["beitrag"])} für ein Netz mit {mark_kurz(z["bedarf"])} Bedarf im Monat</p>'
+                + (f'<p class="sv-rot">Verfall −{_zahl(z["verfall"], 1)} Punkte im Monat · bis zur Schwelle fehlen {mark_kurz(fehlt)}</p>' if z["verfall"]
+                   else f'<p>Knapp über der Schwelle von {s["fair_schwelle"]}&nbsp;%</p>')
+                + f'<p><a href="{PFAD}teilstaaten/{esc(z["schl"])}/">Einzelheiten</a></p></div></div>')
+    inhalt = (f'<p class="text">Nach den geltenden Etats (nächster Haushaltslauf). Verglichen wird der Beitrag eines Teilstaats im Verhältnis zum Bedarf seines eigenen Netzes '
+              f'mit dem Schnitt aller Teilstaaten. Wer unter {s["fair_schwelle"]} % bleibt, ruht sich auf Kosten der anderen aus – sein Netz verfällt schneller.</p>'
+              + (f'<div class="sv-kacheln">{"".join(kachel(z) for z in zu_wenig)}</div>' if zu_wenig else
+                 '<div class="hinweis">Zurzeit zahlt kein Teilstaat zu wenig.</div>')
+              + (f'<h3>Knapp darüber</h3><div class="sv-kacheln">{"".join(kachel(z, "knapp") for z in knapp)}</div>' if knapp else ""))
+    offen = " open" if request.query.get("zeigen") == "saeumig" else ""
+    return (SAEUMIG_CSS + f'<details class="sv-saeumig" id="saeumig"{offen}><summary class="btn">{ic("triangle-alert")}Wer zahlt zu wenig?'
+            f'<span class="sv-zahl{" null" if not zu_wenig else ""}">{len(zu_wenig)}</span></summary>{inhalt}</details>')
+
+
 @_zugang
 async def fonds_seite(request):
     con = request.app["db"]
@@ -272,6 +320,7 @@ async def fonds_seite(request):
               f'<div><b>{mark_kurz(sum(l["unterhalt_bezahlt"] for l in laeufe))}</b>Unterhalt bezahlt</div></div>'
               + '<p class="text">In den Fonds fließt bei jedem Haushaltslauf der Etat „Transportwesen“ aller Teilstaaten und des Reiches. Daraus werden der Unterhalt '
                 'und die Modernisierung der Verkehrswege bezahlt. Was übrig bleibt, spart der Fonds an.</p>'
+              + _saeumig_html(con, request)
               + "<h2>Monatsläufe</h2>" + amt.tabelle(["Monat", "Zufluss", "Unterhalt", "Deckung", "Wirksamkeit", "Fonds danach", "Netzzustand"], zl,
                                                     "Noch kein Monat gebucht.")
               + "<h2>Buchungen</h2>" + amt.tabelle(["Zeit", "Zweck", "Art", "Betrag"], zb, "Noch keine Buchungen."))
