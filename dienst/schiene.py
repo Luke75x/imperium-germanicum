@@ -660,6 +660,22 @@ def wirkungen_liste(a, s):
     return out
 
 
+def bedarf_je(con):
+    """{schl: Instandhaltung je Monat (Heller)} – Richtwert des Transportwesens in der Etatplanung (aufkommen._berechnen), 60 s zwischengespeichert."""
+    c = _CACHE.get("bedarf")
+    if c and time.time() - c[0] < 60:
+        return c[1]
+    out = {}
+    try:
+        for o in objekte(con):
+            out[o["schl"]] = out.get(o["schl"], 0) + o["instandhaltung"]
+    except Exception:
+        log.exception("Schienennetz: Bedarf nicht berechenbar")
+    out = {k: v // 3 for k, v in out.items()}
+    _CACHE["bedarf"] = (time.time(), out)
+    return out
+
+
 def _lage(con):
     """{schl: anteile(...)} und letzte Wirksamkeit, 60 s zwischengespeichert (entwicklung rechnet bei jedem Seitenaufruf)."""
     c = _CACHE.get("lage")

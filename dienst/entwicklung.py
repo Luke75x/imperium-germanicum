@@ -45,7 +45,7 @@ def einrichten(con):
 
 def _t(E, kat):
     import etatplan
-    return etatplan.zuf_teilnote(E.get(kat, 1.0))
+    return etatplan.zuf_teilnote(E.get(kat, 1.0), kat)
 
 
 def _clamp(x, lo, hi):

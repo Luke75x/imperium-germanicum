@@ -182,7 +182,15 @@ def _berechnen(con, p, periode, entwurf, entw):
                       "aus_r": aus_r, "aus_l": aus_l, "vr0": vr0, "vl0": vl0})
     tot_ar = sum(b["aus_r"] for b in basis)
     vv_reich = sum(b["vr0"] for b in basis) / tot_ar * 100 if tot_ar else 0
-    plan_reich, richt_reich = etatplan.plan(con, "reich", vv_reich, periode, entwurf), etatplan.richtwerte(vv_reich)
+    import schiene
+    netz = schiene.bedarf_je(con)   # Bedarf des Schienennetzes je Haushalt (Heller je Monat): Richtwert des Transportwesens
+    rl_vg = round(100 - aq * 100, 2)
+
+    def pool(anteil_basis, schl):   # Ausgabenbudget, auf das sich die Prozente der Verteilung beziehen (vor den Wirkungen des Etats)
+        rl = etatplan.ruecklage_satz(con, schl, periode, entwurf)
+        return anteil_basis * max(0.0, 1 - (rl_vg if rl is None else rl) / 100)
+    plan_reich = etatplan.plan(con, "reich", vv_reich, periode, entwurf)
+    richt_reich = etatplan.richtwerte(vv_reich, netz.get("reich", 0), pool(sum(b["reich"] for b in basis), "reich"))
     w_reich = etatplan.bewerten(plan_reich, richt_reich)   # Boni/Mali des Reichsetats: Reichsunmittelbare Territorien + Rücklage der Reichskasse
     # Rücklage: eigener Satz der Fassung (+ sparen, − aus der Kasse entnehmen) oder Vorgabe 100 − ausgabenquote; dazu die Etatwirkung (Pp.)
     rl_vorgabe = round(100 - aq * 100, 2)
@@ -196,7 +204,8 @@ def _berechnen(con, p, periode, entwurf, entw):
         plan_l = richt_l = w_l = z_l = None
         if not b["rd"]:
             vv = b["vl0"] / b["aus_l"] * 100 if b["aus_l"] else 0
-            plan_l, richt_l = etatplan.plan(con, "ts-" + s["id"], vv, periode, entwurf), etatplan.richtwerte(vv)
+            plan_l = etatplan.plan(con, "ts-" + s["id"], vv, periode, entwurf)
+            richt_l = etatplan.richtwerte(vv, netz.get("ts-" + s["id"], 0), pool(b["land"], "ts-" + s["id"]))
             w_l = etatplan.bewerten(plan_l, richt_l)
             z_l = etatplan.zufriedenheit(con, "ts-" + s["id"], plan_l, richt_l, zpt("ts-" + s["id"]))
         # Wirkung auf das Steueraufkommen: im Teilstaat dessen eigener Etat, in den Reichsunmittelbaren Territorien der Reichsetat; dazu die Zufriedenheit
@@ -238,7 +247,34 @@ def _berechnen(con, p, periode, entwurf, entw):
                     "wirkung_reich": w_reich, "zufriedenheit_land": z_l, "zufriedenheit_reich": z_reich, "kasse": kasse,
                     "rl_satz_land": rl_l, "frei_land": frei_l, "gedeckelt_land": deckel_l, "rl_satz_reich": rl_r, "frei_reich_kasse": frei_r,
                     "gedeckelt_reich": deckel_r, "rl_vorgabe": rl_vorgabe})
+    _transport_abgleichen(con, out, netz, zpt)
     return sorted(out, key=lambda x: -x["summe"])
+
+
+def _transport_abgleichen(con, out, netz, zpt):
+    """Richtwert des Transportwesens genau auf den Bedarf des Schienennetzes: Erfüllung = Transportetat ÷ Instandhaltung je Monat (Deckung).
+    Das Budget steht erst nach den Wirkungen des Etats fest; daher hier nachträglich: Richtwert = Anteil × Bedarf ÷ tatsächlicher Transportetat,
+    Boni/Mali und Zufriedenheit neu bewertet (die Wirkung aufs Steueraufkommen dieses Monats bleibt die der ersten Rechnung)."""
+    import etatplan
+
+    def neu(plan, richt, schl, beitrag, w_alt, z_alt):
+        bedarf = netz.get(schl, 0)
+        if not bedarf or not plan or not richt or beitrag <= 0 or float(plan.get("transport", 0)) <= 0:
+            return
+        richt["transport"] = max(0.05, float(plan["transport"]) * bedarf / beitrag)
+        w = etatplan.bewerten(plan, richt)
+        w_alt.clear()
+        w_alt.update(w)
+        z = etatplan.zufriedenheit(con, schl, plan, richt, zpt(schl))
+        z_alt.clear()
+        z_alt.update(z)
+    if out:
+        x0 = out[0]
+        neu(x0["plan_reich"], x0["richt_reich"], "reich", sum(int((x["verteilung_reich"] or {}).get("transport", 0)) for x in out),
+            x0["wirkung_reich"], x0["zufriedenheit_reich"])
+    for x in out:
+        if not x["reichsgebiet"] and x["plan_land"]:
+            neu(x["plan_land"], x["richt_land"], "ts-" + x["staat"], int(x["verteilung_land"].get("transport", 0)), x["wirkung_land"], x["zufriedenheit_land"])
 
 
 def _buchen_posten(con, x, k, monat, bezug, faktor=1, sammel=None):

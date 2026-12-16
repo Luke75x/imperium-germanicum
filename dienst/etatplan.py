@@ -338,7 +338,14 @@ def verteilung_speichern(con, lauf, x):
 # Hebel: einnahmen = Steueraufkommen des Gebiets in % (trifft Reichsabgabe und Landesanteil gleichermaßen; beim Reich das Aufkommen der
 # Reichsunmittelbaren Territorien), ruecklage = Prozentpunkte des eigenen Anteils, die zusätzlich als Rücklage in der Kasse bleiben (negativ: Mehrausgaben),
 # bereitschaft = Punkte Einsatzbereitschaft des Militärgeräts je Monat (Verteidigungskasse bzw. Reichsverteidigungskasse).
-GRENZEN = {"malus_ab": 0.75, "malus_voll": 0.25, "bonus_ab": 0.9, "bonus_bis": 1.6, "saettigung": 2.4}
+GRENZEN = {"malus_ab": 0.75, "malus_voll": 0.25, "bonus_ab": 0.9, "bonus_bis": 1.6, "saettigung": 2.4, "ausgewogen_ab": 0.9}
+# Transportwesen (seit 17.12.2026): Richtwert = Bedarf des eigenen Schienennetzes (Instandhaltung je Monat, schiene.bedarf_je), Erfüllung = Deckung.
+# Malus, sobald der Etat die Instandhaltung nicht deckt (voll bei der Hälfte); Bonus ab 110 % (Reserve zum Modernisieren).
+GRENZEN_KAT = {"transport": {"malus_ab": 1.0, "malus_voll": 0.5, "bonus_ab": 1.1, "bonus_bis": 1.8, "saettigung": 2.6, "ausgewogen_ab": 1.0}}
+
+
+def grenzen(kat=None):
+    return GRENZEN_KAT.get(kat, GRENZEN)
 HEBEL = {"einnahmen": ("Steueraufkommen", "%"), "ruecklage": ("Rücklage", "Pp."), "bereitschaft": ("Einsatzbereitschaft", "Pkt./Monat")}
 WIRKUNGEN = {
     "innere_sicherheit": ({"einnahmen": 0.3}, "Steuerehrlichkeit – weniger Betrug und Schwarzarbeit",
@@ -369,13 +376,17 @@ WIRKUNGEN = {
 AUSGEWOGEN = ({"einnahmen": 0.5}, "Ausgewogener Etat: alle Politikfelder mindestens zu 90 % des Richtwerts versorgt")
 
 
-def richtwerte(verteidigung_prozent):
-    return vorgabe(verteidigung_prozent)
+def richtwerte(verteidigung_prozent, netz_bedarf=0, pool=0):
+    """Richtwerte in Prozent: Vorgabe-Verteilung; Transportwesen = Bedarf des Schienennetzes (Heller je Monat) am Ausgabenbudget `pool` (Heller)."""
+    r = vorgabe(verteidigung_prozent)
+    if netz_bedarf > 0 and pool > 0:
+        r["transport"] = max(0.05, min(80.0, netz_bedarf / pool * 100))
+    return r
 
 
-def _stufe(e):
-    """(Stufe, Stärke 0…1) zur Erfüllung e."""
-    g = GRENZEN
+def _stufe(e, kat=None):
+    """(Stufe, Stärke 0…1) zur Erfüllung e (Grenzen des Politikfelds kat)."""
+    g = grenzen(kat)
     if e < g["malus_ab"]:
         return "malus", min(1.0, (g["malus_ab"] - e) / (g["malus_ab"] - g["malus_voll"]))
     if e < g["bonus_ab"]:
@@ -398,13 +409,13 @@ def bewerten(anteile, richt):
             e, stufe, st = None, "knapp", 0.0
         else:
             e = a / r
-            stufe, st = _stufe(e)
+            stufe, st = _stufe(e, kat)
         quelle = bonus if stufe == "bonus" else malus if stufe == "malus" else {}
         effekt = {h: round(v * st, 3) for h, v in quelle.items()}
         for h, v in effekt.items():
             summe[h] += v
         zeilen.append({"kat": kat, "anteil": a, "richt": r, "e": e, "stufe": stufe, "staerke": st, "effekt": effekt})
-    ausgewogen = all(z["e"] is None or z["e"] >= GRENZEN["bonus_ab"] for z in zeilen)
+    ausgewogen = all(z["e"] is None or z["e"] >= grenzen(z["kat"])["ausgewogen_ab"] for z in zeilen)
     if ausgewogen:
         for h, v in AUSGEWOGEN[0].items():
             summe[h] += v
@@ -448,10 +459,10 @@ ZUF_STUFEN = [(85, "Sehr zufrieden"), (70, "Zufrieden"), (55, "Gespalten"), (40,
 ZUF_WIRKUNG = {"bonus_ab": 85, "bonus": 0.5, "malus_ab": 55, "malus_je_punkt": 0.15, "malus_max": 4.0}
 
 
-def zuf_teilnote(e):
+def zuf_teilnote(e, kat=None):
     """Note 0–100 aus der Erfüllung e (Anteil ÷ Richtwert) plus Bonus bzw. Malus des Politikfelds (_stufe)."""
     note = 100.0 * (1 - math.exp(-1.6 * max(0.0, e)))
-    stufe, st = _stufe(e)
+    stufe, st = _stufe(e, kat)
     if stufe == "bonus":
         note += ZUF_BONUS_PT * st
     elif stufe == "malus":
@@ -467,7 +478,7 @@ def zuf_ziel(anteile, richt):
         r = float(richt.get(kat, 0))
         if not g or r < 0.05:
             continue
-        note = zuf_teilnote(float(anteile.get(kat, 0)) / r)
+        note = zuf_teilnote(float(anteile.get(kat, 0)) / r, kat)
         teile.append((kat, note, g))
         summe += note * g
         gew += g
@@ -858,7 +869,8 @@ var G=W.grenzen;
 function zahl(v,st){return v.toLocaleString("de-DE",{minimumFractionDigits:0,maximumFractionDigits:st===undefined?2:st})}
 function vz(v,e){return (v>0?"+":v<0?"−":"±")+zahl(Math.abs(v))+" "+e}
 function hebel(eff){var t=[];Object.keys(eff).forEach(function(h){var v=eff[h];if(Math.abs(v)<0.0005)return;t.push(W.hebel[h][0]+" "+vz(v,W.hebel[h][1]))});return t.join(", ")}
-function stufe(e){if(e<G.malus_ab)return["malus",Math.min(1,(G.malus_ab-e)/(G.malus_ab-G.malus_voll))];if(e<G.bonus_ab)return["knapp",0];
+function gr(k){return (W.grenzen_kat&&W.grenzen_kat[k])||G}
+function stufe(e,k){var G=gr(k);if(e<G.malus_ab)return["malus",Math.min(1,(G.malus_ab-e)/(G.malus_ab-G.malus_voll))];if(e<G.bonus_ab)return["knapp",0];
  if(e<=G.bonus_bis)return["bonus",1];if(e<G.saettigung)return["bonus",(G.saettigung-e)/(G.saettigung-G.bonus_bis)];return["ueber",0]}
 function kurz(h){var k=h/100,a=Math.abs(k),s=k<0?"−":"+";
  if(a>=1e9)return s+zahl(a/1e9)+" Mrd. Kr";if(a>=1e6)return s+zahl(a/1e6)+" Mio. Kr";return s+zahl(a,0)+" Kr"}
@@ -868,8 +880,8 @@ function rechnen(){
  var a=anteile(),sum={einnahmen:0,ruecklage:0,bereitschaft:0},boni=0,mali=0,ausg=true;
  D.kategorien.forEach(function(k){
   var r=W.richt[k.id]||0,w=W.wirkungen[k.id],z=document.querySelector('[data-wk="'+k.id+'"]');if(!z)return;
-  var e=null,st=["knapp",0];if(r>=0.05){e=a[k.id]/r;st=stufe(e)}
-  if(e!==null&&e<G.bonus_ab)ausg=false;
+  var e=null,st=["knapp",0];if(r>=0.05){e=a[k.id]/r;st=stufe(e,k.id)}
+  if(e!==null&&e<(gr(k.id).ausgewogen_ab||gr(k.id).bonus_ab))ausg=false;
   var q=st[0]==="bonus"?w[0]:st[0]==="malus"?w[2]:{},eff={};Object.keys(q).forEach(function(h){eff[h]=q[h]*st[1];sum[h]+=eff[h]});
   if(st[0]==="bonus"&&st[1]>0)boni++;if(st[0]==="malus"&&st[1]>0)mali++;
   z.querySelector(".wk-anteil").textContent=zahl(a[k.id],1)+" %";
@@ -899,7 +911,7 @@ def _vz(v, einheit):
 
 
 def wirkung_daten(richt, basis_ein, basis_rl):
-    return {"richt": richt, "wirkungen": WIRKUNGEN, "grenzen": GRENZEN, "hebel": HEBEL, "ausgewogen": AUSGEWOGEN,
+    return {"richt": richt, "wirkungen": WIRKUNGEN, "grenzen": GRENZEN, "grenzen_kat": GRENZEN_KAT, "hebel": HEBEL, "ausgewogen": AUSGEWOGEN,
             "basis_ein": basis_ein, "basis_rl": basis_rl}
 
 
@@ -933,8 +945,10 @@ def wirkung_html(bew, basis_ein, basis_rl, reich=False):
         else:
             marke = f'<span class="wk-marke">{"–" if z["e"] is None else "Knapp"}</span>'
             haupt = ("Kein Richtwert." if z["e"] is None else
-                     f'Keine Wirkung – für den Bonus fehlen {_de(max(0.1, math.ceil((GRENZEN["bonus_ab"] * z["richt"] - z["anteil"]) * 10 - 1e-9) / 10))} Prozentpunkte.')
-        regel = f'Bonus ab {_de(GRENZEN["bonus_ab"] * z["richt"])} %: {hebel_text(bonus)} · Malus unter {_de(GRENZEN["malus_ab"] * z["richt"])} %: {hebel_text(malus)}'
+                     f'Keine Wirkung – für den Bonus fehlen {_de(max(0.1, math.ceil((grenzen(kat)["bonus_ab"] * z["richt"] - z["anteil"]) * 10 - 1e-9) / 10))} Prozentpunkte.')
+        regel = f'Bonus ab {_de(grenzen(kat)["bonus_ab"] * z["richt"])} %: {hebel_text(bonus)} · Malus unter {_de(grenzen(kat)["malus_ab"] * z["richt"])} %: {hebel_text(malus)}'
+        if kat == "transport":
+            regel = "Richtwert = Bedarf des Schienennetzes (Instandhaltung). " + regel
         zeilen.append(f'<tr data-wk="{kat}"><td>{esc(NAMEN[kat])}</td><td class="num">{_de(z["richt"])} %</td><td class="num wk-anteil">{_de(z["anteil"])} %</td>'
                       f'<td class="num wk-e">{"–" if z["e"] is None else _de(z["e"] * 100, 0) + " %"}</td><td>{marke}</td>'
                       f'<td class="wk-text"><span class="wk-haupt">{esc(haupt)}</span><small>{esc(regel)}</small></td></tr>')
@@ -992,19 +1006,19 @@ var D=JSON.parse(document.getElementById("ep-daten").textContent),Z=D.zuf;if(!Z|
 function zahl(v,s){return v.toLocaleString("de-DE",{minimumFractionDigits:s||0,maximumFractionDigits:s||0})}
 function stufe(w){for(var i=0;i<Z.stufen.length;i++)if(w>=Z.stufen[i][0])return [Z.stufen[i][1],Z.stufen.length-i];return ["",1]}
 function effekt(w){var x=Z.wirkung;if(w>=x.bonus_ab)return x.bonus;if(w<x.malus_ab)return -Math.min(x.malus_max,(x.malus_ab-w)*x.malus_je_punkt);return 0}
-function bm(e){var q=D.wk.grenzen;if(e<q.malus_ab)return -Z.malus*Math.min(1,(q.malus_ab-e)/(q.malus_ab-q.malus_voll));if(e<q.bonus_ab)return 0;if(e<=q.bonus_bis)return Z.bonus;if(e<q.saettigung)return Z.bonus*(q.saettigung-e)/(q.saettigung-q.bonus_bis);return 0}
-function nf(e){e=Math.max(0,e);return Math.max(0,Math.min(100,100*(1-Math.exp(-1.6*e))+bm(e)))}
+function bm(e,k){var q=(D.wk.grenzen_kat&&D.wk.grenzen_kat[k])||D.wk.grenzen;if(e<q.malus_ab)return -Z.malus*Math.min(1,(q.malus_ab-e)/(q.malus_ab-q.malus_voll));if(e<q.bonus_ab)return 0;if(e<=q.bonus_bis)return Z.bonus;if(e<q.saettigung)return Z.bonus*(q.saettigung-e)/(q.saettigung-q.bonus_bis);return 0}
+function nf(e,k){e=Math.max(0,e);return Math.max(0,Math.min(100,100*(1-Math.exp(-1.6*e))+bm(e,k)))}
 function rechnen(){
  var a={};[].forEach.call(document.querySelectorAll("input[type=number][data-kat]"),function(f){a[f.dataset.kat]=parseFloat(String(f.value).replace(",","."))||0});
  D.kategorien.forEach(function(k){if(!(k.id in a))a[k.id]=k.anteil});var S=0;for(var q in a)S+=a[q];if(S>0)for(var q in a)a[q]=a[q]*100/S;
  var s=0,g=0;Object.keys(Z.gewichte).forEach(function(k){var gw=Z.gewichte[k],r=D.wk.richt[k]||0;if(!gw||r<0.05)return;
-  var n=nf(a[k]/r);s+=n*gw;g+=gw;
+  var n=nf(a[k]/r,k);s+=n*gw;g+=gw;
   var z=document.querySelector('[data-zf="'+k+'"]');if(z){z.querySelector("i").style.width=n.toFixed(1)+"%";z.querySelector(".zf-note").textContent=zahl(n)}});
  var ziel=g?s/g:0;if(Z.off===undefined)Z.off=Z.ziel0-ziel;ziel=Math.max(0,Math.min(100,ziel+Z.off));var neu=Z.alt===null?ziel:Z.alt+(ziel-Z.alt)*Z.traegheit,e=effekt(neu);
  var ges=Z.gew?Z.rest+Z.gew*neu:neu;ges=Math.max(0,Math.min(100,ges));var st=stufe(ges);
  var k=document.getElementById("zf-kopf");k.className="zf-kopf zf-s"+st[1];
  (function(){var G=0,M={},keys=Object.keys(Z.gewichte).filter(function(k){return Z.gewichte[k]&&(D.wk.richt[k]||0)>=0.05});keys.forEach(function(k){G+=Z.gewichte[k]});
-  keys.forEach(function(k){var r=D.wk.richt[k],e=a[k]/r,n=nf(e),m=Z.gew*(Z.gewichte[k]/G)*(nf((a[k]+1)/r)-nf(e));M[k]=m;
+  keys.forEach(function(k){var r=D.wk.richt[k],e=a[k]/r,n=nf(e,k),m=Z.gew*(Z.gewichte[k]/G)*(nf((a[k]+1)/r,k)-nf(e,k));M[k]=m;
    var tr=document.querySelector('tr[data-hb="'+k+'"]');if(tr){tr.querySelector(".hb-a").textContent=zahl(a[k],1)+" %";tr.querySelector(".hb-n").textContent=zahl(n);tr.querySelector(".hb-m").textContent="+"+zahl(m,2);tr.className=""}});
   var rk=keys.slice().sort(function(x,y){return M[y]-M[x]}),kann=rk.filter(function(k){return a[k]>0.4}).reverse();
   rk.slice(0,3).forEach(function(k){var tr=document.querySelector('tr[data-hb="'+k+'"]');if(tr)tr.className="hb-top"});
