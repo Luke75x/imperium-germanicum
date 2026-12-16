@@ -341,7 +341,12 @@ def verteilung_speichern(con, lauf, x):
 GRENZEN = {"malus_ab": 0.75, "malus_voll": 0.25, "bonus_ab": 0.9, "bonus_bis": 1.6, "saettigung": 2.4, "ausgewogen_ab": 0.9}
 # Transportwesen (seit 17.12.2026): Richtwert = Bedarf des eigenen Schienennetzes (Instandhaltung je Monat, schiene.bedarf_je), Erfüllung = Deckung.
 # Malus, sobald der Etat die Instandhaltung nicht deckt (voll bei der Hälfte); Bonus ab 110 % (Reserve zum Modernisieren).
-GRENZEN_KAT = {"transport": {"malus_ab": 1.0, "malus_voll": 0.5, "bonus_ab": 1.1, "bonus_bis": 1.8, "saettigung": 2.6, "ausgewogen_ab": 1.0}}
+# Verteidigung (seit 17.12.2026) ebenso: Richtwert = Instandhaltung des Militärgeräts (verteidigung.bedarf_je); ohne Gerät gilt die BIP-Regel.
+# Mehr Geld als für die Instandhaltung lässt sich für Beschaffungen nutzen – der Bonus hält daher länger an.
+GRENZEN_KAT = {"transport": {"malus_ab": 1.0, "malus_voll": 0.5, "bonus_ab": 1.1, "bonus_bis": 1.8, "saettigung": 2.6, "ausgewogen_ab": 1.0},
+               "verteidigung": {"malus_ab": 1.0, "malus_voll": 0.5, "bonus_ab": 1.1, "bonus_bis": 2.5, "saettigung": 4.0, "ausgewogen_ab": 1.0}}
+BEDARF_TEXT = {"transport": "Richtwert = Bedarf des Schienennetzes (Instandhaltung). ",
+               "verteidigung": "Richtwert = Instandhaltung des Militärgeräts. "}
 
 
 def grenzen(kat=None):
@@ -376,11 +381,13 @@ WIRKUNGEN = {
 AUSGEWOGEN = ({"einnahmen": 0.5}, "Ausgewogener Etat: alle Politikfelder mindestens zu 90 % des Richtwerts versorgt")
 
 
-def richtwerte(verteidigung_prozent, netz_bedarf=0, pool=0):
-    """Richtwerte in Prozent: Vorgabe-Verteilung; Transportwesen = Bedarf des Schienennetzes (Heller je Monat) am Ausgabenbudget `pool` (Heller)."""
+def richtwerte(verteidigung_prozent, bedarf=None, pool=0):
+    """Richtwerte in Prozent: Vorgabe-Verteilung; Politikfelder mit Bedarf (bedarf = {Kategorie: Heller je Monat}: Transportwesen = Instandhaltung
+    des Schienennetzes, Verteidigung = Instandhaltung des Militärgeräts) = Bedarf am Ausgabenbudget `pool` (Heller)."""
     r = vorgabe(verteidigung_prozent)
-    if netz_bedarf > 0 and pool > 0:
-        r["transport"] = max(0.05, min(80.0, netz_bedarf / pool * 100))
+    for kat, b in (bedarf or {}).items():
+        if b > 0 and pool > 0:
+            r[kat] = max(0.05, min(80.0, b / pool * 100))
     return r
 
 
@@ -947,8 +954,7 @@ def wirkung_html(bew, basis_ein, basis_rl, reich=False):
             haupt = ("Kein Richtwert." if z["e"] is None else
                      f'Keine Wirkung – für den Bonus fehlen {_de(max(0.1, math.ceil((grenzen(kat)["bonus_ab"] * z["richt"] - z["anteil"]) * 10 - 1e-9) / 10))} Prozentpunkte.')
         regel = f'Bonus ab {_de(grenzen(kat)["bonus_ab"] * z["richt"])} %: {hebel_text(bonus)} · Malus unter {_de(grenzen(kat)["malus_ab"] * z["richt"])} %: {hebel_text(malus)}'
-        if kat == "transport":
-            regel = "Richtwert = Bedarf des Schienennetzes (Instandhaltung). " + regel
+        regel = BEDARF_TEXT.get(kat, "") + regel
         zeilen.append(f'<tr data-wk="{kat}"><td>{esc(NAMEN[kat])}</td><td class="num">{_de(z["richt"])} %</td><td class="num wk-anteil">{_de(z["anteil"])} %</td>'
                       f'<td class="num wk-e">{"–" if z["e"] is None else _de(z["e"] * 100, 0) + " %"}</td><td>{marke}</td>'
                       f'<td class="wk-text"><span class="wk-haupt">{esc(haupt)}</span><small>{esc(regel)}</small></td></tr>')

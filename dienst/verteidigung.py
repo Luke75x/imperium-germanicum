@@ -311,6 +311,21 @@ def kennzahlen(con, stelle):
             "bereitschaft": (sum(x["bereitschaft"] * x["wert"] for x in b) / wert) if wert else None, "einheiten": sum(x["anzahl"] for x in b)}
 
 
+def bedarf_je(con):
+    """{Haushalt: Instandhaltung des Militärgeräts je Monat (Heller)} – Richtwert „Verteidigung“ in der Etatplanung (aufkommen._berechnen).
+    Haushalt: „reich“ (Reichsverteidigungskasse) bzw. „ts-<sid>“ (Verteidigungskasse des Teilstaats)."""
+    out = {}
+    kat = katalog(con)
+    for r in con.execute("SELECT stelle, typ, anzahl FROM vt_bestand WHERE anzahl>0"):
+        t = kat.get(r["typ"])
+        if not t:
+            continue
+        schl = "reich" if r["stelle"] == "verteidigung" else "ts-" + r["stelle"][3:] if r["stelle"].startswith("vt-") else None
+        if schl:
+            out[schl] = out.get(schl, 0) + instandhaltung_monat(t, r["anzahl"])
+    return out
+
+
 def _vorgang(con, stelle, art, k, typ="", anzahl=0, betrag=0, text=""):
     con.execute("INSERT INTO vt_vorgaenge (zeit, stelle, typ, art, anzahl, betrag, text, autor_name) VALUES (?,?,?,?,?,?,?,?)",
                 (int(time.time()), stelle, typ, art, anzahl, betrag, text[:300], k["name"] if k else "System"))
