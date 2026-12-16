@@ -200,6 +200,147 @@ LANG_KM = 6.0      # zusammenhängende Stücke ab dieser Länge bilden eigene Ab
 ANHANG_KM = 2.5
 
 
+EXONYME = {"Roma": "Rom", "Napoli": "Neapel", "Milano": "Mailand", "Firenze": "Florenz", "Torino": "Turin", "Venezia": "Venedig", "Genova": "Genua",
+           "Strasbourg": "Straßburg", "Strasbourg-Ville": "Straßburg", "Saint-Louis": "Saint-Louis", "Praha": "Prag", "Warszawa": "Warschau",
+           "Kraków": "Krakau", "Wrocław": "Breslau", "Gdańsk": "Danzig", "Poznań": "Posen", "Bruxelles": "Brüssel", "Brussel": "Brüssel",
+           "Liège": "Lüttich", "Luik": "Lüttich", "Antwerpen": "Antwerpen", "Wien": "Wien", "Ljubljana": "Laibach", "Bozen": "Bozen", "Bolzano": "Bozen"}
+
+
+SCHWACH = re.compile(r"(tunnel|tunel|galleria|brücke|brug|viadu|viaduc|kurve|raccord|interconnessione|binario|verbindung|einführung|bypass|"
+                     r"\bponte\b|^\d+$|^TAV$|alta velocità|alta capacità|^LGV \d+$|^HSL \d+$|^\d+ \w+$|abzweig|überwerfung|spange|anbindung)", re.I)
+
+
+def _exonym(teil):
+    w = teil.split()
+    return " ".join(EXONYME.get(x, x) for x in w)
+
+
+def hs_name(roh):
+    """Streckenname aus OSM aufbereiten: „Schnellfahrstrecke Köln-Rhein/Main“ → „Köln – Rhein/Main“, „Ligne de Paris à Strasbourg (LGV)“ → „Paris – Straßburg“.
+    Bindestriche in Ortsnamen (Combs-la-Ville, Wanne-Eickel) bleiben; ein einzelner Bindestrich zwischen zwei Namen wird zum Gedankenstrich."""
+    n = re.sub(r"\s*\([^)]*\)\s*", " ", roh).strip()
+    voll = n
+    for _ in range(3):   # „Ferrovia Direttissima …“: mehrere Vorsätze
+        n = re.sub(r"^(Schnellfahrstrecke|Neubaustrecke|Ausbau- und Neubaustrecke|Ausbaustrecke|SFS|NBS|ABS|Ferrovia|Linea|Lignes?|LGV|HSL|"
+                   r"Hogesnelheidslijn|Vysokorychlostní trať|Linia kolejowa nr \d+|Direttissima|DB)\s+", "", n, flags=re.I).strip()
+    n = re.sub(r"\s+(AV/AC|AV|LGV|Direttissima)$", "", n).strip()
+    if n[:1].islower() and not n.startswith("de "):   # „Linea a Monte del Vesuvio“: Vorsatz gehört zum Namen
+        n = voll
+    m = re.match(r"^de (.+?) à (.+)$", n)
+    if m:
+        teile = [m.group(1), m.group(2)]
+    elif re.search(r"\s[–—-]\s|[–—]", n):
+        teile = [t.strip() for t in re.split(r"\s*[–—]\s*|\s+-\s+", n) if t.strip()]
+    elif n.count("-") == 1 and not re.search(r"-\w+er Bahn$", n) and re.fullmatch(r"[A-ZÄÖÜ][^\s-]*(\s\S+)?-[A-ZÄÖÜ][^-]*", n) and not n.split("-")[0].isupper():
+        teile = n.split("-")
+    elif len(n.split()) == 2 and all(w in EXONYME for w in n.split()):   # „Firenze Roma“
+        teile = n.split()
+    else:
+        teile = [n]
+    return " – ".join(_exonym(t) for t in teile) if teile and teile[0] else roh
+
+
+def _schluessel(name):
+    """Gleiche Strecke trotz anderer Reihenfolge: „Hamburg – Hannover“ = „Hannover – Hamburg“."""
+    return "|".join(sorted(t.lower() for t in name.split(" – ")))
+
+
+def schnellfahrstrecken(linien, staat_poly, sb, sb_keys, gebiet_von, baum_o):
+    """Schnellfahrstrecken als ganze Linien: je Linie und Teilstaat EIN Objekt (die Pflicht trägt der Teilstaat).
+    Linie = Streckennummer (ref), sonst der aufbereitete Streckenname; Tunnel, Brücken, Kurven und Verbindungen mit eigenem Namen zählen als unbenannt.
+    Anzeigename: der längste Name der Linie (auch von Nicht-Schnellfahr-Abschnitten derselben Nummer), sonst „Stadt – Stadt“ nach den Enden.
+    Unbenannte Stücke hängen an der nächsten Linie im selben Teilstaat (bis ANHANG_KM)."""
+    from collections import Counter, defaultdict
+    gut = lambda n: bool(n) and not SCHWACH.search(hs_name(n))
+    namen_ref = defaultdict(Counter)   # ref -> {Name: km}
+    for k, g, name, ref in linien:
+        if ref and gut(name):
+            namen_ref[ref][hs_name(name)] += laenge_km(g) * (3 if k == "hs" else 1)
+    roh = defaultdict(list)    # vorläufiger Schlüssel -> Linien
+    namen = defaultdict(Counter)
+    for k, g, name, ref in linien:
+        if k != "hs":
+            continue
+        nm = hs_name(name) if gut(name) else ""
+        schl = ("r:" + ref) if ref else (("n:" + _schluessel(nm)) if nm else "")
+        roh[schl].append(LineString(np.round(np.asarray(g.coords), 2)))
+        if nm:
+            namen[schl][nm] += laenge_km(g)
+    gruppen, anzeige = defaultdict(list), {}
+    for schl, ls in roh.items():
+        if not schl:
+            gruppen[""].extend(ls)
+            continue
+        nm = (namen[schl] or namen_ref.get(schl[2:], Counter())).most_common(1)
+        if nm:
+            ziel = "N:" + _schluessel(nm[0][0])
+            gruppen[ziel].extend(ls)
+            if ziel not in anzeige or len(nm[0][0]) > len(anzeige[ziel]):
+                anzeige[ziel] = nm[0][0]
+        else:
+            gruppen[schl].extend(ls)
+
+    def zerlegen(ls):
+        m = linemerge(MultiLineString([g for g in ls if g.length > 0]))
+        out = {}
+        for z in getattr(m, "geoms", [m]):
+            z = z.simplify(0.08 / km_je_einheit(z.centroid.y))
+            for i in sb.query(z):
+                sid = sb_keys[i]
+                if not staat_poly[sid].intersects(z):
+                    continue
+                schnitt = z.intersection(staat_poly[sid])
+                for t in getattr(schnitt, "geoms", [schnitt]):
+                    if t.geom_type == "LineString" and laenge_km(t) >= 0.15:
+                        out.setdefault(sid, []).append(t)
+        return out
+
+    linien_ts = {}   # (schl, sid) -> [LineString]
+    for schl, ls in gruppen.items():
+        if not schl:
+            continue
+        for sid, teile in zerlegen(ls).items():
+            linien_ts.setdefault((schl, sid), []).extend(teile)
+    # unbenannte Stücke
+    ohne = zerlegen(gruppen[""]) if gruppen.get("") else {}
+    eigene = []
+    for sid, teile in ohne.items():
+        kand = [(schl, g) for (schl, s_), gs in linien_ts.items() if s_ == sid for g in gs]
+        baum = STRtree([g for _, g in kand]) if kand else None
+        for t in teile:
+            if baum is not None:
+                q = baum.query_nearest(t, max_distance=ANHANG_KM / km_je_einheit(t.centroid.y))
+                if len(q):
+                    linien_ts[(kand[int(q[0])][0], sid)].append(t)
+                    continue
+            eigene.append((sid, t))
+    for sid, t in eigene:   # zusammenhängende unbenannte Linien: nach den Städten an den Enden
+        a, b = t.coords[0], t.coords[-1]
+        na = ort_bei(baum_o, *a)
+        nb = ort_bei(baum_o, *b, ausser=na)
+        linien_ts.setdefault(("u:" + (f"{na} – {nb}" if na and nb else (na or nb or "Strecke")), sid), []).append(t)
+    out = []
+    for (schl, sid), teile in linien_ts.items():
+        km = sum(laenge_km(t) for t in teile)
+        if km < 1.0:
+            continue
+        haupt = max(teile, key=lambda t: t.length)
+        mitte = haupt.interpolate(0.5, normalized=True)
+        if schl.startswith("N:"):
+            name = anzeige[schl]
+        elif schl.startswith("r:"):   # nur Streckennummer: nach Endstädten der Linie benennen
+            alle = linemerge(MultiLineString(teile))
+            lang = max(getattr(alle, "geoms", [alle]), key=lambda t: t.length)
+            na = ort_bei(baum_o, *lang.coords[0])
+            nb = ort_bei(baum_o, *lang.coords[-1], ausser=na)
+            name = f"{na} – {nb}" if na and nb else (na or nb or "Strecke " + schl[2:])
+        else:   # „u:Stadt – Stadt“
+            name = schl[2:]
+        out.append({"id": "h" + hashlib.sha1(f"{schl}|{sid}".encode()).hexdigest()[:10], "k": "hs", "g": gebiet_von(mitte), "km": round(km, 1),
+                    "n": name, "linie": schl, "d": _pfad(teile)})
+    return out
+
+
 def abschnitte(linien, polys, baum_o):
     """Streckenabschnitte je Klasse und Teilstaat: lange Linienzüge in Stücke ≤ ABSCHNITT_KM, kurze Bruchstücke (Weichenbereiche, Lücken nach dem
     Entdoppeln) an den nächsten Abschnitt derselben Klasse im selben Teilstaat gehängt, sonst je Raster-Zelle gesammelt."""
@@ -210,6 +351,8 @@ def abschnitte(linien, polys, baum_o):
     sb = STRtree([staat_poly[s] for s in sb_keys])
     stuecke = {}   # (kl, sid) -> [LineString]
     for kl in KLASSEN:
+        if kl == "hs":   # Schnellfahrstrecken: ganze Linien je Teilstaat (schnellfahrstrecken())
+            continue
         ls = [LineString(np.round(np.asarray(g.coords), 2)) for k, g, _, _ in linien if k == kl]   # Endpunkte auf ~6 m runden, damit linemerge sie verbindet
         ls = [g for g in ls if g.length > 0]
         if not ls:
@@ -277,6 +420,7 @@ def abschnitte(linien, polys, baum_o):
                 name = f"{na} – {nb}" if na and nb and na != nb else ("bei " + (na or nb) if (na or nb) else "Strecke")
             out.append({"id": "s" + sid_kurz(kl, round(a[0], 1), round(a[1], 1), round(b[0], 1), round(b[1], 1)),
                         "k": kl, "g": gebiet_von(mitte), "km": round(sum(laenge_km(x) for x in g), 1), "n": name, "d": _pfad(g)})
+    out += schnellfahrstrecken(linien, staat_poly, sb, sb_keys, gebiet_von, baum_o)
     ids = {}
     for s in out:   # eindeutige IDs
         if s["id"] in ids:

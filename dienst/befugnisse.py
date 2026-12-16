@@ -9,6 +9,7 @@ Schatz- und Währungsamts einzeln für jeden Bereich SEINES Teilstaats das Recht
   handel        Lager/Angebote ansehen / kaufen, anbieten, veredeln      (handel.py: darf / lese_halter)
   finanzen      Kassen, Reichsabgabe, Gold, Notlage, Umsätze / Gold handeln (teilstaat.finanzen, gold.handelbar, geld.darf_einsehen)
   verteidigung  Bestand ansehen / beschaffen und ausmustern              (verteidigung.sicht / regierte)
+  verkehr       Schienennetz ansehen / Pflichtmodernisierung durchführen  (verkehrswesen.ts_rumpf, etatplan.darf_aendern(…, "verkehr"))
 Bearbeiten schließt Ansehen ein. Die Rechte gelten nur für diesen Teilstaat; Regent bleibt nur, wer regiert (geld.regierte_staatskassen). Tabelle ts_befugnisse.
 
 Grundzugang: Solange der Regent für eine Person des EIGENEN Teilstaats (Fraktionsrolle) noch nichts gespeichert hat, darf sie Etat, Entwicklung, Energie
@@ -32,8 +33,9 @@ BEREICHE = {
     "handel": ("Handel", "Lager, Vorkommen, Angebote und Handelsbuch ansehen", "Waren und Gerät kaufen, anbieten, zurückziehen und veredeln"),
     "finanzen": ("Finanzen", "Kassen, Reichsabgabe, Gold, Notlage und Umsätze ansehen", "Gold kaufen und verkaufen"),
     "verteidigung": ("Verteidigung", "Militärgerät, Bestand und Verteidigungskasse ansehen", "Militärgerät beschaffen und ausmustern"),
+    "verkehr": ("Verkehr", "Schienennetz, Zustand und Modernisierungspflicht ansehen", "Pflichtmodernisierung des Schienennetzes durchführen (aus dem Fonds)"),
 }
-STANDARD_LESEN = ("etat", "entwicklung", "energie", "krisen")   # Grundzugang im eigenen Teilstaat, solange der Regent nichts gespeichert hat
+STANDARD_LESEN = ("etat", "entwicklung", "energie", "krisen", "verkehr")   # Grundzugang im eigenen Teilstaat, solange der Regent nichts gespeichert hat
 GESETZT = "_gesetzt"
 VOLLMACHT = "_vollmacht"
 

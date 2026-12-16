@@ -18,8 +18,14 @@ Folgen (monatslauf, je Objekt Zustandspunkte im Monat)
 - Fonds reicht nicht für den Unterhalt: + verfall_unterhalt × fehlender Anteil (überall).
 - Fairness: Verhältnis Beitrag ÷ Bedarf (Unterhalt + Pflicht/3) eines Teilstaats im Vergleich zum Durchschnitt aller Teilstaaten. Liegt es unter
   fair_schwelle %, verfällt die Infrastruktur dieses Teilstaats zusätzlich (bis verfall_fair bei fair_voll % und darunter).
-- Modernisierungsrückstand (nicht erfüllte Pflicht früherer Quartale): + verfall_rueckstand × Rückstand ÷ Quartalspflicht (höchstens einmal), überall.
-- Modernisierungsturnus = Kalenderquartal ab start_turnus. Nicht erfüllte Pflicht kommt auf das nächste Quartal oben drauf (sv_turnus).
+- Modernisierungspflicht JE TEILSTAAT (seit 16.12.2026, sv_turnus_ts): Jedes Kalenderquartal ab start_turnus muss jeder Teilstaat Anlagen seines
+  eigenen Netzes im Wert von pflicht % modernisieren. Er löst das selbst aus (Mein Teilstaat → Land → Verkehr, Befugnis „verkehr“), bezahlt wird aus dem
+  Fonds – höchstens bis zur offenen Pflicht (eine Auswahl darf sie um eine Anlage überschreiten). Nicht erfüllte Pflicht kommt auf das nächste Quartal oben
+  drauf; solange ein Rückstand besteht, verfällt das Netz DIESES Teilstaats zusätzlich (+ verfall_rueckstand × Rückstand ÷ Quartalspflicht, höchstens einmal).
+  Die Pflicht der Reichsunmittelbaren Territorien („reich“) erfüllt die Reichsbehörde (Generaldirektor).
+- Ergänzungen: Der Generaldirektor kann darüber hinaus in jedem Teilstaat aus dem Fonds modernisieren (sv_modernisierungen.rolle = 'ergaenzung').
+  Angezeigt wird, ob das verhältnismäßig ist: Rückfluss in den Teilstaat (Anspruch aus Unterhalt und Pflicht + Ergänzungen) je eingezahlter Krone im Vergleich zum Schnitt
+  aller Teilstaaten (investitionen, verhaeltnis).
 - Wirksamkeit: Decken die Beiträge des ganzen Reiches den Bedarf nicht (Deckung < 100 %), sinkt die Wirksamkeit des Transportwesens in ALLEN
   Teilstaaten (entwicklung: Transportniveau und BIP pro Kopf, wirkungen_fuer). Der Netzzustand jedes Teilstaats wirkt ebenso auf sein Transportniveau.
 """
@@ -75,6 +81,8 @@ CREATE TABLE IF NOT EXISTS sv_turnus (turnus TEXT PRIMARY KEY, pflicht INTEGER N
 CREATE TABLE IF NOT EXISTS sv_modernisierungen (id INTEGER PRIMARY KEY AUTOINCREMENT, zeit INTEGER NOT NULL, turnus TEXT NOT NULL, objekt TEXT NOT NULL,
     name TEXT NOT NULL, schl TEXT NOT NULL, zustand_vor REAL NOT NULL, kosten INTEGER NOT NULL, autor_id TEXT, autor_name TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS sv_modernisierungen_t ON sv_modernisierungen (turnus);
+CREATE TABLE IF NOT EXISTS sv_turnus_ts (turnus TEXT NOT NULL, schl TEXT NOT NULL, pflicht INTEGER NOT NULL, uebertrag INTEGER NOT NULL,
+    eroeffnet INTEGER NOT NULL, abgeschlossen INTEGER, bezahlt INTEGER, rueckstand INTEGER, PRIMARY KEY (turnus, schl));
 """
 
 _NETZ = {"zeit": None, "daten": None}
@@ -97,6 +105,11 @@ def netz():
 
 def einrichten(con):
     con.executescript(SCHEMA)
+    spalten = lambda t: {r[1] for r in con.execute(f"PRAGMA table_info({t})")}
+    if "rolle" not in spalten("sv_modernisierungen"):   # 16.12.2026: Pflicht (Teilstaat) oder Ergänzung (Generaldirektor)
+        con.execute("ALTER TABLE sv_modernisierungen ADD COLUMN rolle TEXT NOT NULL DEFAULT 'pflicht'")
+    if "unterhalt" not in spalten("sv_beitraege"):     # bezahlter Unterhalt je Teilstaat und Monat
+        con.execute("ALTER TABLE sv_beitraege ADD COLUMN unterhalt INTEGER NOT NULL DEFAULT 0")
     geld._anlegen(con, "sonder", FONDS_NAME, stelle=FONDS)
     objekte_sichern(con)
     con.commit()
@@ -236,57 +249,64 @@ def quartal_ende(q):
     return date(j, m, calendar.monthrange(j, m)[1])
 
 
-def bezahlt_im(con, turnus):
-    return int(con.execute("SELECT COALESCE(SUM(kosten), 0) FROM sv_modernisierungen WHERE turnus=?", (turnus,)).fetchone()[0])
+def bezahlt_im(con, turnus, schl=None):
+    """Für die Pflicht bezahlte Modernisierungen eines Quartals (ohne Ergänzungen), alle oder eines Haushalts."""
+    sql = "SELECT COALESCE(SUM(kosten), 0) FROM sv_modernisierungen WHERE turnus=? AND rolle='pflicht'"
+    return int(con.execute(sql + (" AND schl=?" if schl else ""), (turnus, schl) if schl else (turnus,)).fetchone()[0])
 
 
 def turnus_sichern(con, s=None, objs=None, commit=True):
-    """Legt das laufende Quartal an (und schließt alle früheren ab: Rückstand = Soll − bezahlt → Übertrag ins nächste). None vor start_turnus."""
+    """Legt das laufende Quartal je Haushalt an und schließt frühere ab (Rückstand = Pflicht + Übertrag − bezahlt → Übertrag ins nächste).
+    Gibt False vor start_turnus zurück."""
     s = s or einstellungen(con)
     cur = quartal()
     if cur < s["start_turnus"]:
-        return None
-    r = con.execute("SELECT * FROM sv_turnus WHERE turnus=?", (cur,)).fetchone()
-    if r:
-        return r
-    letzte = con.execute("SELECT * FROM sv_turnus WHERE turnus<? ORDER BY turnus DESC LIMIT 1", (cur,)).fetchone()
+        return False
+    if con.execute("SELECT 1 FROM sv_turnus_ts WHERE turnus=? LIMIT 1", (cur,)).fetchone():
+        return True
     objs = objs if objs is not None else objekte(con, s)
-    pflicht = sum(o["pflicht"] for o in objs)
-    q = letzte["turnus"] if letzte else None
-    uebertrag = 0
     jetzt = int(time.time())
-    if letzte:
+    for schl, liste in nach_staat(objs).items():
+        pflicht = sum(o["pflicht"] for o in liste)
+        letzte = con.execute("SELECT turnus FROM sv_turnus_ts WHERE schl=? AND turnus<? ORDER BY turnus DESC LIMIT 1", (schl, cur)).fetchone()
+        uebertrag = 0
+        q = letzte["turnus"] if letzte else cur
         while q < cur:
-            r0 = con.execute("SELECT * FROM sv_turnus WHERE turnus=?", (q,)).fetchone()
-            if r0 is None:   # übersprungenes Quartal (kein Aufruf darin): mit voller Pflicht nachtragen
-                con.execute("INSERT INTO sv_turnus (turnus, pflicht, uebertrag, eroeffnet) VALUES (?,?,?,?)", (q, pflicht, uebertrag, jetzt))
-                r0 = con.execute("SELECT * FROM sv_turnus WHERE turnus=?", (q,)).fetchone()
+            r0 = con.execute("SELECT * FROM sv_turnus_ts WHERE turnus=? AND schl=?", (q, schl)).fetchone()
+            if r0 is None:   # übersprungenes Quartal: mit voller Pflicht nachtragen
+                con.execute("INSERT INTO sv_turnus_ts (turnus, schl, pflicht, uebertrag, eroeffnet) VALUES (?,?,?,?,?)", (q, schl, pflicht, uebertrag, jetzt))
+                r0 = con.execute("SELECT * FROM sv_turnus_ts WHERE turnus=? AND schl=?", (q, schl)).fetchone()
             if r0["abgeschlossen"] is None:
-                bez = bezahlt_im(con, q)
-                rueck = max(0, r0["pflicht"] + r0["uebertrag"] - bez)
-                con.execute("UPDATE sv_turnus SET abgeschlossen=?, bezahlt=?, rueckstand=? WHERE turnus=?", (jetzt, bez, rueck, q))
-                uebertrag = rueck
+                bez = bezahlt_im(con, q, schl)
+                uebertrag = max(0, r0["pflicht"] + r0["uebertrag"] - bez)
+                con.execute("UPDATE sv_turnus_ts SET abgeschlossen=?, bezahlt=?, rueckstand=? WHERE turnus=? AND schl=?", (jetzt, bez, uebertrag, q, schl))
             else:
                 uebertrag = r0["rueckstand"] or 0
             q = quartal_folgend(q)
-    con.execute("INSERT INTO sv_turnus (turnus, pflicht, uebertrag, eroeffnet) VALUES (?,?,?,?)", (cur, pflicht, uebertrag, jetzt))
+        con.execute("INSERT INTO sv_turnus_ts (turnus, schl, pflicht, uebertrag, eroeffnet) VALUES (?,?,?,?,?)", (cur, schl, pflicht, uebertrag, jetzt))
     if commit:
         con.commit()
-    return con.execute("SELECT * FROM sv_turnus WHERE turnus=?", (cur,)).fetchone()
+    return True
 
 
-def turnus_stand(con, s=None, objs=None):
-    """Laufendes Quartal: {turnus, text, pflicht, uebertrag, soll, bezahlt, offen, ende, aktiv} (aktiv False vor start_turnus)."""
+def turnus_stand(con, s=None, objs=None, schl=None):
+    """Laufendes Quartal: {turnus, text, pflicht, uebertrag, soll, bezahlt, offen, ende, aktiv, je: {schl: {…}}} – für einen Haushalt (schl) oder
+    zusammen. Vor start_turnus: aktiv False, Pflicht 0."""
     s = s or einstellungen(con)
-    r = turnus_sichern(con, s, objs)
-    if r is None:
-        q = s["start_turnus"]
-        return {"turnus": q, "text": quartal_text(q), "pflicht": 0, "uebertrag": 0, "soll": 0, "bezahlt": bezahlt_im(con, quartal()), "offen": 0,
-                "ende": quartal_ende(q), "aktiv": False}
-    bez = bezahlt_im(con, r["turnus"])
-    soll = r["pflicht"] + r["uebertrag"]
-    return {"turnus": r["turnus"], "text": quartal_text(r["turnus"]), "pflicht": r["pflicht"], "uebertrag": r["uebertrag"], "soll": soll, "bezahlt": bez,
-            "offen": max(0, soll - bez), "ende": quartal_ende(r["turnus"]), "aktiv": True}
+    aktiv = turnus_sichern(con, s, objs)
+    q = quartal() if aktiv else s["start_turnus"]
+    je = {}
+    if aktiv:
+        bez = {r[0]: int(r[1]) for r in con.execute("SELECT schl, SUM(kosten) FROM sv_modernisierungen WHERE turnus=? AND rolle='pflicht' GROUP BY schl", (q,))}
+        for r in con.execute("SELECT * FROM sv_turnus_ts WHERE turnus=?", (q,)):
+            soll = r["pflicht"] + r["uebertrag"]
+            b = bez.get(r["schl"], 0)
+            je[r["schl"]] = {"pflicht": r["pflicht"], "uebertrag": r["uebertrag"], "soll": soll, "bezahlt": b, "offen": max(0, soll - b)}
+    if schl is not None:
+        x = je.get(schl, {"pflicht": 0, "uebertrag": 0, "soll": 0, "bezahlt": 0, "offen": 0})
+    else:
+        x = {f: sum(v[f] for v in je.values()) for f in ("pflicht", "uebertrag", "soll", "bezahlt", "offen")}
+    return dict(x, turnus=q, text=quartal_text(q), ende=quartal_ende(q), aktiv=bool(aktiv), je=je)
 
 
 # ---------------------------------------------------------------- Modernisieren
@@ -295,28 +315,47 @@ def fonds(con):
     return geld.sonder(con, FONDS)
 
 
-def modernisieren(con, k, ids):
-    """Setzt die Objekte auf Zustand 100 und bezahlt das aus dem Fonds (eine Buchung). Gibt (Anzahl, Kosten in Heller) zurück."""
+def modernisieren(con, k, ids, schl=None):
+    """Setzt die Objekte auf Zustand 100 und bezahlt das aus dem Fonds (eine Buchung). Gibt (Anzahl, Kosten in Heller) zurück.
+    schl gesetzt = Pflichtmodernisierung eines Teilstaats: nur eigene Objekte, höchstens bis zur offenen Pflicht des Quartals (um eine Anlage darüber).
+    schl None = Reichsbehörde: in den Reichsunmittelbaren Territorien zählt es für deren Pflicht, in Teilstaaten ist es eine Ergänzung."""
     s = einstellungen(con)
     ids = list(dict.fromkeys(i for i in ids if i))
     alle = {o["id"]: o for o in objekte(con, s)}
     wahl = [alle[i] for i in ids if i in alle and alle[i]["mod_kosten"] > 0]
+    if schl is not None:
+        if any(o["schl"] != schl for o in wahl):
+            raise geld.Fehler("Ein Teilstaat modernisiert nur sein eigenes Netz.")
     if not wahl:
         raise geld.Fehler("Nichts zu modernisieren: Die gewählten Objekte sind schon in bestem Zustand oder nicht (mehr) im Reich.")
     summe = sum(o["mod_kosten"] for o in wahl)
+    if schl is not None:
+        t = turnus_stand(con, s, list(alle.values()), schl)
+        if not t["aktiv"]:
+            raise geld.Fehler(f"Die Modernisierungspflicht beginnt mit dem {t['text']}.")
+        if t["offen"] <= 0:
+            raise geld.Fehler("Die Modernisierungspflicht dieses Quartals ist erfüllt. Weitere Modernisierungen kann nur die Reichsbehörde für das "
+                              "Verkehrswesen als Ergänzung veranlassen.")
+        if summe - max(o["mod_kosten"] for o in wahl) >= t["offen"]:
+            raise geld.Fehler(f"Die Auswahl kostet {geld.mark(summe)}, offen sind nur noch {geld.mark(t['offen'])}. Aus dem Fonds wird höchstens die "
+                              f"offene Pflicht bezahlt (eine Anlage darf darüber hinausgehen).")
     f = fonds(con)
     if f["saldo"] < summe:
         raise geld.Fehler(f"Der Fonds reicht nicht: Die Modernisierung kostet {geld.mark(summe)}, im Fonds sind {geld.mark(f['saldo'])}.")
     turnus = quartal()
     text = (f"Modernisierung {objekt_name(wahl[0])}" if len(wahl) == 1 else f"Modernisierung von {len(wahl)} Objekten des Schienennetzes")
+    if schl is not None:
+        text += f" (Pflicht {wahl[0]['staat']})"
     geld.buchen(con, f["id"], geld.sonder(con, "volkswirtschaft")["id"], summe, "modernisierung", text, k, bezug=f"SV-{turnus}")
     jetzt = int(time.time())
     for o in wahl:
+        rolle = "pflicht" if (schl is not None or o["schl"] == "reich") else "ergaenzung"
         con.execute("UPDATE sv_objekte SET zustand=100, modernisiert=?, geaendert=? WHERE id=?", (jetzt, jetzt, o["id"]))
-        con.execute("INSERT INTO sv_modernisierungen (zeit, turnus, objekt, name, schl, zustand_vor, kosten, autor_id, autor_name) VALUES (?,?,?,?,?,?,?,?,?)",
-                    (jetzt, turnus, o["id"], objekt_name(o), o["schl"], o["zustand"], o["mod_kosten"], k["id"], k["name"]))
+        con.execute("INSERT INTO sv_modernisierungen (zeit, turnus, objekt, name, schl, zustand_vor, kosten, autor_id, autor_name, rolle) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?)", (jetzt, turnus, o["id"], objekt_name(o), o["schl"], o["zustand"], o["mod_kosten"], k["id"], k["name"], rolle))
     geld.protokoll(con, k, "Modernisierung", f"{text}: {geld.mark(summe)} aus dem {FONDS_NAME}")
     con.commit()
+    _CACHE.clear()
     return len(wahl), summe
 
 
@@ -393,8 +432,11 @@ def monatslauf(con, periode, liste, k):
         if z["beitrag"] > 0:
             geld.buchen(con, vw["id"], f["id"], z["beitrag"], "transportetat", f"Transportetat {monat}: {z['name']}", k, bezug=f"AK-{periode}", minus=True)
             zufluss += z["beitrag"]
-    t = turnus_sichern(con, s, objs, commit=False)
-    rueck = (t["uebertrag"] if t else 0)
+    turnus_sichern(con, s, objs, commit=False)
+    q = quartal()
+    tr = {r["schl"]: r for r in con.execute("SELECT * FROM sv_turnus_ts WHERE turnus=?", (q,))}
+    rueck = sum(r["uebertrag"] for r in tr.values())
+    extra_r = {schl: float(s["verfall_rueckstand"]) * min(1.0, r["uebertrag"] / r["pflicht"]) for schl, r in tr.items() if r["pflicht"] and r["uebertrag"]}
     soll = sum(o["unterhalt"] for o in objs)
     f = fonds(con)
     bezahlt = min(soll, max(0, f["saldo"]))
@@ -402,27 +444,96 @@ def monatslauf(con, periode, liste, k):
         geld.buchen(con, f["id"], vw["id"], bezahlt, "unterhalt_verkehr", f"Unterhalt des Schienennetzes {monat}", k, bezug=f"SV-{periode}")
     deckung_u = bezahlt / soll if soll else 1.0
     fair = {z["schl"]: z["verfall"] for z in bew["zeilen"]}
-    pfl_q = t["pflicht"] if t else 0
-    extra_r = float(s["verfall_rueckstand"]) * min(1.0, rueck / pfl_q) if pfl_q and rueck else 0.0
     extra_u = float(s["verfall_unterhalt"]) * (1 - deckung_u)
     vor = netzindex(objs)
     jetzt = int(time.time())
     for o in objs:
-        minus = float(s["alterung_" + _art(o)]) + extra_u + extra_r + fair.get(o["schl"], 0.0)
+        minus = float(s["alterung_" + _art(o)]) + extra_u + extra_r.get(o["schl"], 0.0) + fair.get(o["schl"], 0.0)
         o["zustand"] = max(0.0, round(o["zustand"] - minus, 2))
         con.execute("UPDATE sv_objekte SET zustand=?, geaendert=? WHERE id=?", (o["zustand"], jetzt, o["id"]))
     je = nach_staat(objs)
     for z in bew["zeilen"]:
-        con.execute("INSERT OR REPLACE INTO sv_beitraege (periode, schl, name, beitrag, bedarf, verhaeltnis, verfall, netz) VALUES (?,?,?,?,?,?,?,?)",
-                    (periode, z["schl"], z["name"], z["beitrag"], z["bedarf"], z["verhaeltnis"], z["verfall"], netzindex(je.get(z["schl"], []))))
+        u = int(sum(o["unterhalt"] for o in je.get(z["schl"], [])) * deckung_u)   # Unterhalt, der in diesen Haushalt geflossen ist
+        con.execute("INSERT OR REPLACE INTO sv_beitraege (periode, schl, name, beitrag, bedarf, verhaeltnis, verfall, netz, unterhalt) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (periode, z["schl"], z["name"], z["beitrag"], z["bedarf"], z["verhaeltnis"], z["verfall"], netzindex(je.get(z["schl"], [])), u))
     con.execute("INSERT INTO sv_laeufe (periode, zeit, zufluss, unterhalt_soll, unterhalt_bezahlt, bedarf, deckung, wirksamkeit, fonds_nach, turnus, rueckstand, "
                 "netz_vor, netz_nach, autor_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (periode, jetzt, zufluss, soll, bezahlt, bew["bedarf"], bew["deckung"], bew["wirksamkeit"], fonds(con)["saldo"], t["turnus"] if t else "",
+                (periode, jetzt, zufluss, soll, bezahlt, bew["bedarf"], bew["deckung"], bew["wirksamkeit"], fonds(con)["saldo"], q if tr else "",
                  rueck, vor, netzindex(objs), k["name"] if k else "System"))
     geld.protokoll(con, k, "Transportwesen", f"{monat}: Zufluss {geld.mark(zufluss)}, Unterhalt {geld.mark(bezahlt)} von {geld.mark(soll)}, "
                                              f"Deckung {round(bew['deckung'] * 100)} %")
     _CACHE.clear()
     return True
+
+
+# ---------------------------------------------------------------- Investitionen je Teilstaat (Verhältnismäßigkeit von Ergänzungen)
+
+GRENZE_SCHNITT = 1.15    # bis 115 % des Schnitts: verhältnismäßig
+GRENZE_HOCH = 1.5        # über 150 %: unverhältnismäßig
+
+
+def investitionen(con, s=None, objs=None, liste=None):
+    """{schl: {name, eingezahlt, unterhalt, anspruch, pflicht, ergaenzung, rueckfluss, quote, netz, verfall, prognose}, '_schnitt': Quote aller Teilstaaten,
+    Anspruch = Bedarf seines Netzes (Unterhalt + Pflicht/3 je Monat), Rückfluss = Anspruch + Ergänzungen der Reichsbehörde (Pflicht-Modernisierungen
+    zählen über den Anspruch, damit früh erledigte Pflicht nicht als Bevorzugung erscheint),
+    '_prognose': bool}. Seit Beginn der Monatsläufe; vor dem ersten Lauf: ein Monat nach dem geltenden Haushalt (Prognose)."""
+    s = s or einstellungen(con)
+    objs = objs if objs is not None else objekte(con, s)
+    je = nach_staat(objs)
+    mod = {}
+    for r in con.execute("SELECT schl, rolle, SUM(kosten) FROM sv_modernisierungen GROUP BY schl, rolle"):
+        mod.setdefault(r[0], {})[r[1]] = int(r[2])
+    out = {}
+    prognose = not con.execute("SELECT 1 FROM sv_laeufe LIMIT 1").fetchone()
+    if prognose:
+        import aufkommen
+        bew = bewertung(con, liste if liste is not None else aufkommen.berechnen(con), s, objs)
+        for z in bew["zeilen"]:
+            out[z["schl"]] = {"name": z["name"], "eingezahlt": z["beitrag"], "unterhalt": sum(o["unterhalt"] for o in je.get(z["schl"], [])),
+                              "anspruch": z["bedarf"], "verfall": z["verfall"], "monate": 1}
+    else:
+        for r in con.execute("SELECT schl, MAX(name), SUM(beitrag), SUM(unterhalt), COUNT(*), SUM(bedarf) FROM sv_beitraege GROUP BY schl"):
+            out[r[0]] = {"name": r[1], "eingezahlt": int(r[2]), "unterhalt": int(r[3]), "verfall": 0.0, "monate": r[4], "anspruch": int(r[5])}
+        for r in con.execute("SELECT schl, verfall FROM sv_beitraege WHERE periode=(SELECT MAX(periode) FROM sv_laeufe)"):
+            if r[0] in out:
+                out[r[0]]["verfall"] = float(r[1] or 0)
+    for schl, x in out.items():
+        x["pflicht"] = mod.get(schl, {}).get("pflicht", 0)
+        x["ergaenzung"] = mod.get(schl, {}).get("ergaenzung", 0)
+        # Rückfluss für die Verhältnismäßigkeit: Anspruch (Unterhalt + anteilige Pflicht, unabhängig davon, wann modernisiert wird) + Ergänzungen
+        x["rueckfluss"] = x["anspruch"] + x["ergaenzung"]
+        x["quote"] = x["rueckfluss"] / x["eingezahlt"] if x["eingezahlt"] > 0 else None
+        x["netz"] = netzindex(je.get(schl, []))
+        x["prognose"] = prognose
+    ts = [x for schl, x in out.items() if schl != "reich" and x["eingezahlt"] > 0]
+    schnitt = sum(x["rueckfluss"] for x in ts) / sum(x["eingezahlt"] for x in ts) if ts else None
+    out["_schnitt"] = schnitt
+    out["_prognose"] = prognose
+    return out
+
+
+def verhaeltnis(inv, schl, betrag):
+    """Bewertung einer Ergänzung von `betrag` Heller im Haushalt schl: {quote_vor, quote_nach, schnitt, rel, stufe (ok/hoch/zu_hoch/reich/unbekannt), text}."""
+    x = inv.get(schl)
+    schnitt = inv.get("_schnitt")
+    if schl == "reich":
+        return {"stufe": "reich", "text": "Reichsunmittelbare Territorien: Das Reich trägt sein Netz selbst; das zählt für die Pflicht des Reiches."}
+    if not x or not x["eingezahlt"] or not schnitt:
+        return {"stufe": "unbekannt", "text": "Noch keine Einzahlungen dieses Teilstaats bekannt – die Verhältnismäßigkeit lässt sich nicht beurteilen."}
+    vor = x["rueckfluss"] / x["eingezahlt"]
+    nach = (x["rueckfluss"] + betrag) / x["eingezahlt"]
+    rel = nach / schnitt
+    stufe = "ok" if rel <= GRENZE_SCHNITT else "hoch" if rel <= GRENZE_HOCH else "zu_hoch"
+    pz = lambda v: f"{round(v * 100)} %"
+    z2 = lambda v: f"{v:.2f}".replace(".", ",")
+    text = (f"Je eingezahlter Krone flössen {z2(nach)} Kr zurück in den Teilstaat (bisher {z2(vor)} Kr, Schnitt der Teilstaaten {z2(schnitt)} Kr) – "
+            f"{pz(rel)} des Schnitts. " + {"ok": "Verhältnismäßig.", "hoch": "Über dem Schnitt: Die anderen Teilstaaten zahlen spürbar mit.",
+                                             "zu_hoch": "Unverhältnismäßig: Der Teilstaat bekäme deutlich mehr, als er einzahlt."}[stufe])
+    if x.get("verfall"):
+        text += " Achtung: Der Teilstaat zahlt im Vergleich zu wenig ein (Fairness) – eine Ergänzung entlastet ihn auf Kosten der anderen."
+    if x.get("netz") is not None and x["netz"] < 40:
+        text += " Sein Netz ist marode; eine Ergänzung kann trotzdem geboten sein."
+    return {"quote_vor": vor, "quote_nach": nach, "schnitt": schnitt, "rel": rel, "stufe": stufe, "text": text}
 
 
 # ---------------------------------------------------------------- Wirkung auf die Entwicklung (entwicklung.entwickeln)

@@ -348,7 +348,7 @@ def _teilstaat_tabs(con, k, sid):
     tabs = [("start", "Überblick")]
     if sieht("etat"):
         tabs.append(("etat", "Etat"))
-    if sieht("entwicklung") or sieht("energie") or sieht("krisen"):
+    if sieht("entwicklung") or sieht("energie") or sieht("krisen") or sieht("verkehr"):
         tabs.append(("land", f"Land ({n_kr} Krise{'n' if n_kr != 1 else ''})" if n_kr else "Land"))
     if sieht("finanzen"):
         tabs.append(("fin", "Finanzen"))   # Kassen und Umsätze: Regent, oder eingestellte Person mit Befugnis „Finanzen ansehen“

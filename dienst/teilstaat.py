@@ -77,6 +77,11 @@ async def ueberblick(request, k, con, sid, kasse, kopf=True):
         frist, knapp = krisen._frist_text(f["frist"])
         z.append(_zeile("warn", "triangle-alert", f'<b>{esc(kd["name"])}</b> ({esc(f["ausloeser"])}) – der Landesherr muss bis {esc(amt._zeit(f["frist"]))} reagieren ({esc(frist)}).',
                         f["text"], (sa.PFAD + f"krisen/?ziel={schl}", "Jetzt reagieren")))
+    if sieht["verkehr"]:   # Modernisierungspflicht des Schienennetzes (verkehrswesen.py)
+        import verkehrswesen
+        zv = verkehrswesen.ts_zeile(con, schl)
+        if zv:
+            z.append(_zeile(zv[0], "train-front", zv[1], zv[2], (sa.PFAD + f"teilstaat/land/?ziel={schl}#verkehr", "Zum Schienennetz")))
     if rk and sieht["entwicklung"]:
         pf = {"steigend": "steigt", "fallend": "sinkt", "stabil": "bleibt stabil"}[rk["trend"]]
         z.append(_zeile("warn" if rk["wert"] < 55 else "", "users", f'<b>{esc(rk["text"])}</b> Bevölkerungszufriedenheit {etatplan._de(rk["wert"], 0)} / 100, in 3 Monaten voraussichtlich {etatplan._de(rk["prognose3"], 0)}; '
@@ -128,13 +133,13 @@ async def ueberblick(request, k, con, sid, kasse, kopf=True):
                     [f"Etat im Monat: <strong>{esc(geld.mark_kurz(x['summe']))}</strong>", f"Abgabe an das Reich: <strong>{esc(abgabe)}</strong>",
                      f"{x['wirkung_land']['boni']} Boni · {x['wirkung_land']['mali']} Mali"], esc(ab_text) + " →"),
               karte("users", "Land", sa.PFAD + f"teilstaat/land/?ziel={schl}",
-                    [f"Entwicklung, Energie, Krisen", f"HDI <strong>{etatplan._de(x['entwicklung']['hdi'], 3)}</strong> · Zufriedenheit <strong>{etatplan._de(rk['wert'] if rk else zuf['neu'], 0)}</strong>"],
+                    [f"Entwicklung, Energie, Krisen, Verkehr", f"HDI <strong>{etatplan._de(x['entwicklung']['hdi'], 3)}</strong> · Zufriedenheit <strong>{etatplan._de(rk['wert'] if rk else zuf['neu'], 0)}</strong>"],
                     (f"{n_kr} offene Krise{'n' if n_kr != 1 else ''}" if n_kr else "Keine offene Krise") + " →"),
               karte("wallet", "Finanzen", sa.PFAD + f"teilstaat/finanzen/?ziel={schl}",
                     [f"Staatskasse: <strong>{esc(mark(kasse['saldo']))}</strong>"] + ([f"Verteidigungskasse: <strong>{esc(mark(vtk['saldo']))}</strong>"] if vtk else [])
                     + [f"Gold: <strong>{kg / 1000:,.1f} t</strong>".replace(",", "X").replace(".", ",").replace("X", ".")],
                     "Haushaltsnotlage" + (" – offen" if in_not else ": keine") + " →")]
-    karten = [c for c, b in zip(karten, (sieht["etat"], sieht["entwicklung"] or sieht["energie"] or sieht["krisen"], sieht["finanzen"])) if b]
+    karten = [c for c, b in zip(karten, (sieht["etat"], sieht["entwicklung"] or sieht["energie"] or sieht["krisen"] or sieht["verkehr"], sieht["finanzen"])) if b]
     if verteidigung.darf_sehen(con, k, sid) and vtk:
         karten.append(karte("shield", "Verteidigung", sa.PFAD + f"verteidigung/{sid}/",
                             [f"Einsatzbereitschaft: <strong>{'–' if b is None else etatplan._de(b, 0) + ' %'}</strong>", f"{kzv['einheiten']:,} Einheiten".replace(",", ".")], "Bestand und Beschaffung →"))
@@ -207,6 +212,9 @@ def land_teile(request, k, con, sid, schl):
     teile = ([("entwicklung", "users", "Entwicklung", entwicklung.rumpf(request, k, con, liste, schl, ziele, True), False)] if sieht("entwicklung") else []) + \
             ([("energie", "zap", "Energie", energie._seitenhtml(request, k, con, schl, True), False)] if sieht("energie") else []) + \
             ([("krisen", "triangle-alert", f"Krisen ({n_kr})" if n_kr else "Krisen", krisen.rumpf(request, k, con, schl, True), bool(n_kr))] if sieht("krisen") else [])
+    if sieht("verkehr"):   # Schienennetz und Modernisierungspflicht (verkehrswesen.py)
+        import verkehrswesen
+        teile.append(("verkehr", "train-front", "Verkehr", verkehrswesen.ts_rumpf(request, k, con, sid, liste), verkehrswesen.ts_markierung(con, schl)))
     if n_kr and teile and teile[-1][0] == "krisen":
         teile.insert(0, teile.pop())   # offene Krisen zuerst: Handlungszwang
     return teile
